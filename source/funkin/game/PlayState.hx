@@ -885,6 +885,9 @@ class PlayState extends MusicBeatState
 		add(splashHandler);
 
 		scripts.set("SONG", SONG);
+		#if MOD_SUPPORT
+		funkin.backend.vslice.VSliceScript.attach(this);
+		#end
 		scripts.load();
 		scripts.call("create");
 		#end

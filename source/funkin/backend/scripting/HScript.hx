@@ -82,6 +82,7 @@ class HScript extends Script {
 
 	//region custom class import
 	private function importFailedCallback(cl:Array<String>, ?asName:String, ?isWildcard:Bool):Bool {
+		if (funkin.backend.vslice.VSliceImports.tryImport(cl, asName, isWildcard, interp)) return true;
 		if(_importFailedCallback(cl, "source/", isWildcard) || _importFailedCallback(cl, "", isWildcard)) {
 			return true;
 		}

@@ -23,7 +23,7 @@ class StorageUtil
 	public static final STORAGE_EXTERNAL:String = "External";
 	public static final STORAGE_TYPES:Array<String> = [STORAGE_DATA, STORAGE_MEDIA, STORAGE_OBB, STORAGE_EXTERNAL];
 
-	public static final EXTERNAL_FOLDER:String = ".CodenameEngine";
+	public static final EXTERNAL_FOLDER:String = ".CE-SLICE";
 	public static final USER_FOLDERS:Array<String> = [MODS_FOLDER, ADDONS_FOLDER];
 
 	static final STORAGE_TYPE_FILE:String = "storage_type.txt";

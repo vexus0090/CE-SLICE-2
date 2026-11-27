@@ -2,6 +2,8 @@ package funkin.backend.assets;
 
 import flixel.util.FlxSignal.FlxTypedSignal;
 import funkin.backend.system.MainState;
+import funkin.backend.vslice.VSliceFolderLibrary;
+import funkin.backend.vslice.VSliceMod;
 import funkin.backend.utils.CoolUtil;
 import haxe.ds.StringMap;
 import haxe.io.Path;
@@ -90,8 +92,14 @@ class ModsFolder {
 		#if MOD_SUPPORT
 		for (ext in Flags.ALLOWED_ZIP_EXTENSIONS) {
 			if (!FileSystem.exists('$path.$ext')) continue;
+			// FNF V-Slice mods get extracted and served through the compatibility layer.
+			if (ext.toLowerCase() == "zip") {
+				var vsliceFolder = VSliceMod.extractZip('$path.$ext', modName != null ? modName : Path.withoutExtension(Path.withoutDirectory(path)));
+				if (vsliceFolder != null) return loadVSliceLibrary('$path'.toLowerCase(), vsliceFolder, force, modName);
+			}
 			return loadLibraryFromZip('$path'.toLowerCase(), '$path.$ext', force, modName);
 		}
+		if (VSliceMod.isVSliceFolder(path)) return loadVSliceLibrary('$path'.toLowerCase(), path, force, modName);
 		return loadLibraryFromFolder('$path'.toLowerCase(), '$path', force, modName);
 
 		#else
@@ -213,6 +221,13 @@ class ModsFolder {
 	#if MOD_SUPPORT
 	public static function loadLibraryFromFolder(libName:String, folder:String, force:Bool = false, ?modName:String, ?tag:AssetSource = MODS) {
 		return prepareModLibrary(libName, new ModsFolderLibrary(folder, libName, modName), force, tag);
+	}
+
+	/**
+	 * Loads an FNF V-Slice mod folder, served as a Codename mod.
+	 */
+	public static function loadVSliceLibrary(libName:String, folder:String, force:Bool = false, ?modName:String, ?tag:AssetSource = MODS) {
+		return prepareModLibrary(libName, new VSliceFolderLibrary(folder, libName, modName), force, tag);
 	}
 
 	public static function loadLibraryFromZip(libName:String, zipPath:String, force:Bool = false, ?modName:String, ?tag:AssetSource = MODS) {

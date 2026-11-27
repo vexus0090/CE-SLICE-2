@@ -313,10 +313,10 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	}
 
 	@:noCompletion public inline function __getCameraPositionInto(out:FlxPoint):FlxPoint {
-		var midpoint:FlxPoint = centeredCamera ? getMidpoint() : getPosition();
+		var midpoint:FlxPoint = (centeredCamera || extra.get("vslice") == "true") ? getMidpoint() : getPosition();
 		var event = EventManager.get(PointEvent).recycle(
-			midpoint.x + (isPlayer ? -100 : 150) + globalOffset.x + cameraOffset.x,
-			midpoint.y - 100 + globalOffset.y + cameraOffset.y);
+			midpoint.x + (extra.get("vslice") == "true" ? 0 : (isPlayer ? -100 : 150)) + globalOffset.x + cameraOffset.x,
+			midpoint.y + (extra.get("vslice") == "true" ? 0 : -100) + globalOffset.y + cameraOffset.y);
 		scripts.event("onGetCamPos", event);
 
 		midpoint.put();

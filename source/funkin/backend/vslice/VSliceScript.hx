@@ -1,0 +1,218 @@
+package funkin.backend.vslice;
+
+import funkin.backend.scripting.HScript;
+import funkin.backend.scripting.Script;
+import funkin.backend.scripting.events.CancellableEvent;
+import funkin.backend.vslice.api.*;
+import funkin.backend.vslice.api.SongEvent.SongEventData;
+import funkin.game.PlayState;
+import haxe.Json;
+import hscript.CustomClassHandler;
+import hscript.IHScriptCustomClassBehaviour;
+
+using StringTools;
+
+/**
+ * Runtime of V-Slice `.hxc` scripts. It's added to PlayState's script pack and translates Codename's script callbacks
+ * into V-Slice handler calls on every `Module`, `Stage`, `SongEvent` and `NoteKind` found in the loaded mods.
+ */
+class VSliceScript extends Script {
+	var modules:Array<Dynamic> = [];
+	var stages:Array<Dynamic> = [];
+	var songEvents:Map<String, Dynamic> = [];
+	var noteKinds:Map<String, Dynamic> = [];
+	var files:Array<HScript> = [];
+	var loaded:Bool = false;
+
+	/**
+	 * Adds the V-Slice runtime to a PlayState if any mod has `.hxc` scripts.
+	 */
+	public static function attach(state:PlayState):Void {
+		var paths:Array<String> = [];
+		collect("scripts", paths);
+		if (paths.length == 0) return;
+
+		var s = new VSliceScript("assets/scripts/__vslice_runtime__.hx");
+		s.loadScripts(paths);
+		state.scripts.add(s);
+	}
+
+	static function collect(dir:String, out:Array<String>) {
+		for (f in Paths.getFolderContent(dir, false))
+			if (f.toLowerCase().endsWith(".hxc")) out.push('assets/$dir/$f');
+		for (d in Paths.getFolderDirectories(dir, false))
+			collect('$dir/$d', out);
+	}
+
+	function loadScripts(paths:Array<String>) {
+		for (p in paths) {
+			var script = new HScript(p);
+			files.push(script);
+			script.load();
+			for (name => handler in script.interp.customClasses) {
+				var kind = baseKind(handler, script);
+				if (kind == null) continue;
+				var inst:Dynamic = null;
+				try inst = handler.hnew([]) catch (e) {
+					Logs.error('[V-Slice] Could not create "$name" (${p}): ${Std.string(e)}');
+					continue;
+				}
+				switch (kind) {
+					case "Module": modules.push(inst);
+					case "Stage": stages.push(inst);
+					case "SongEvent": songEvents.set(Std.string(fieldOf(inst, "id")), inst);
+					case "NoteKind": noteKinds.set(Std.string(fieldOf(inst, "noteKind")), inst);
+				}
+			}
+		}
+		modules.sort((a, b) -> Std.int(fieldOf(a, "priority")) - Std.int(fieldOf(b, "priority")));
+		Logs.trace('[V-Slice] Loaded ${files.length} script(s): ${modules.length} module(s), ${stages.length} stage(s), ${Lambda.count(songEvents)} song event(s), ${Lambda.count(noteKinds)} note kind(s).', VERBOSE);
+	}
+
+	/** Which V-Slice base class (Module/Stage/SongEvent/NoteKind) a script class derives from, following script-to-script inheritance. */
+	function baseKind(handler:CustomClassHandler, script:HScript):Null<String> {
+		var ext = handler.extend;
+		var guard = 0;
+		while (ext != null && guard++ < 16) {
+			var short = ext.substr(ext.lastIndexOf(".") + 1);
+			if (short == "Module" || short == "Stage" || short == "VSStage" || short == "SongEvent" || short == "NoteKind")
+				return short == "VSStage" ? "Stage" : short;
+			var parent = script.interp.customClasses.get(short);
+			ext = parent == null ? null : parent.extend;
+		}
+		return null;
+	}
+
+	static function fieldOf(o:Dynamic, field:String):Dynamic {
+		try {
+			if (o is IHScriptCustomClassBehaviour) return cast(o, IHScriptCustomClassBehaviour).hget(field);
+		} catch (e) {}
+		return Reflect.getProperty(o, field);
+	}
+
+	static function invoke(o:Dynamic, name:String, args:Array<Dynamic>):Void {
+		try {
+			var f:Dynamic = null;
+			if (o is IHScriptCustomClassBehaviour) f = cast(o, IHScriptCustomClassBehaviour).hget(name);
+			if (!Reflect.isFunction(f)) f = Reflect.field(o, name);
+			if (Reflect.isFunction(f)) Reflect.callMethod(o, f, args);
+		} catch (e) {
+			Logs.error('[V-Slice] Error in $name: ${Std.string(e)}');
+		}
+	}
+
+	function stageActive(stage:Dynamic):Bool {
+		var id = fieldOf(stage, "stageId");
+		return id == null || PlayState.SONG == null || id == PlayState.SONG.stage;
+	}
+
+	/** Calls a handler on every module and the stage scripts of the current stage. */
+	function broadcast(handler:String, e:ScriptEvent) {
+		for (m in modules) if (fieldOf(m, "active") != false) invoke(m, handler, [e]);
+		for (s in stages) if (stageActive(s)) invoke(s, handler, [e]);
+	}
+
+	function noteOf(codenameNote:Dynamic):Dynamic {
+		if (codenameNote == null) return null;
+		var kind:String = Reflect.field(codenameNote, "noteType");
+		var dir:Int = Std.int(Reflect.field(codenameNote, "noteData"));
+		var strumTime:Float = Reflect.field(codenameNote, "strumTime");
+		var sustain:Float = Reflect.field(codenameNote, "sustainLength");
+		return {
+			noteData: {kind: kind, time: strumTime, length: sustain, getDirection: () -> dir, direction: dir},
+			strumTime: strumTime,
+			direction: dir,
+			kind: kind,
+			mayHit: true,
+			isHoldNote: Reflect.field(codenameNote, "isSustainNote") == true,
+			codename: codenameNote
+		};
+	}
+
+	function noteEvent(type:String, e:Dynamic):ScriptEvent {
+		var ev = new ScriptEvent(type);
+		ev.raw = e;
+		ev.note = noteOf(Reflect.field(e, "note"));
+		return ev;
+	}
+
+	function finish(ev:ScriptEvent, original:Dynamic) {
+		if (ev.eventCanceled && original is CancellableEvent) cast(original, CancellableEvent).cancel();
+	}
+
+	function dispatchNote(handler:String, type:String, e:Dynamic) {
+		var ev = noteEvent(type, e);
+		broadcast(handler, ev);
+		var kind:String = ev.note == null ? null : ev.note.kind;
+		if (kind != null && noteKinds.exists(kind)) invoke(noteKinds.get(kind), handler, [ev]);
+		finish(ev, e);
+	}
+
+	override function onCall(func:String, parameters:Array<Dynamic>):Dynamic {
+		var arg:Dynamic = parameters != null && parameters.length > 0 ? parameters[0] : null;
+		switch (func) {
+			case "create":
+				broadcast("onCreate", new ScriptEvent("CREATE"));
+			case "postCreate":
+				broadcast("onSongLoaded", new ScriptEvent("SONG_LOADED"));
+			case "destroy":
+				broadcast("onDestroy", new ScriptEvent("DESTROY"));
+			case "update":
+				var ev = new ScriptEvent("UPDATE");
+				ev.elapsed = arg;
+				broadcast("onUpdate", ev);
+			case "stepHit":
+				var ev = new ScriptEvent("SONG_STEP_HIT");
+				ev.step = arg;
+				ev.beat = funkin.backend.system.Conductor.curBeat;
+				broadcast("onStepHit", ev);
+			case "beatHit":
+				var ev = new ScriptEvent("SONG_BEAT_HIT");
+				ev.beat = arg;
+				ev.step = funkin.backend.system.Conductor.curStep;
+				broadcast("onBeatHit", ev);
+			case "onSongStart":
+				broadcast("onSongStart", new ScriptEvent("SONG_START"));
+			case "onSongEnd":
+				var ev = new ScriptEvent("SONG_END");
+				broadcast("onSongEnd", ev);
+				finish(ev, arg);
+			case "onStartCountdown":
+				broadcast("onCountdownStart", new ScriptEvent("COUNTDOWN_START"));
+			case "onCountdown":
+				var ev = new ScriptEvent("COUNTDOWN_STEP");
+				ev.raw = arg;
+				broadcast("onCountdownStep", ev);
+			case "onGameOver":
+				broadcast("onGameOver", new ScriptEvent("GAME_OVER"));
+			case "onPlayerHit" | "onDadHit":
+				dispatchNote("onNoteHit", "NOTE_HIT", arg);
+			case "onPlayerMiss":
+				dispatchNote("onNoteMiss", "NOTE_MISS", arg);
+			case "onNoteCreation":
+				dispatchNote("onNoteIncoming", "NOTE_INCOMING", arg);
+			case "onEvent":
+				var chartEvent:Dynamic = Reflect.field(arg, "event");
+				if (chartEvent != null && chartEvent.name == "VSlice Event") {
+					var params:Array<Dynamic> = chartEvent.params;
+					var kind = Std.string(params[0]);
+					var handler = songEvents.get(kind);
+					if (handler != null) {
+						var value:Dynamic = null;
+						try value = Json.parse(Std.string(params[1])) catch (e) value = {};
+						var data = new SongEventData(chartEvent.time, kind, value);
+						var ev = new ScriptEvent("SONG_EVENT");
+						ev.data = data;
+						broadcast("onSongEvent", ev);
+						invoke(handler, "handleEvent", [data]);
+					}
+				}
+		}
+		return null;
+	}
+
+	override function destroy() {
+		for (f in files) f.destroy();
+		super.destroy();
+	}
+}

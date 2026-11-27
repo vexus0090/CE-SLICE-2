@@ -292,6 +292,7 @@ class Stage extends FlxBasic implements IBeatReceiver {
 			charPos.y = Std.parseFloat(node.getAtt("y")).getDefault(charPos.y);
 			charPos.charSpacingX = Std.parseFloat(node.getAtt("spacingx")).getDefault(charPos.charSpacingX);
 			charPos.charSpacingY = Std.parseFloat(node.getAtt("spacingy")).getDefault(charPos.charSpacingY);
+			if (node.getAtt("feet") == "true") charPos.extra.set("feet", true); // V-Slice style: position is where the character's feet are
 			charPos.camxoffset = Std.parseFloat(node.getAtt("camxoffset")).getDefault(charPos.camxoffset);
 			charPos.camyoffset = Std.parseFloat(node.getAtt("camyoffset")).getDefault(charPos.camyoffset);
 			charPos.skewX = Std.parseFloat(node.getAtt("skewx")).getDefault(charPos.skewX);
@@ -484,6 +485,10 @@ class StageCharPos extends FlxObject {
 		char.scrollFactor.set(scrollFactor.x, scrollFactor.y);
 		if (!Std.isOfType(FlxG.state, CharacterEditor)) {
 			char.scale.x *= scale.x; char.scale.y *= scale.y;
+		}
+		if (extra.get("feet") == true) {
+			char.x -= char.frameWidth * Math.abs(char.scale.x) * 0.5;
+			char.y -= char.frameHeight * Math.abs(char.scale.y);
 		}
 		char.cameraOffset += FlxPoint.weak(camxoffset, camyoffset);
 		char.skew.x += skewX; char.skew.y += skewY;

@@ -18,7 +18,7 @@ class StoragePermissionState extends FlxState
 	{
 		super.create();
 
-		infoText = new FlxText(40, 0, FlxG.width - 80, "Codename Engine keeps its assets and mods in the .CodenameEngine folder.\nAllow \"All files access\" to use it.", 28);
+		infoText = new FlxText(40, 0, FlxG.width - 80, "CE-SLICE keeps its assets and mods in the .CE-SLICE folder.\nAllow \"All files access\" to use it.", 28);
 		infoText.alignment = CENTER;
 		infoText.screenCenter(Y);
 		add(infoText);

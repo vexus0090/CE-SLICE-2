@@ -1,6 +1,7 @@
 package funkin.backend.chart;
 
 import funkin.backend.chart.ChartData.ChartMetaData;
+import haxe.Json;
 
 typedef ChartDataWithInfo = {
 	var diffName:String;
@@ -166,6 +167,13 @@ class VSliceParser {
 						time: event.t,
 						name: "Camera Zoom",  // we dont support the direct mode since welp, its kind of useless here  - Nex
 						params: [values.ease != "INSTANT", values.zoom == null ? 1 : values.zoom, "camGame", values.duration == null ? 4 : values.duration, cneEase[0], cneEase[1], values.mode, false]
+					});
+				default:
+					// Custom V-Slice song event (usually backed by a scripted SongEvent). The V-Slice script layer handles these.
+					result.events.push({
+						time: event.t,
+						name: "VSlice Event",
+						params: [event.e, Json.stringify(values)]
 					});
 			}
 		}

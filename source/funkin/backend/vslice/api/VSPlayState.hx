@@ -1,0 +1,116 @@
+package funkin.backend.vslice.api;
+
+import flixel.FlxCamera;
+import flixel.FlxSprite;
+import funkin.game.Character;
+import funkin.game.PlayState;
+
+/**
+ * V-Slice `PlayState.instance` look-alike. Only forwards the commonly used members to Codename's PlayState.
+ */
+class VSPlayState {
+	public static var instance(get, never):VSPlayState;
+	static var __inst:VSPlayState;
+
+	static function get_instance():VSPlayState {
+		if (PlayState.instance == null) return null;
+		if (__inst == null) __inst = new VSPlayState();
+		return __inst;
+	}
+
+	public static var isInPracticeMode:Bool = false;
+	public static var isInStoryMode(get, never):Bool;
+	static function get_isInStoryMode():Bool return PlayState.isStoryMode;
+
+	public function new() {}
+
+	public var currentStage(get, never):VSStage;
+	var __stage:VSStage;
+	function get_currentStage():VSStage {
+		if (__stage == null) __stage = new VSStage(PlayState.SONG.stage);
+		return __stage;
+	}
+
+	public var camGame(get, never):FlxCamera;
+	public var camHUD(get, never):FlxCamera;
+	public var camCutscene(get, never):FlxCamera;
+	function get_camGame():FlxCamera return PlayState.instance.camGame;
+	function get_camHUD():FlxCamera return PlayState.instance.camHUD;
+	function get_camCutscene():FlxCamera return PlayState.instance.camHUD;
+
+	public var health(get, set):Float;
+	function get_health():Float return PlayState.instance.health;
+	function set_health(v:Float):Float return PlayState.instance.health = v;
+
+	public var songScore(get, set):Int;
+	function get_songScore():Int return PlayState.instance.songScore;
+	function set_songScore(v:Int):Int return PlayState.instance.songScore = v;
+
+	public var iconP1(get, never):Dynamic;
+	public var iconP2(get, never):Dynamic;
+	function get_iconP1():Dynamic return PlayState.instance.iconP1;
+	function get_iconP2():Dynamic return PlayState.instance.iconP2;
+
+	public var isMinimalMode:Bool = false;
+	public var currentDifficulty(get, never):String;
+	function get_currentDifficulty():String return PlayState.difficulty;
+
+	public var currentSong(get, never):Dynamic;
+	function get_currentSong():Dynamic return {id: PlayState.instance.curSong, songName: PlayState.SONG.meta.displayName};
+
+	public var currentChart(get, never):Dynamic;
+	function get_currentChart():Dynamic return {scrollSpeed: PlayState.SONG.scrollSpeed};
+
+	public var playerStrumline(get, never):Dynamic;
+	public var opponentStrumline(get, never):Dynamic;
+	function get_playerStrumline():Dynamic return PlayState.instance.player;
+	function get_opponentStrumline():Dynamic return PlayState.instance.cpu;
+
+	/** Escape hatch to reach anything not mirrored here. */
+	public var codename(get, never):PlayState;
+	function get_codename():PlayState return PlayState.instance;
+
+	public function add(o:flixel.FlxBasic):flixel.FlxBasic return PlayState.instance.add(o);
+	public function insert(i:Int, o:flixel.FlxBasic):flixel.FlxBasic return PlayState.instance.insert(i, o);
+	public function remove(o:flixel.FlxBasic, splice:Bool = false):flixel.FlxBasic return PlayState.instance.remove(o, splice);
+}
+
+/**
+ * V-Slice `Stage` look-alike. `currentStage` returns one, and scripted stages (`class X extends Stage`) extend it.
+ */
+class VSStage {
+	public var stageId:String;
+
+	public var stage(get, never):funkin.game.Stage;
+	function get_stage():funkin.game.Stage return PlayState.instance == null ? null : PlayState.instance.stage;
+
+	public function new(?stageId:String) {
+		this.stageId = stageId;
+	}
+
+	public function getBoyfriend():Character return PlayState.instance.boyfriend;
+	public function getDad():Character return PlayState.instance.dad;
+	public function getGirlfriend():Character return PlayState.instance.gf;
+	public function getPlayer(i:Int):Character return i == 0 ? getBoyfriend() : (i == 1 ? getDad() : getGirlfriend());
+
+	public function getNamedProp(name:String):FlxSprite
+		return stage == null ? null : stage.stageSprites.get(name);
+
+	public function getProp(name:String):FlxSprite
+		return getNamedProp(name);
+
+	// Stage handlers (same events as modules)
+	public function onCreate(event:ScriptEvent):Void {}
+	public function onDestroy(event:ScriptEvent):Void {}
+	public function onUpdate(event:ScriptEvent):Void {}
+	public function onSongStart(event:ScriptEvent):Void {}
+	public function onSongEnd(event:ScriptEvent):Void {}
+	public function onBeatHit(event:ScriptEvent):Void {}
+	public function onStepHit(event:ScriptEvent):Void {}
+	public function onNoteHit(event:ScriptEvent):Void {}
+	public function onNoteMiss(event:ScriptEvent):Void {}
+	public function onCountdownStart(event:ScriptEvent):Void {}
+	public function onCountdownStep(event:ScriptEvent):Void {}
+	public function onCountdownEnd(event:ScriptEvent):Void {}
+	public function onGameOver(event:ScriptEvent):Void {}
+}

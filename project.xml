@@ -3,10 +3,10 @@
 	<!-- ____________________________ Window Settings ___________________________ -->
 
 	<!-- CHANGE THE SAVE PATH & NAME FOR YOUR MOD HERE! -->
-	<haxedef name="SAVE_PATH" value="CodenameEngine"/>
+	<haxedef name="SAVE_PATH" value="CE-SLICE"/>
 	<haxedef name="SAVE_NAME" value="save-default"/>
 
-	<haxedef name="SAVE_OPTIONS_PATH" value="CodenameEngine"/>
+	<haxedef name="SAVE_OPTIONS_PATH" value="CE-SLICE"/>
 	<haxedef name="SAVE_OPTIONS_NAME" value="options"/>
 
 	<!--
@@ -95,11 +95,11 @@
 	<!-- _________________________ Application Settings _________________________ -->
 	<app
 		title="Friday Night Funkin' - Codename Engine"
-		file="CodenameEngine" packageName="com.yoshman29.codenameengine"
-		package="com.yoshman29.codenameengine"
+		file="CodenameEngine" packageName="com.vexus.ceslice"
+		package="com.vexus.ceslice"
 		version="1.1.0" company="Yoshman29"/>
 
-	<app title="FNF: Codename Engine" if="mobile"/>
+	<app title="CE-SLICE" if="mobile"/>
 
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000"/>

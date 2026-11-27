@@ -265,6 +265,9 @@ class StoryMenuState extends MusicBeatState {
 		weekList = StoryWeeklist.get(true, false);  // will only load week files AND NOT characters too (we will load them later only if needed)!!  - Nex
 		weeks = weekList.weeks;
 
+		// weeks that only exist for freeplay (V-Slice levels with `visible: false`)
+		weeks = weekList.weeks = [for (w in weeks) if (w.xml == null || w.xml.x.get("storyHidden") != "true") w];
+
 		// super rare case
 		if(weeks.length <= 0)
 			weeks.push(Week.loadWeek('tutorial', false));

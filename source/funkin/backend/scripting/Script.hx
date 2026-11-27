@@ -226,6 +226,7 @@ class Script extends FlxBasic implements IFlxDestroyable
 	 */
 	public static var scriptExtensions:Array<String> = [
 		"hx",
+		"hxc",
 		"hscript",
 		"hsc",
 		"hxs",
@@ -279,7 +280,7 @@ class Script extends FlxBasic implements IFlxDestroyable
 		{
 			return switch (Path.extension(path).toLowerCase())
 			{
-				case "hx" | "hscript" | "hsc" | "hxs":
+				case "hx" | "hxc" | "hscript" | "hsc" | "hxs":
 					new HScript(path);
 				case "pack":
 					var arr = Assets.getText(path).split("________PACKSEP________");
@@ -303,7 +304,7 @@ class Script extends FlxBasic implements IFlxDestroyable
 	{
 		return switch (Path.extension(path).toLowerCase())
 		{
-			case "hx" | "hscript" | "hsc" | "hxs":
+			case "hx" | "hxc" | "hscript" | "hsc" | "hxs":
 				new HScript(path).loadFromString(code);
 			case "lua":
 				Logs.error("Lua is not supported in this engine. Use HScript instead.");
