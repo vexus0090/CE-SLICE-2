@@ -39,6 +39,11 @@ class Options
 	public static var fpsCounterStats:Bool = true;
 	public static var autoPause:Bool = true;
 	public static var invisibleHitbox:Bool = false;
+	public static var controlStyle:String = "Codename";
+	public static var touchDot:Bool = true;
+	public static var prevDownscroll:Bool = false;
+	public static var prevHitboxMode:String = "Four Lanes";
+	public static var prevInvisibleHitbox:Bool = false;
 	public static var antiCrash:Bool = true;
 	@:doNotSave public static var hitboxOpacity:Float = 25;
 	public static var screenStyle:String = "Original";

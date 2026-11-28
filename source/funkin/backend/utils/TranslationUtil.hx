@@ -283,8 +283,14 @@ final class TranslationUtil
 
 			if (xml == null) continue;
 			if (!xml.hasNode.language) {
-				Logs.warn('File $file requires a <language> root element.', "Language");
-				continue;
+				// intento de rescate: quitar basura antes de <language> (BOM, texto raro)
+				var raw:String = Assets.getText("assets/" + file);
+				var at = raw == null ? -1 : raw.indexOf("<language");
+				if (at > 0) try xml = new Access(Xml.parse(raw.substr(at))) catch(e) {}
+				if (!xml.hasNode.language) {
+					Logs.warn('File $file requires a <language> root element. (${raw == null ? "null" : Std.string(raw.length) + " chars"}, starts with: ${raw == null ? "" : StringTools.replace(raw.substr(0, 40), "\n", " ")}) - try Options > Mobile > Re-extract Assets', "Language");
+					continue;
+				}
 			}
 
 			var langNode = xml.node.language;
@@ -316,6 +322,10 @@ final class TranslationUtil
 			//leMap.set(id, FormatUtil.getStr("{" + id + "}"));
 			//Logs.trace("Added " + id + " -> `" + value + "`", "Language");
 		}
+
+		// textos de respaldo (no pisan a los del idioma)
+		for (id => v in funkin.backend.utils.DefaultStrings.get(lang))
+			if (!leMap.exists(id)) leMap.set(id, FormatUtil.get(v));
 
 		return leMap;
 		#else

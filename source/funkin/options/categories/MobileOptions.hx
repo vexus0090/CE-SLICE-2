@@ -3,9 +3,30 @@ package funkin.options.categories;
 import funkin.backend.utils.StorageUtil;
 
 class MobileOptions extends TreeMenuScreen {
+	/** V-Slice = modo Arrows + downscroll + hitbox invisible; Codename devuelve lo que tenias antes. */
+	public static function applyControlStyle(value:String) {
+		if (value == "V-Slice") {
+			{
+				Options.prevDownscroll = Options.downscroll;
+				Options.prevHitboxMode = Options.hitboxMode == funkin.mobile.Hitbox.MODE_ARROWS ? "Four Lanes" : Options.hitboxMode;
+				Options.prevInvisibleHitbox = Options.invisibleHitbox;
+			}
+			Options.hitboxMode = funkin.mobile.Hitbox.MODE_ARROWS;
+			Options.downscroll = true;
+			Options.invisibleHitbox = true;
+		} else {
+			Options.hitboxMode = Options.prevHitboxMode;
+			Options.downscroll = Options.prevDownscroll;
+			Options.invisibleHitbox = Options.prevInvisibleHitbox;
+		}
+		Options.save();
+	}
+
 	public function new() {
 		super('optionsTree.mobile-name', 'optionsTree.mobile-desc', 'MobileOptions.');
 
+		add(new ArrayOption(getNameID('controlStyle'), getDescID('controlStyle'), ["Codename", "V-Slice"], ["Codename", "V-Slice"], 'controlStyle', (value:String) -> applyControlStyle(value)));
+		add(new Checkbox(getNameID('touchDot'), getDescID('touchDot'), 'touchDot', () -> funkin.mobile.TouchDot.refresh()));
 		add(new ArrayOption(getNameID('hitboxMode'), getDescID('hitboxMode'), funkin.mobile.Hitbox.MODES, funkin.mobile.Hitbox.MODES, 'hitboxMode'));
 		add(new Checkbox(getNameID('invisibleHitbox'), getDescID('invisibleHitbox'), 'invisibleHitbox'));
 		add(new Checkbox(getNameID('invisiblePauseButton'), getDescID('invisiblePauseButton'), 'invisiblePauseButton'));

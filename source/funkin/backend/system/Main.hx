@@ -100,6 +100,7 @@ class Main extends Sprite
 		#end
 
 		#if mobile
+		funkin.mobile.TouchDot.init();
 		initMobile();
 		#end
 	}

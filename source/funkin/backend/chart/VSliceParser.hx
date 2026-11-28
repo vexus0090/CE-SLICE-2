@@ -41,24 +41,27 @@ class VSliceParser {
 		result.stage = metadata.playData.stage;
 
 		var p2isGF:Bool = false;
+		var _isEmpty = (n:String) -> n == null || n == "" || n == "none";
+		var _oppName:String = metadata.playData.characters.opponent;
+		var _plrName:String = metadata.playData.characters.player;
 		result.strumLines.push({
-			characters: [metadata.playData.characters.opponent],
+			characters: _isEmpty(_oppName) ? [] : [_oppName],
 			type: 0,
-			position: (p2isGF = metadata.playData.characters.opponent.startsWith("gf")) ? "girlfriend" : "dad",
+			position: (p2isGF = (_oppName != null && _oppName.startsWith("gf"))) ? "girlfriend" : "dad",
 			notes: [],
 			vocalsSuffix: '-${metadata.playData.characters.opponent}${resultMeta.vocalsSuffix != null ? resultMeta.vocalsSuffix : ""}'
 		});
 		result.strumLines.push({
-			characters: [metadata.playData.characters.player],
+			characters: _isEmpty(_plrName) ? [] : [_plrName],
 			type: 1,
 			position: "boyfriend",
 			notes: [],
 			vocalsSuffix: '-${metadata.playData.characters.player}${resultMeta.vocalsSuffix != null ? resultMeta.vocalsSuffix : ""}'
 		});
 		var gfName = metadata.playData.characters.girlfriend;
-		if (!p2isGF && gfName != "none") {
+		if (!p2isGF) {
 			result.strumLines.push({
-				characters: [gfName],
+				characters: _isEmpty(gfName) ? [] : [gfName],
 				type: 2,
 				position: "girlfriend",
 				notes: [],

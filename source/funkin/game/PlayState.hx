@@ -1770,6 +1770,11 @@ class PlayState extends MusicBeatState
 			var event = gameAndCharsEvent("onCameraMove", EventManager.get(CamMoveEvent).recycle(data.pos, strumLines.members[curCameraTarget], data.amount));
 			if (!event.cancelled)
 				camFollow.setPosition(event.position.x, event.position.y);
+		} else if (stage != null && strumLines.members[curCameraTarget].data != null) {
+			// V-Slice: personaje vacio -> la camara sigue la posicion del stage
+			var cp = stage.characterPoses[strumLines.members[curCameraTarget].data.position];
+			if (cp != null)
+				camFollow.setPosition(cp.x + cp.camxoffset + cameraFocusOffset.x, cp.y + cp.camyoffset + cameraFocusOffset.y);
 		}
 	}
 

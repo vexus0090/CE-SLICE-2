@@ -7,7 +7,7 @@ import flixel.FlxObject;
 
 class TouchUtil
 {
-	public static inline var DEFAULT_STEP_SIZE:Float = 80;
+	public static inline var DEFAULT_STEP_SIZE:Float = 90;
 	public static inline var DEFAULT_TAP_DISTANCE:Float = 28;
 	public static inline var DEFAULT_SWIPE_DISTANCE:Float = 70;
 
@@ -15,11 +15,11 @@ class TouchUtil
 	public static var swipeDistance:Float = DEFAULT_SWIPE_DISTANCE;
 	public static var stepSize:Float = DEFAULT_STEP_SIZE;
 	public static var tapMaxTime:Float = 0.45;
-	public static var momentumEnabled:Bool = true;
+	public static var momentumEnabled:Bool = false;
 	public static var momentumFriction:Float = 5;
 	public static var momentumMinSpeed:Float = 450;
-	public static var maxStepsPerFrame:Int = 3;
-	public static var firstStepRatio:Float = 0.6;
+	public static var maxStepsPerFrame:Int = 1;
+	public static var firstStepRatio:Float = 1.0;
 	public static var flickSpeed:Float = 900;
 
 	public static var pressed(get, never):Bool;

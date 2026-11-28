@@ -81,9 +81,12 @@ class VSliceConverters {
 		// which is exactly what `isPlayer` means for Codename.
 		x.set("isPlayer", bool(d.flipX, false) ? "true" : "false");
 
+		// V-Slice applies the character offsets twice: once unscaled when placing the character on the stage
+		// (BaseCharacter.setScale) and once scaled when drawing it (Bopper.getScreenPosition).
+		// Codename applies them once and unscaled, so fold both into a single value.
 		var offs = pair(d.offsets, 0, 0);
-		setNum(x, "x", offs[0], 0);
-		setNum(x, "y", offs[1], 0);
+		setNum(x, "x", offs[0] * (1 + scale), 0);
+		setNum(x, "y", offs[1] * (1 + scale), 0);
 
 		var cam = pair(d.cameraOffsets, 0, 0);
 		setNum(x, "camx", cam[0], 0);

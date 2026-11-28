@@ -166,7 +166,18 @@ class HealthIcon extends FunkinSprite
 		if (this.animated)
 			loadSprite(Paths.image(newIconPath));
 		else {
-			var iconAsset:FlxGraphic = FlxG.bitmap.add(Paths.image(iconPath));
+			var iconAsset:FlxGraphic = null;
+			try {
+				iconAsset = FlxG.bitmap.add(Paths.image(iconPath));
+			} catch(e) {
+				Logs.trace('Could not load icon "$char": ${e.message}', ERROR);
+			}
+			if (iconAsset == null) {
+				// broken or unreadable icon, use the default one instead of crashing the whole menu
+				char = 'face';
+				curCharacter = char;
+				iconAsset = FlxG.bitmap.add(Paths.image('icons/face'));
+			}
 			var assetW:Float = iconAsset.width;
 			var assetH:Float = iconAsset.height;
 
