@@ -198,6 +198,7 @@ class MainMenuState extends MusicBeatState
 			if (menuItems != null && !selectedSomethin && !MobileButton.isBlocking() && !TouchUtil.overlaps(versionText)) {
 				var index = TouchUtil.tappedRow(menuItems.members, null, 10);
 				if (index >= 0) {
+					Logs.trace('[MainMenu] tap row $index', VERBOSE);
 					if (curSelected != index) changeItem(index - curSelected);
 					else selectItem();
 				}
@@ -226,6 +227,7 @@ class MainMenuState extends MusicBeatState
 	function selectItem() {
 		if (menuItems == null || menuItems.length == 0 || menuItems.members[curSelected] == null) return;
 		selectedSomethin = true;
+		Logs.trace('[MainMenu] selectItem: ${optionShit[curSelected]}', VERBOSE);
 		CoolUtil.playMenuSFX(CONFIRM);
 
 		if (Options.flashingMenu) FlxFlicker.flicker(magenta, 1.1, 0.15, false);
@@ -233,6 +235,7 @@ class MainMenuState extends MusicBeatState
 		FlxFlicker.flicker(menuItems.members[curSelected], 1, Options.flashingMenu ? 0.06 : 0.15, false, false, function(flick:FlxFlicker)
 		{
 			var daChoice:String = optionShit[curSelected];
+			Logs.trace('[MainMenu] opening $daChoice', VERBOSE);
 
 			var event = event("onSelectItem", EventManager.get(NameEvent).recycle(daChoice));
 			if (event.cancelled) return;
