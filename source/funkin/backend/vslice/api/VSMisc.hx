@@ -51,8 +51,16 @@ class ReflectUtil {
 }
 
 class FlxTweenUtil {
-	@:privateAccess public static function pauseTweensOf(o:Dynamic) FlxTween.globalManager.forEach(t -> { if (t.isTweenOf(o)) t.active = false; });
-	@:privateAccess public static function resumeTweensOf(o:Dynamic) FlxTween.globalManager.forEach(t -> { if (t.isTweenOf(o)) t.active = true; });
+	static function setTweensOf(o:Dynamic, v:Bool) {
+		FlxTween.globalManager.forEach(function(t:FlxTween) {
+			try {
+				var f:Dynamic = Reflect.field(t, "isTweenOf");
+				if (Reflect.isFunction(f) && Reflect.callMethod(t, f, [o]) == true) t.active = v;
+			} catch (e) {}
+		});
+	}
+	public static function pauseTweensOf(o:Dynamic) setTweensOf(o, false);
+	public static function resumeTweensOf(o:Dynamic) setTweensOf(o, true);
 	public static function pauseAllTweens() FlxTween.globalManager.forEach(t -> t.active = false);
 	public static function resumeAllTweens() FlxTween.globalManager.forEach(t -> t.active = true);
 }
