@@ -2011,7 +2011,7 @@ class PlayState extends MusicBeatState
 
 					if (Flags.CHARACTER_CHANGE_FULL_CACHE) {
 						newChar.isPlayer = oldChar.isPlayer;
-						newChar.flipX = newChar.playerOffsets;
+						newChar.flipX = newChar.__vs ? newChar.__vsDataFlip : newChar.playerOffsets;
 						newChar.fixChar(newChar.__switchAnims, newChar.__autoInterval);
 						newChar.dance();
 

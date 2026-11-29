@@ -503,8 +503,13 @@ class StageCharPos extends FlxObject {
 					}
 				}
 			} catch (e) {}
-			char.x -= fw * Math.abs(char.scale.x) * 0.5;
-			char.y -= fh * Math.abs(char.scale.y);
+			// V-Slice conserva el desplazamiento de updateHitbox (centro del cuadro idle escalado) que Codename descarta al fijar `offset`,
+			// asi que se suma aqui: x = pos - fw/2, y = pos - fh*(s+1)/2 (con s = 1 queda igual que antes).
+			var sx = Math.abs(char.scale.x), sy = Math.abs(char.scale.y);
+			char.x += fw * (sx - 1) * 0.5 - fw * sx * 0.5;
+			char.y += fh * (sy - 1) * 0.5 - fh * sy;
+			char.extra.set("vsShiftX", fw * (sx - 1) * 0.5); // la camara lo descuenta
+			char.extra.set("vsShiftY", fh * (sy - 1) * 0.5);
 		}
 		char.cameraOffset += FlxPoint.weak(camxoffset, camyoffset);
 		char.skew.x += skewX; char.skew.y += skewY;

@@ -96,6 +96,14 @@ class VSStage {
 	public function getNamedProp(name:String):FlxSprite
 		return stage == null ? null : stage.stageSprites.get(name);
 
+	/** Props del stage (para scripts que iteran `stage.members`). */
+	public var members(get, never):Array<FlxSprite>;
+	function get_members():Array<FlxSprite> {
+		var out:Array<FlxSprite> = [];
+		if (stage != null) for (k => v in stage.stageSprites) out.push(v);
+		return out;
+	}
+
 	public function getProp(name:String):FlxSprite
 		return getNamedProp(name);
 

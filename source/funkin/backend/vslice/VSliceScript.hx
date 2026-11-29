@@ -77,8 +77,8 @@ class VSliceScript extends Script {
 		var guard = 0;
 		while (ext != null && guard++ < 16) {
 			var short = ext.substr(ext.lastIndexOf(".") + 1);
-			if (short == "Module" || short == "Stage" || short == "VSStage" || short == "SongEvent" || short == "NoteKind")
-				return short == "VSStage" ? "Stage" : short;
+			if (short == "Module" || short == "Song" || short == "Stage" || short == "VSStage" || short == "SongEvent" || short == "NoteKind")
+				return short == "VSStage" ? "Stage" : (short == "Song" ? "Module" : short);
 			var parent = script.interp.customClasses.get(short);
 			ext = parent == null ? null : parent.extend;
 		}
@@ -103,6 +103,13 @@ class VSliceScript extends Script {
 		}
 	}
 
+	function songMatches(m:Dynamic):Bool {
+		var sid:Dynamic = fieldOf(m, "songId");
+		if (sid == null) return true;
+		var ps = PlayState.instance;
+		return ps == null || Std.string(sid).toLowerCase() == ps.curSongID.toLowerCase();
+	}
+
 	function stageActive(stage:Dynamic):Bool {
 		var id = fieldOf(stage, "stageId");
 		return id == null || PlayState.SONG == null || id == PlayState.SONG.stage;
@@ -110,7 +117,7 @@ class VSliceScript extends Script {
 
 	/** Calls a handler on every module and the stage scripts of the current stage. */
 	function broadcast(handler:String, e:ScriptEvent) {
-		for (m in modules) if (fieldOf(m, "active") != false) invoke(m, handler, [e]);
+		for (m in modules) if (fieldOf(m, "active") != false && songMatches(m)) invoke(m, handler, [e]);
 		for (s in stages) if (stageActive(s)) invoke(s, handler, [e]);
 	}
 
@@ -156,6 +163,7 @@ class VSliceScript extends Script {
 			case "create":
 				broadcast("onCreate", new ScriptEvent("CREATE"));
 			case "postCreate":
+				preloadChanges();
 				broadcast("onSongLoaded", new ScriptEvent("SONG_LOADED"));
 			case "destroy":
 				broadcast("onDestroy", new ScriptEvent("DESTROY"));
@@ -207,18 +215,65 @@ class VSliceScript extends Script {
 								Std.parseFloat(Std.string(Reflect.field(vv, "offsetX"))), Std.parseFloat(Std.string(Reflect.field(vv, "offsetY"))),
 								Reflect.field(vv, "flipX") == true);
 						} catch (e) Logs.error('[V-Slice] change character: ${Std.string(e)}');
-					} else if (handler != null) {
+					} else if (handler != null || VSliceEvents.native.contains(kind)) {
 						var value:Dynamic = null;
 						try value = Json.parse(Std.string(params[1])) catch (e) value = {};
 						var data = new SongEventData(chartEvent.time, kind, value);
 						var ev = new ScriptEvent("SONG_EVENT");
 						ev.data = data;
 						broadcast("onSongEvent", ev);
-						invoke(handler, "handleEvent", [data]);
+						if (!VSliceEvents.handle(kind, data)) invoke(handler, "handleEvent", [data]);
 					}
 				}
 		}
 		return null;
+	}
+
+	var preloaded:Map<String, funkin.game.Character> = [];
+
+	function findLine(slot:String):Int {
+		var ps = PlayState.instance;
+		var wanted = switch (slot.toLowerCase()) {
+			case "gf" | "girlfriend": "girlfriend";
+			case "dad" | "opponent": "dad";
+			default: "boyfriend";
+		}
+		for (i in 0...ps.strumLines.members.length) {
+			var sl = ps.strumLines.members[i];
+			if (sl != null && sl.data != null && sl.data.position == wanted) return i;
+		}
+		return -1;
+	}
+
+	/** Crea de antemano los personajes de los cambios para que no haya tirones al cambiar. */
+	function preloadChanges() {
+		var ps = PlayState.instance;
+		try {
+			for (e in PlayState.SONG.events) {
+				if (e.name != "VSlice Event") continue;
+				var p:Array<Dynamic> = e.params;
+				var kind = Std.string(p[0]);
+				if (kind != "VXchange_character" && kind != "ChangeCharacter") continue;
+				var vv:Dynamic = Json.parse(Std.string(p[1]));
+				var name = Std.string(Reflect.field(vv, "newchar")).toLowerCase();
+				var idx = findLine(Std.string(Reflect.field(vv, "character")));
+				if (idx < 0 || !Assets.exists(Paths.xml('characters/$name'))) continue;
+				var line = ps.strumLines.members[idx];
+				var cur = line.characters.length > 0 ? line.characters[0] : null;
+				if (cur != null && cur.curCharacter == name) continue;
+				var key = name + "|" + idx;
+				if (preloaded.exists(key)) continue;
+				try funkin.game.Character.cacheCharacter(name) catch (e) {}
+				var c = new funkin.game.Character(0, 0, name, line.data.type == 1);
+				if (cur != null) {
+					c.kill();
+					var pool:Array<Dynamic> = ps.characterChangePool.get(name);
+					if (pool == null) { pool = []; ps.characterChangePool.set(name, pool); }
+					pool.push(c);
+				}
+				preloaded.set(key, c);
+			}
+		} catch (e) Logs.error('[V-Slice] preload: ${Std.string(e)}');
 	}
 
 	function changeCharacter(slot:String, name:String, ox:Float, oy:Float, flip:Bool) {
@@ -249,7 +304,8 @@ class VSliceScript extends Script {
 			newChar = line.characters[0];
 		} else {
 			// la strumline estaba vacia (personaje "" en el metadata): se crea el personaje en la posicion del stage
-			newChar = new funkin.game.Character(0, 0, name, line.data.type == 1);
+			var pre = preloaded.get(name + "|" + idx);
+			newChar = pre != null ? pre : new funkin.game.Character(0, 0, name, line.data.type == 1);
 			var stagePos = ps.stage.getCharPos(newChar, wanted, true);
 			if (stagePos != null) stagePos.prepareCharacter(newChar, 0);
 			newChar.x += ox;
@@ -261,6 +317,7 @@ class VSliceScript extends Script {
 	}
 
 	override function destroy() {
+		VSliceEvents.clear();
 		for (f in files) f.destroy();
 		super.destroy();
 	}

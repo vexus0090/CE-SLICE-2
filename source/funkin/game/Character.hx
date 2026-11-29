@@ -104,7 +104,9 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 	@:noCompletion var __swappedLeftRightAnims:Bool = false;
 	@:noCompletion var __autoInterval:Bool = false;
-	@:noCompletion var __vs:Bool = false;
+	@:noCompletion public var __vs:Bool = false;
+	/** flipX original del json V-Slice (antes de aplicar la regla de BF). */
+	@:noCompletion public var __vsDataFlip:Bool = false;
 
 	public function fixChar(switchAnims:Bool = false, autoInterval:Bool = false) {
 		if ((isDanceLeftDanceRight = hasAnimation("danceLeft") && hasAnimation("danceRight")) && autoInterval)
@@ -115,6 +117,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		__vs = xml != null && xml.x.get("vslice") == "true";
 		if (__vs) {
 			var dataFlip:Bool = flipX;
+			__vsDataFlip = dataFlip;
 			flipX = isPlayer ? !dataFlip : dataFlip;
 			__baseFlipped = flipX;
 			return;
@@ -324,9 +327,19 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 	@:noCompletion public inline function __getCameraPositionInto(out:FlxPoint):FlxPoint {
 		var midpoint:FlxPoint = (centeredCamera || extra.get("vslice") == "true") ? getMidpoint() : getPosition();
+		var shX:Float = 0, shY:Float = 0;
+		var gx:Float = globalOffset.x, gy:Float = globalOffset.y;
+		if (extra.get("vslice") == "true") {
+			// el convertidor guarda offset*(1+escala); la camara de V-Slice solo usa el offset una vez
+			gx /= (1 + defaultScale);
+			gy /= (1 + defaultScale);
+			var a:Dynamic = extra.get("vsShiftX"), b:Dynamic = extra.get("vsShiftY");
+			if (a != null) shX = a;
+			if (b != null) shY = b;
+		}
 		var event = EventManager.get(PointEvent).recycle(
-			midpoint.x + (extra.get("vslice") == "true" ? 0 : (isPlayer ? -100 : 150)) + globalOffset.x + cameraOffset.x,
-			midpoint.y + (extra.get("vslice") == "true" ? 0 : -100) + globalOffset.y + cameraOffset.y);
+			midpoint.x - shX + (extra.get("vslice") == "true" ? 0 : (isPlayer ? -100 : 150)) + gx + cameraOffset.x,
+			midpoint.y - shY + (extra.get("vslice") == "true" ? 0 : -100) + gy + cameraOffset.y);
 		scripts.event("onGetCamPos", event);
 
 		midpoint.put();

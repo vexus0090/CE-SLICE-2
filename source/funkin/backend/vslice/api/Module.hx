@@ -8,6 +8,8 @@ class Module {
 	public var moduleId:String = "UNKNOWN";
 	public var priority:Int = 1000;
 	public var active:Bool = true;
+	/** Si no es null, el modulo es un script de cancion y solo se llama en esa cancion. */
+	public var songId:String = null;
 
 	public function new(moduleId:String, priority:Int = 1000) {
 		this.moduleId = moduleId;
