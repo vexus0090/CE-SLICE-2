@@ -51,8 +51,8 @@ class ReflectUtil {
 }
 
 class FlxTweenUtil {
-	public static function pauseTweensOf(o:Dynamic) FlxTween.globalManager.forEach(t -> { if (t.isTweenOf(o)) t.active = false; });
-	public static function resumeTweensOf(o:Dynamic) FlxTween.globalManager.forEach(t -> { if (t.isTweenOf(o)) t.active = true; });
+	@:privateAccess public static function pauseTweensOf(o:Dynamic) FlxTween.globalManager.forEach(t -> { if (t.isTweenOf(o)) t.active = false; });
+	@:privateAccess public static function resumeTweensOf(o:Dynamic) FlxTween.globalManager.forEach(t -> { if (t.isTweenOf(o)) t.active = true; });
 	public static function pauseAllTweens() FlxTween.globalManager.forEach(t -> t.active = false);
 	public static function resumeAllTweens() FlxTween.globalManager.forEach(t -> t.active = true);
 }
