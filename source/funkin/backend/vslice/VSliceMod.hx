@@ -20,9 +20,10 @@ class VSliceMod {
 	 */
 	public static function isVSliceFolder(path:String):Bool {
 		if (!FileSystem.exists(path) || !FileSystem.isDirectory(path)) return false;
+		// _polymod_meta.json es la marca de un mod V-Slice: gana aunque el motor haya generado un modpack.ini
+		if (FileSystem.exists('$path/_polymod_meta.json') || FileSystem.exists('$path/_polymod_metadata.txt')) return true;
 		// Codename mods can have their own config; they take priority.
 		if (FileSystem.exists('$path/data/config/modpack.ini')) return false;
-		if (FileSystem.exists('$path/_polymod_meta.json') || FileSystem.exists('$path/_polymod_metadata.txt')) return true;
 		for (dir in ["data/songs", "data/levels", "data/characters", "data/stages"])
 			if (FileSystem.exists('$path/$dir') && hasJson('$path/$dir')) return true;
 		return false;

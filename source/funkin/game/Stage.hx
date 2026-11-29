@@ -508,6 +508,8 @@ class StageCharPos extends FlxObject {
 			var sx = Math.abs(char.scale.x), sy = Math.abs(char.scale.y);
 			char.x += fw * (sx - 1) * 0.5 - fw * sx * 0.5;
 			char.y += fh * (sy - 1) * 0.5 - fh * sy;
+			char.origin.set(fw * 0.5, fh * 0.5); // updateHitbox de V-Slice centra el origen en el cuadro idle
+			Logs.trace('[V-Slice] ${char.curCharacter}: pos=(${x}, ${y}) escala=${sx} cuadroIdle=${fw}x${fh} origen=(${char.origin.x}, ${char.origin.y}) global=(${char.globalOffset.x}, ${char.globalOffset.y}) -> x=${char.x} y=${char.y}', VERBOSE);
 			char.extra.set("vsShiftX", fw * (sx - 1) * 0.5); // la camara lo descuenta
 			char.extra.set("vsShiftY", fh * (sy - 1) * 0.5);
 		}

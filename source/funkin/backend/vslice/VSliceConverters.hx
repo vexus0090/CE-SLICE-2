@@ -44,7 +44,7 @@ class VSliceConverters {
 
 	/**
 	 * Converts an animation entry of a V-Slice character/prop into a Codename `<anim>` node.
-	 * @param offsetScale V-Slice scales animation offsets by the sprite scale, Codename doesn't, so we bake it in.
+	 * @param offsetScale multiplicador de los offsets de animacion (1: cne-flixel ya los escala con el sprite).
 	 */
 	static function animNode(a:Dynamic, atlas:Bool, offsetScale:Float):Xml {
 		var n = Xml.createElement("anim");
@@ -127,7 +127,7 @@ class VSliceConverters {
 		for (a in anims) {
 			// atlas characters that use another atlas for an animation can't be merged, skip those and keep the main one.
 			if (atlas && a.assetPath != null && stripLibrary(Std.string(a.assetPath)) != mainSheet) continue;
-			x.addChild(animNode(a, atlas, scale));
+			x.addChild(animNode(a, atlas, 1)); // cne-flixel ya escala frameOffset al dibujar
 		}
 
 		return Std.string(x);

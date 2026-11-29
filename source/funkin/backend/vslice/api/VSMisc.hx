@@ -82,12 +82,6 @@ class PolymodErrorHandler {
 
 /** Placeholders so imports resolve; real behaviour is covered by Codename's own classes. */
 class BaseCharacter {}
-class Song extends Module {
-	public function new(id:String) {
-		super(id, 1000);
-		this.songId = id;
-	}
-}
 class OptionsState {}
 class SongEventRegistry {}
 class StageProp {}

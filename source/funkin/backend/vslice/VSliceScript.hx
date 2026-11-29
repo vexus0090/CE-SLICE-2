@@ -68,6 +68,7 @@ class VSliceScript extends Script {
 			}
 		}
 		modules.sort((a, b) -> Std.int(fieldOf(a, "priority")) - Std.int(fieldOf(b, "priority")));
+		for (m in modules) Logs.trace('[V-Slice] modulo "${fieldOf(m, "moduleId")}" songId=${fieldOf(m, "songId")}', VERBOSE);
 		Logs.trace('[V-Slice] Loaded ${files.length} script(s): ${modules.length} module(s), ${stages.length} stage(s), ${Lambda.count(songEvents)} song event(s), ${Lambda.count(noteKinds)} note kind(s).', VERBOSE);
 	}
 
@@ -218,6 +219,7 @@ class VSliceScript extends Script {
 					} else if (handler != null || VSliceEvents.native.contains(kind)) {
 						var value:Dynamic = null;
 						try value = Json.parse(Std.string(params[1])) catch (e) value = {};
+						Logs.trace('[V-Slice] evento "$kind" (script=${handler != null})', VERBOSE);
 						var data = new SongEventData(chartEvent.time, kind, value);
 						var ev = new ScriptEvent("SONG_EVENT");
 						ev.data = data;

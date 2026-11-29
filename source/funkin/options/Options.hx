@@ -39,9 +39,11 @@ class Options
 	public static var fpsCounterStats:Bool = true;
 	public static var autoPause:Bool = true;
 	public static var invisibleHitbox:Bool = false;
-	public static var controlStyle:String = "Codename";
+	public static var controlStyle:String = "V-Slice";
+	/** Migracion unica: pasa a los controles V-Slice por defecto. */
+	public static var vsliceControlsDefaulted:Bool = false;
 	public static var touchDot:Bool = true;
-	public static var touchDotSize:Float = 100;
+	public static var touchDotSize:Float = 50;
 	public static var prevDownscroll:Bool = false;
 	public static var prevHitboxMode:String = "Four Lanes";
 	public static var prevInvisibleHitbox:Bool = false;
@@ -286,6 +288,16 @@ class Options
 		if (__save == null) __save = new FlxSave();
 		__save.bind(name, path);
 		__load();
+		if (!vsliceControlsDefaulted) {
+			vsliceControlsDefaulted = true;
+			prevDownscroll = downscroll;
+			prevHitboxMode = hitboxMode == funkin.mobile.Hitbox.MODE_ARROWS ? "Four Lanes" : hitboxMode;
+			prevInvisibleHitbox = invisibleHitbox;
+			controlStyle = "V-Slice";
+			hitboxMode = funkin.mobile.Hitbox.MODE_ARROWS;
+			downscroll = true;
+			invisibleHitbox = true;
+		}
 
 		if (!__eventAdded) {
 			Lib.application.onExit.add(function(i:Int) {
