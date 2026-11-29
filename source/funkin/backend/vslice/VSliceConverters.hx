@@ -79,7 +79,7 @@ class VSliceConverters {
 
 		// V-Slice `flipX: true` means the sprite is drawn facing the player's side (like Boyfriend),
 		// which is exactly what `isPlayer` means for Codename.
-		x.set("isPlayer", bool(d.flipX, false) ? "true" : "false");
+		x.set("flipX", bool(d.flipX, false) ? "true" : "false"); // el motor decide el volteo segun el slot (ver Character.fixChar)
 
 		// V-Slice applies the character offsets twice: once unscaled when placing the character on the stage
 		// (BaseCharacter.setScale) and once scaled when drawing it (Bopper.getScreenPosition).

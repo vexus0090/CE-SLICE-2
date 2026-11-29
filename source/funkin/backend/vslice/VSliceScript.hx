@@ -199,7 +199,15 @@ class VSliceScript extends Script {
 					var params:Array<Dynamic> = chartEvent.params;
 					var kind = Std.string(params[0]);
 					var handler = songEvents.get(kind);
-					if (handler != null) {
+					if (kind == "VXchange_character" || kind == "ChangeCharacter") {
+						// cambio de personaje nativo (los .hxc usan CharacterDataParser, que aqui no existe)
+						try {
+							var vv:Dynamic = Json.parse(Std.string(params[1]));
+							changeCharacter(Std.string(Reflect.field(vv, "character")), Std.string(Reflect.field(vv, "newchar")),
+								Std.parseFloat(Std.string(Reflect.field(vv, "offsetX"))), Std.parseFloat(Std.string(Reflect.field(vv, "offsetY"))),
+								Reflect.field(vv, "flipX") == true);
+						} catch (e) Logs.error('[V-Slice] change character: ${Std.string(e)}');
+					} else if (handler != null) {
 						var value:Dynamic = null;
 						try value = Json.parse(Std.string(params[1])) catch (e) value = {};
 						var data = new SongEventData(chartEvent.time, kind, value);
@@ -211,6 +219,45 @@ class VSliceScript extends Script {
 				}
 		}
 		return null;
+	}
+
+	function changeCharacter(slot:String, name:String, ox:Float, oy:Float, flip:Bool) {
+		var ps = PlayState.instance;
+		if (ps == null || name == null || name == "null" || name == "") return;
+		name = name.toLowerCase();
+		var wanted = switch (slot.toLowerCase()) {
+			case "gf" | "girlfriend": "girlfriend";
+			case "dad" | "opponent": "dad";
+			default: "boyfriend";
+		}
+		var idx = -1;
+		for (i in 0...ps.strumLines.members.length) {
+			var sl = ps.strumLines.members[i];
+			if (sl != null && sl.data != null && sl.data.position == wanted) { idx = i; break; }
+		}
+		if (idx < 0) return;
+		if (!Assets.exists(Paths.xml('characters/$name'))) {
+			Logs.warn('[V-Slice] character "$name" not found, change skipped');
+			return;
+		}
+		if (Math.isNaN(ox)) ox = 0;
+		if (Math.isNaN(oy)) oy = 0;
+		var line = ps.strumLines.members[idx];
+		var newChar:funkin.game.Character = null;
+		if (line.characters.length > 0 && line.characters[0] != null) {
+			ps.executeEvent({name: "Character Change", time: funkin.backend.system.Conductor.songPosition, params: [idx, 0, name, false, ox, oy, false, false]});
+			newChar = line.characters[0];
+		} else {
+			// la strumline estaba vacia (personaje "" en el metadata): se crea el personaje en la posicion del stage
+			newChar = new funkin.game.Character(0, 0, name, line.data.type == 1);
+			var stagePos = ps.stage.getCharPos(newChar, wanted, true);
+			if (stagePos != null) stagePos.prepareCharacter(newChar, 0);
+			newChar.x += ox;
+			newChar.y += oy;
+			ps.add(newChar);
+			line.characters.push(newChar);
+		}
+		if (flip && newChar != null) newChar.flipX = !newChar.flipX;
 	}
 
 	override function destroy() {

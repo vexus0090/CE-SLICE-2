@@ -41,6 +41,7 @@ class Options
 	public static var invisibleHitbox:Bool = false;
 	public static var controlStyle:String = "Codename";
 	public static var touchDot:Bool = true;
+	public static var touchDotSize:Float = 150;
 	public static var prevDownscroll:Bool = false;
 	public static var prevHitboxMode:String = "Four Lanes";
 	public static var prevInvisibleHitbox:Bool = false;

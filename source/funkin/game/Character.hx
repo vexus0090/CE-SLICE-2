@@ -104,11 +104,21 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 	@:noCompletion var __swappedLeftRightAnims:Bool = false;
 	@:noCompletion var __autoInterval:Bool = false;
+	@:noCompletion var __vs:Bool = false;
 
 	public function fixChar(switchAnims:Bool = false, autoInterval:Bool = false) {
 		if ((isDanceLeftDanceRight = hasAnimation("danceLeft") && hasAnimation("danceRight")) && autoInterval)
 			beatInterval = 1;
 		__autoInterval = autoInterval;
+
+		// personajes V-Slice: se voltean como en V-Slice (BF = !flipX del json, GF/Dad = flipX), sin intercambiar animaciones ni espejar offsets
+		__vs = xml != null && xml.x.get("vslice") == "true";
+		if (__vs) {
+			var dataFlip:Bool = flipX;
+			flipX = isPlayer ? !dataFlip : dataFlip;
+			__baseFlipped = flipX;
+			return;
+		}
 
 		// character is flipped
 		if (isPlayer != playerOffsets && switchAnims)
@@ -234,7 +244,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	}
 
 	public function isFlippedOffsets()
-		return debugMode ? false : (isPlayer != playerOffsets) != (flipX != __baseFlipped);
+		return debugMode || __vs ? false : (isPlayer != playerOffsets) != (flipX != __baseFlipped);
 
 	var __reversePreDrawProcedure:Bool = false;
 
@@ -307,7 +317,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 		super.playAnim(event.animName, event.force, event.context, event.reverse, event.startingFrame);
 
-		offset.set((isPlayer != playerOffsets) ? globalOffset.x : -globalOffset.x, -globalOffset.y);
+		offset.set((!__vs && isPlayer != playerOffsets) ? globalOffset.x : -globalOffset.x, -globalOffset.y);
 		if (event.context == SING || event.context == MISS)
 			lastHit = Conductor.songPosition;
 	}

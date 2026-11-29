@@ -888,6 +888,15 @@ class PlayState extends MusicBeatState
 		#if MOD_SUPPORT
 		funkin.backend.vslice.VSliceScript.attach(this);
 		#end
+		#if mobile
+		if (Options.controlStyle == "V-Slice") {
+			var vsm = Script.fromString(funkin.backend.vslice.VSliceMobileCode.get(), "assets/songs/VSliceMobile.hx");
+			if (!(vsm is DummyScript)) {
+				scripts.add(vsm);
+				vsm.load();
+			}
+		}
+		#end
 		scripts.load();
 		scripts.call("create");
 		#end
@@ -1773,8 +1782,22 @@ class PlayState extends MusicBeatState
 		} else if (stage != null && strumLines.members[curCameraTarget].data != null) {
 			// V-Slice: personaje vacio -> la camara sigue la posicion del stage
 			var cp = stage.characterPoses[strumLines.members[curCameraTarget].data.position];
-			if (cp != null)
-				camFollow.setPosition(cp.x + cp.camxoffset + cameraFocusOffset.x, cp.y + cp.camyoffset + cameraFocusOffset.y);
+			if (cp != null) {
+				// la posicion del stage es donde estan los PIES: se sube a la altura media de los otros personajes
+				var sumY:Float = 0;
+				var n:Int = 0;
+				for (sl in strumLines.members)
+					if (sl != null)
+						for (c in sl.characters)
+							if (c != null && c.exists && c.visible) {
+								var mp = c.getMidpoint();
+								sumY += mp.y;
+								n++;
+								mp.put();
+							}
+				var cy:Float = n > 0 ? sumY / n : cp.y - 250;
+				camFollow.setPosition(cp.x + cp.camxoffset + cameraFocusOffset.x, cy + cp.camyoffset + cameraFocusOffset.y);
+			}
 		}
 	}
 

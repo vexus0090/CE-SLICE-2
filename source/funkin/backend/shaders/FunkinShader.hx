@@ -282,6 +282,8 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 	override function __appendPrefix(source:String, versionNumber:Int, versionProfile:String, extensions:Map<String, String>, isVertex:Bool,
 			precisionHint:Null<ShaderPrecision>):String
 	{
+		// GLSL ES no permite valor inicial en uniforms ("uniform float x = 0.0;"): se quita para que el shader compile en Android
+		source = ~/(uniform\s+(?:lowp\s+|mediump\s+|highp\s+)?\w+\s+\w+(?:\[[^\]]*\])?)\s*=\s*[^;]+;/g.replace(source, "$1;");
 		source = funkinParent.shaderPrefix + '\n' + (isVertex ? funkinParent.vertexPrefix : funkinParent.fragmentPrefix) + '\n' + source;
 		return super.__appendPrefix(source, versionNumber, versionProfile, extensions, isVertex, precisionHint);
 	}

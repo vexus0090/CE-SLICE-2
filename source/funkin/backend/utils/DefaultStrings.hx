@@ -32,6 +32,8 @@ class DefaultStrings {
 		a("MobileOptions.controlStyle-desc", "Codename uses the hitbox mode you pick below. V-Slice turns on Arrows mode, Downscroll and Invisible Hitbox for you (big strums as buttons).", "Codename usa el modo de hitbox que elijas abajo. V-Slice activa solo el modo Arrows, el Downscroll y el Hitbox invisible (strums grandes como botones).");
 		a("MobileOptions.touchDot-name", "Touch Dot", "Punto tactil");
 		a("MobileOptions.touchDot-desc", "Shows a purple dot (with a direction arrow) that follows your fingers, like FNF Mobile.", "Muestra el punto morado (con flecha de direccion) que sigue tus dedos, como en FNF Mobile.");
+		a("MobileOptions.touchDotSize-name", "Touch Dot Size", "Tamano del punto tactil");
+		a("MobileOptions.touchDotSize-desc", "Size of the touch dot in percent (applies to new touches).", "Tamano del punto en porcentaje (se aplica a los toques nuevos).");
 		a("MobileOptions.antiCrash-name", "Anti-Crash", "Anti-Crash");
 		a("MobileOptions.antiCrash-desc", "Catches errors instead of closing the game and shows a notice.", "Atrapa los errores en vez de cerrar el juego y muestra un aviso.");
 		a("MobileOptions.storageInfo-name", "Storage Info", "Info de almacenamiento");

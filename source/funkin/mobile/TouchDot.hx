@@ -60,7 +60,7 @@ class TouchDot {
 
 	static inline function radius():Float {
 		var h = Lib.current.stage.stageHeight;
-		return 23 * (h > 0 ? h / 720 : 1);
+		return 23 * (h > 0 ? h / 720 : 1) * Options.touchDotSize / 100;
 	}
 
 	static function circle(r:Float):Sprite {

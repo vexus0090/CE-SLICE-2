@@ -487,8 +487,24 @@ class StageCharPos extends FlxObject {
 			char.scale.x *= scale.x; char.scale.y *= scale.y;
 		}
 		if (extra.get("feet") == true) {
-			char.x -= char.frameWidth * Math.abs(char.scale.x) * 0.5;
-			char.y -= char.frameHeight * Math.abs(char.scale.y);
+			// tamano del cuadro de la animacion idle (no del primer cuadro del atlas), como hace V-Slice
+			var fw:Float = char.frameWidth;
+			var fh:Float = char.frameHeight;
+			try {
+				for (n in ["idle", "danceLeft", "danceRight"]) {
+					var a = char.animation.getByName(n);
+					if (a != null && a.frames.length > 0 && char.frames != null) {
+						var fr = char.frames.frames[a.frames[0]];
+						if (fr != null && fr.sourceSize.x > 0 && fr.sourceSize.y > 0) {
+							fw = fr.sourceSize.x;
+							fh = fr.sourceSize.y;
+						}
+						break;
+					}
+				}
+			} catch (e) {}
+			char.x -= fw * Math.abs(char.scale.x) * 0.5;
+			char.y -= fh * Math.abs(char.scale.y);
 		}
 		char.cameraOffset += FlxPoint.weak(camxoffset, camyoffset);
 		char.skew.x += skewX; char.skew.y += skewY;

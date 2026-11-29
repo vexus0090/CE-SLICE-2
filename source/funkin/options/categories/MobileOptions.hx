@@ -27,6 +27,7 @@ class MobileOptions extends TreeMenuScreen {
 
 		add(new ArrayOption(getNameID('controlStyle'), getDescID('controlStyle'), ["Codename", "V-Slice"], ["Codename", "V-Slice"], 'controlStyle', (value:String) -> applyControlStyle(value)));
 		add(new Checkbox(getNameID('touchDot'), getDescID('touchDot'), 'touchDot', () -> funkin.mobile.TouchDot.refresh()));
+		add(new NumOption(getNameID('touchDotSize'), getDescID('touchDotSize'), 50, 400, 10, 'touchDotSize'));
 		add(new ArrayOption(getNameID('hitboxMode'), getDescID('hitboxMode'), funkin.mobile.Hitbox.MODES, funkin.mobile.Hitbox.MODES, 'hitboxMode'));
 		add(new Checkbox(getNameID('invisibleHitbox'), getDescID('invisibleHitbox'), 'invisibleHitbox'));
 		add(new Checkbox(getNameID('invisiblePauseButton'), getDescID('invisiblePauseButton'), 'invisiblePauseButton'));
