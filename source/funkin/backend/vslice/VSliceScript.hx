@@ -4,7 +4,7 @@ import funkin.backend.scripting.HScript;
 import funkin.backend.scripting.Script;
 import funkin.backend.scripting.events.CancellableEvent;
 import funkin.backend.vslice.api.*;
-import funkin.backend.vslice.api.VSMisc.*;
+import funkin.backend.vslice.api.VSMisc;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.game.PlayState;
 import haxe.Json;

@@ -77,3 +77,6 @@ class BaseCharacter {}
 class Song {}
 class SongEventRegistry {}
 class StageProp {}
+
+/** Tipo principal del modulo: importar VSMisc importa todas las clases de este archivo. */
+class VSMisc {}

@@ -1,7 +1,7 @@
 package funkin.backend.vslice;
 
 import funkin.backend.vslice.api.*;
-import funkin.backend.vslice.api.VSMisc.*;
+import funkin.backend.vslice.api.VSMisc;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.backend.vslice.api.VSPlayState.VSStage;
 import hscript.Interp;
