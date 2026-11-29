@@ -67,7 +67,6 @@ class VSliceImports {
 		"funkin.modding.events.UpdateScriptEvent" => ScriptEvent,
 		"funkin.modding.events.SongEventScriptEvent" => ScriptEvent,
 		"funkin.modding.events.SongLoadScriptEvent" => ScriptEvent,
-		"funkin.modding.events.ScriptEvent.SongTimeScriptEvent" => ScriptEvent,
 		"funkin.Paths" => funkin.backend.assets.Paths,
 	];
 
