@@ -8,6 +8,7 @@ import funkin.backend.shaders.FunkinShader;
  * (tono, saturacion, contraste, brillo). Los stages de V-Slice lo asignan a personajes y props (`sprite.shader = ...`).
  */
 @:keep
+@:noCustomClass // el macro de clases personalizadas no puede heredar de FunkinShader (ya declara hget/hset)
 class AdjustColorShader extends FunkinShader {
 	static final FRAG:String = "
 #pragma header

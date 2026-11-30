@@ -7,6 +7,7 @@ import funkin.backend.shaders.FunkinShader;
  * deja que los stages que lo configuran carguen y se vean sin la sombra.
  */
 @:keep
+@:noCustomClass // el macro de clases personalizadas no puede heredar de FunkinShader (ya declara hget/hset)
 class DropShadowShader extends FunkinShader {
 	public var color:Int = 0xFFDFEF3C;
 	public var angle:Float = 0;
