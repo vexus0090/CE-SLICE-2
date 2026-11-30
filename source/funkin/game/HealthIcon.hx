@@ -33,6 +33,9 @@ class HealthIcon extends FunkinSprite
 	 */
 	public var curCharacter:String = null;
 
+	/** Compatibilidad con scripts de V-Slice (`icon.zIndex`). No afecta al dibujado. */
+	public var zIndex:Int = 0;
+
 	/**
 	 * If the character is for the player
 	 */

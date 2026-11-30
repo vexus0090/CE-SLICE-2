@@ -7,6 +7,8 @@ import funkin.backend.FunkinSprite;
  * V-Slice `FunkinSprite` look-alike on top of Codename's FunkinSprite.
  */
 class VSFunkinSprite extends FunkinSprite {
+	public var zIndex:Int = 0;
+
 	public static function create(x:Float = 0, y:Float = 0, key:String):VSFunkinSprite {
 		var s = new VSFunkinSprite(x, y);
 		s.loadTexture(key);

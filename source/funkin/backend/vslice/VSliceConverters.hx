@@ -204,6 +204,7 @@ class VSliceConverters {
 			n = Xml.createElement("sprite");
 			n.set("name", name);
 			n.set("sprite", stripLibrary(asset));
+			n.set("updateHitbox", "true"); // V-Slice siempre hace updateHitbox() tras escalar: la esquina superior izquierda queda en (x, y)
 			setNum(n, "scalex", scaleX, 1);
 			setNum(n, "scaley", scaleY, 1);
 			if (bool(p.isPixel, false)) n.set("antialiasing", "false");

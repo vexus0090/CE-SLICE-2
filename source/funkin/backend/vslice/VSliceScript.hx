@@ -108,12 +108,23 @@ class VSliceScript extends Script {
 		var sid:Dynamic = fieldOf(m, "songId");
 		if (sid == null) return true;
 		var ps = PlayState.instance;
-		return ps == null || Std.string(sid).toLowerCase() == ps.curSongID.toLowerCase();
+		if (ps == null) return true;
+		var want = slug(Std.string(sid));
+		var ok = want == slug(ps.curSongID) || want == slug(ps.curSong);
+		if (!ok && PlayState.SONG != null && PlayState.SONG.meta != null) {
+			var sm = PlayState.SONG.meta;
+			ok = (sm.name != null && want == slug(sm.name)) || (sm.displayName != null && want == slug(sm.displayName));
+		}
+		if (!ok) Logs.trace('[V-Slice] modulo "${fieldOf(m, "moduleId")}" omitido: songId="$sid", cancion actual="${ps.curSongID}"', VERBOSE);
+		return ok;
 	}
+
+	static function slug(s:String):String
+		return s == null ? "" : s.toLowerCase().replace(" ", "-").replace("_", "-");
 
 	function stageActive(stage:Dynamic):Bool {
 		var id = fieldOf(stage, "stageId");
-		return id == null || PlayState.SONG == null || id == PlayState.SONG.stage;
+		return id == null || PlayState.SONG == null || slug(Std.string(id)) == slug(Std.string(PlayState.SONG.stage));
 	}
 
 	/** Calls a handler on every module and the stage scripts of the current stage. */
@@ -165,6 +176,7 @@ class VSliceScript extends Script {
 				broadcast("onCreate", new ScriptEvent("CREATE"));
 			case "postCreate":
 				preloadChanges();
+				buildStages();
 				broadcast("onSongLoaded", new ScriptEvent("SONG_LOADED"));
 			case "destroy":
 				broadcast("onDestroy", new ScriptEvent("DESTROY"));
@@ -183,6 +195,7 @@ class VSliceScript extends Script {
 				ev.step = funkin.backend.system.Conductor.curStep;
 				broadcast("onBeatHit", ev);
 			case "onSongStart":
+				Logs.trace('[V-Slice] onSongStart: ${modules.length} modulo(s), cancion "${PlayState.instance.curSongID}"', VERBOSE);
 				broadcast("onSongStart", new ScriptEvent("SONG_START"));
 			case "onSongEnd":
 				var ev = new ScriptEvent("SONG_END");
@@ -223,6 +236,7 @@ class VSliceScript extends Script {
 						var data = new SongEventData(chartEvent.time, kind, value);
 						var ev = new ScriptEvent("SONG_EVENT");
 						ev.data = data;
+						ev.eventData = data;
 						broadcast("onSongEvent", ev);
 						if (!VSliceEvents.handle(kind, data)) invoke(handler, "handleEvent", [data]);
 					}
@@ -232,6 +246,22 @@ class VSliceScript extends Script {
 	}
 
 	var preloaded:Map<String, funkin.game.Character> = [];
+
+	/** Los stages de V-Slice arman sus props en `buildStage()`; aqui el stage ya viene hecho, asi que solo se llama para que el script ajuste props y personajes. */
+	function buildStages() {
+		var ps = PlayState.instance;
+		for (s in stages) {
+			var id = fieldOf(s, "stageId");
+			var on = stageActive(s);
+			Logs.trace('[V-Slice] stage script "$id" activo=$on (stage actual: ${PlayState.SONG == null ? "?" : PlayState.SONG.stage})', VERBOSE);
+			if (!on) continue;
+			invoke(s, "buildStage", []);
+			var list:Array<Array<Dynamic>> = [[ps.boyfriend, "bf"], [ps.dad, "dad"], [ps.gf, "gf"]];
+			for (pair in list) {
+				if (pair[0] != null) invoke(s, "addCharacter", [pair[0], pair[1]]);
+			}
+		}
+	}
 
 	function findLine(slot:String):Int {
 		var ps = PlayState.instance;

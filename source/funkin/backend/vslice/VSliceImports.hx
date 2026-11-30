@@ -68,7 +68,26 @@ class VSliceImports {
 		"funkin.modding.events.SongEventScriptEvent" => ScriptEvent,
 		"funkin.modding.events.SongLoadScriptEvent" => ScriptEvent,
 		"funkin.Paths" => funkin.backend.assets.Paths,
+		"funkin.graphics.shaders.AdjustColorShader" => AdjustColorShader,
+		"funkin.graphics.shaders.DropShadowShader" => DropShadowShader,
+		"funkin.audio.FunkinSound" => VSFunkinSound,
 	];
+
+	static var stubbed:Map<String, Bool> = [];
+
+	/** Ultimo recurso: una clase importada que no existe se sustituye por `VSStub` para que el script cargue. */
+	public static function stubImport(cl:Array<String>, ?asName:String, ?isWildcard:Bool, interp:Interp):Bool {
+		if (isWildcard == true || cl == null || cl.length == 0) return false;
+		var name = asName != null ? asName : cl[cl.length - 1];
+		if (name == null || name.length == 0) return false;
+		var full = cl.join(".");
+		if (!stubbed.exists(full)) {
+			stubbed.set(full, true);
+			Logs.warn('[V-Slice] clase sin soporte "$full": se usa un stub (las llamadas a ella no haran nada)');
+		}
+		interp.variables.set(name, VSStub);
+		return true;
+	}
 
 	/**
 	 * @return Whether the import was handled.

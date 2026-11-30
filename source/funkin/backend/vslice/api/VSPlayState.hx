@@ -52,6 +52,12 @@ class VSPlayState {
 	function get_iconP2():Dynamic return PlayState.instance.iconP2;
 
 	public var isMinimalMode:Bool = false;
+
+	/** Variacion de la cancion ("default", "pico", ...). */
+	public var currentVariation:String = "default";
+
+	/** Contenedor para `comboPopUps.offsets = [x, y]` (los stages de V-Slice lo ajustan). */
+	public var comboPopUps:Dynamic = {offsets: [0.0, 0.0]};
 	public var currentDifficulty(get, never):String;
 	function get_currentDifficulty():String return PlayState.difficulty;
 
@@ -93,8 +99,55 @@ class VSStage {
 	public function getGirlfriend():Character return PlayState.instance.gf;
 	public function getPlayer(i:Int):Character return i == 0 ? getBoyfriend() : (i == 1 ? getDad() : getGirlfriend());
 
-	public function getNamedProp(name:String):FlxSprite
-		return stage == null ? null : stage.stageSprites.get(name);
+	var __missing:Map<String, FlxSprite> = [];
+
+	/** Prop con nombre del stage. Si no existe devuelve un sprite suelto (invisible) para que el script no se corte a la mitad. */
+	public function getNamedProp(name:String):FlxSprite {
+		var s:FlxSprite = stage == null ? null : stage.stageSprites.get(name);
+		if (s != null) return s;
+		s = __missing.get(name);
+		if (s == null) {
+			Logs.warn('[V-Slice] el stage no tiene el prop "$name" (se usa uno vacio)');
+			s = new FlxSprite();
+			s.makeGraphic(1, 1, 0x00000000);
+			s.visible = false;
+			__missing.set(name, s);
+		}
+		return s;
+	}
+
+	/** Datos del stage de V-Slice. El stage ya viene construido desde el .xml convertido; esto solo evita errores al leerlos. */
+	public var _data:Dynamic = {
+		props: [],
+		characters: {bf: {position: [0.0, 0.0]}, dad: {position: [0.0, 0.0]}, gf: {position: [0.0, 0.0]}}
+	};
+
+	/** V-Slice construye aqui los props. En Codename el stage ya esta construido, asi que no hace nada. */
+	public function buildStage():Void {}
+	public function refresh():Void {}
+	public function fetchAssetPaths():Array<String> return [];
+
+	/** Se llama con cada personaje que entra al escenario (type: "bf" | "dad" | "gf"). */
+	public function addCharacter(character:Dynamic, charType:Dynamic):Void {}
+
+	/** Anade un objeto al juego, por detras de los personajes salvo que el script pida un zIndex alto. */
+	public function add(o:flixel.FlxBasic):flixel.FlxBasic {
+		var ps = PlayState.instance;
+		if (ps == null) return o;
+		var z:Float = 0;
+		try z = Std.parseFloat(Std.string(Reflect.getProperty(o, "zIndex"))) catch (e) {}
+		if (Math.isNaN(z) || z >= 100) return ps.add(o);
+		var first:Int = -1;
+		for (c in [ps.gf, ps.dad, ps.boyfriend]) {
+			if (c == null) continue;
+			var i = ps.members.indexOf(c);
+			if (i >= 0 && (first < 0 || i < first)) first = i;
+		}
+		return first < 0 ? ps.add(o) : ps.insert(first, o);
+	}
+
+	public function remove(o:flixel.FlxBasic, splice:Bool = false):flixel.FlxBasic
+		return PlayState.instance == null ? o : PlayState.instance.remove(o, splice);
 
 	/** Props del stage (para scripts que iteran `stage.members`). */
 	public var members(get, never):Array<FlxSprite>;
@@ -121,4 +174,11 @@ class VSStage {
 	public function onCountdownStep(event:ScriptEvent):Void {}
 	public function onCountdownEnd(event:ScriptEvent):Void {}
 	public function onGameOver(event:ScriptEvent):Void {}
+	public function onSongLoaded(event:ScriptEvent):Void {}
+	public function onSongRetry(event:ScriptEvent):Void {}
+	public function onSongEvent(event:ScriptEvent):Void {}
+	public function onPause(event:ScriptEvent):Void {}
+	public function onResume(event:ScriptEvent):Void {}
+	public function onNoteIncoming(event:ScriptEvent):Void {}
+	public function onNoteGhostMiss(event:ScriptEvent):Void {}
 }

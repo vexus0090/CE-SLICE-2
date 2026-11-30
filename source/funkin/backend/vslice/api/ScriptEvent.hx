@@ -25,6 +25,7 @@ class ScriptEvent {
 	public var playSound:Bool = true;
 	// SongEventScriptEvent
 	public var data:Dynamic = null;
+	public var eventData:Dynamic = null;
 	// anything else a script may want to read
 	public var raw:Dynamic = null;
 

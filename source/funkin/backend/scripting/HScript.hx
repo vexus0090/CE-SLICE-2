@@ -86,6 +86,9 @@ class HScript extends Script {
 		if(_importFailedCallback(cl, "source/", isWildcard) || _importFailedCallback(cl, "", isWildcard)) {
 			return true;
 		}
+		// los .hxc de V-Slice no deben fallar completos por una clase sin soporte: se sustituye por un stub
+		if (fileName != null && fileName.toLowerCase().endsWith(".hxc") && funkin.backend.vslice.VSliceImports.stubImport(cl, asName, isWildcard, interp))
+			return true;
 		return false;
 	}
 
