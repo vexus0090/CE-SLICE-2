@@ -69,8 +69,14 @@ class VSPlayState {
 
 	public var playerStrumline(get, never):Dynamic;
 	public var opponentStrumline(get, never):Dynamic;
-	function get_playerStrumline():Dynamic return PlayState.instance.player;
-	function get_opponentStrumline():Dynamic return PlayState.instance.cpu;
+	function get_playerStrumline():Dynamic return wrapStrumline(PlayState.instance.player);
+	function get_opponentStrumline():Dynamic return wrapStrumline(PlayState.instance.cpu);
+
+	/** Los scripts de V-Slice leen `strumline.strumlineNotes` / `notes`: se exponen las flechas de Codename con esos nombres. */
+	static function wrapStrumline(sl:Dynamic):Dynamic {
+		if (sl == null) return null;
+		return {strumlineNotes: sl.members.copy(), notes: sl.notes, raw: sl, visible: sl.visible, alpha: sl.alpha};
+	}
 
 	/** Escape hatch to reach anything not mirrored here. */
 	public var codename(get, never):PlayState;
@@ -101,10 +107,17 @@ class VSStage {
 
 	var __missing:Map<String, FlxSprite> = [];
 
+	/** Props que agregan los scripts (`stage.namedProps.set(...)`). */
+	public var namedProps:Map<String, FlxSprite> = [];
+
 	/** Prop con nombre del stage. Si no existe devuelve un sprite suelto (invisible) para que el script no se corte a la mitad. */
 	public function getNamedProp(name:String):FlxSprite {
-		var s:FlxSprite = stage == null ? null : stage.stageSprites.get(name);
+		var s:FlxSprite = namedProps.get(name);
 		if (s != null) return s;
+		s = stage == null ? null : stage.stageSprites.get(name);
+		if (s != null) return s;
+		// los scripts preguntan por props que ellos mismos crean (p. ej. "dadGhost") y esperan null si aun no existen
+		if (name.toLowerCase().indexOf("ghost") != -1) return null;
 		s = __missing.get(name);
 		if (s == null) {
 			Logs.warn('[V-Slice] el stage no tiene el prop "$name" (se usa uno vacio)');

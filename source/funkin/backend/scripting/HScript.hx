@@ -64,6 +64,7 @@ class HScript extends Script {
 		#if GLOBAL_SCRIPT
 		funkin.backend.scripting.GlobalScript.call("onScriptCreated", [this, "hscript"]);
 		#end
+		if (path != null && path.toLowerCase().endsWith(".hxc")) code = funkin.backend.vslice.VSliceImports.patchSource(code);
 		loadFromString(code);
 	}
 

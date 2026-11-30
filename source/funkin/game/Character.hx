@@ -43,6 +43,15 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	public var lastHit:Float = Math.NEGATIVE_INFINITY;
 	public var holdTime:Float = 4;
 
+	// --- compatibilidad con scripts de V-Slice ---
+	public function getCurrentAnimation():String return getAnimName();
+	public var characterId(get, never):String;
+	inline function get_characterId():String return curCharacter;
+	public var _data(get, never):Dynamic;
+	inline function get__data():Dynamic return {renderType: "sparrow"};
+	/** `animOffsets[i]` de V-Slice (el codigo del script se reescribe a esta llamada). */
+	public function __vsAnimOffset(i:Int):Float return i == 0 ? frameOffset.x : frameOffset.y;
+
 	public var playerOffsets:Bool = false;
 
 	public var icon:String = null;

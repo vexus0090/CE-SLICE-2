@@ -93,12 +93,21 @@ class VSliceScript extends Script {
 		return Reflect.getProperty(o, field);
 	}
 
+	static var __seen:Map<String, Bool> = [];
+
 	static function invoke(o:Dynamic, name:String, args:Array<Dynamic>):Void {
 		try {
 			var f:Dynamic = null;
 			if (o is IHScriptCustomClassBehaviour) f = cast(o, IHScriptCustomClassBehaviour).hget(name);
 			if (!Reflect.isFunction(f)) f = Reflect.field(o, name);
-			if (Reflect.isFunction(f)) Reflect.callMethod(o, f, args);
+			if (Reflect.isFunction(f)) {
+				var key = Std.string(fieldOf(o, "moduleId")) + "." + name;
+				if (name != "onUpdate" && name != "onStepHit" && name != "onBeatHit" && !__seen.exists(key)) {
+					__seen.set(key, true);
+					Logs.trace('[V-Slice] primera llamada: $key', VERBOSE);
+				}
+				Reflect.callMethod(o, f, args);
+			}
 		} catch (e) {
 			Logs.error('[V-Slice] Error in $name: ${Std.string(e)}');
 		}
@@ -140,7 +149,7 @@ class VSliceScript extends Script {
 		var strumTime:Float = Reflect.field(codenameNote, "strumTime");
 		var sustain:Float = Reflect.field(codenameNote, "sustainLength");
 		return {
-			noteData: {kind: kind, time: strumTime, length: sustain, getDirection: () -> dir, direction: dir},
+			noteData: {kind: kind, time: strumTime, length: sustain, getDirection: () -> dir, direction: dir, getMustHitNote: () -> Reflect.getProperty(codenameNote, "mustPress") == true},
 			strumTime: strumTime,
 			direction: dir,
 			kind: kind,
@@ -237,6 +246,7 @@ class VSliceScript extends Script {
 						var ev = new ScriptEvent("SONG_EVENT");
 						ev.data = data;
 						ev.eventData = data;
+						ev.event = data;
 						broadcast("onSongEvent", ev);
 						if (!VSliceEvents.handle(kind, data)) invoke(handler, "handleEvent", [data]);
 					}

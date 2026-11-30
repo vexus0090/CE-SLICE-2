@@ -58,8 +58,11 @@ class VSliceEvents {
 	}
 
 	static function playAnimation(d:SongEventData) {
-		var c = charBySlot(d.getInt("character") == null ? 1 : d.getInt("character"));
+		var n = d.getInt("character") == null ? 1 : d.getInt("character");
+		var c = charBySlot(n);
+		if (c == null) c = n == 1 ? PlayState.instance.dad : (n == 3 ? PlayState.instance.gf : PlayState.instance.boyfriend);
 		var anim = d.getString("animation");
+		Logs.trace('[V-Slice] play animation: slot=$n personaje=${c == null ? "null" : c.curCharacter} anim="$anim" existe=${c != null && c.animation.exists(anim)}', VERBOSE);
 		if (c == null || anim == null || anim == "") return;
 		c.playAnim(anim, true, PlayAnimContext.LOCK);
 		var loop = d.getBool("loop");

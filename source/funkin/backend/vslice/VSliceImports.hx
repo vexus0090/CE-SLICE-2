@@ -76,6 +76,14 @@ class VSliceImports {
 	static var stubbed:Map<String, Bool> = [];
 
 	/** Ultimo recurso: una clase importada que no existe se sustituye por `VSStub` para que el script cargue. */
+	/** Reescribe usos de la API de V-Slice que no existen igual en Codename (`char.animOffsets[0]`, `char.globalOffsets[0]`). */
+	public static function patchSource(code:String):String {
+		if (code == null) return code;
+		code = ~/([A-Za-z_][\w\.]*)\.animOffsets\[([01])\]/g.replace(code, "$1.__vsAnimOffset($2)");
+		code = ~/[A-Za-z_][\w\.]*\.globalOffsets\[[01]\]/g.replace(code, "0");
+		return code;
+	}
+
 	public static function stubImport(cl:Array<String>, ?asName:String, ?isWildcard:Bool, interp:Interp):Bool {
 		if (isWildcard == true || cl == null || cl.length == 0) return false;
 		var name = asName != null ? asName : cl[cl.length - 1];
