@@ -134,6 +134,9 @@ class ModsFolderLibrary extends AssetLibrary implements IModsAssetLibrary {
 		var path = getAssetPath();
 		editedTimes[id] = FileSystem.stat(path).mtime.getTime();
 
+		if (path.toLowerCase().endsWith(".astc"))
+			return loadAstcImage(path, id);
+
 		#if mobile
 		Paths.loadTrace('image file "$path"');
 		if (guarded) {
@@ -177,7 +180,42 @@ class ModsFolderLibrary extends AssetLibrary implements IModsAssetLibrary {
 
 	public override function getPath(id:String):String {
 		if (!__parseAsset(id)) return null;
+		if (!FileSystem.exists(getAssetPath())) __astcFallback(id);
 		return getAssetPath();
+	}
+
+	/** Lee un `.astc` (textura ASTC) y lo decodifica por software a una imagen RGBA. */
+	function loadAstcImage(path:String, id:String):Image {
+		var bytes:Bytes = null;
+		try {
+			bytes = readFileBytes(path);
+		} catch (err:Dynamic) {
+			bytes = null;
+		}
+		if (bytes == null) return null;
+		var image:Image = null;
+		try {
+			image = funkin.backend.utils.AstcDecoder.toImage(bytes);
+		} catch (err:Dynamic) {
+			Logs.warn('Failed to decode ASTC image "$id": $err');
+			image = null;
+		}
+		if (image == null) Logs.warn('ASTC image "$id" is not supported (only 2D LDR files up to 8192px)');
+		else Paths.loadTrace('astc image "$path" ${image.width}x${image.height}');
+		return image;
+	}
+
+	/**
+	 * Si piden `foo.png` / `foo.jpg` y solo existe `foo.astc`, se sirve el .astc.
+	 * Deja el estado de `__parseAsset` apuntando al archivo que si existe.
+	 */
+	function __astcFallback(asset:String):Bool {
+		var lower = asset.toLowerCase();
+		if (!(lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg"))) return false;
+		var alt = asset.substr(0, asset.lastIndexOf(".")) + ".astc";
+		if (__parseAsset(alt) && FileSystem.exists(getAssetPath())) return true;
+		__parseAsset(asset);
+		return false;
 	}
 
 	public inline function getFolders(folder:String):Array<String>
@@ -205,7 +243,10 @@ class ModsFolderLibrary extends AssetLibrary implements IModsAssetLibrary {
 	public override function exists(asset:String, type:String):Bool {
 		if(!__parseAsset(asset)) return false;
 		var path = getAssetPath();
-		if (!FileSystem.exists(path)) return false;
+		if (!FileSystem.exists(path)) {
+			if (!__astcFallback(asset)) return false;
+			path = getAssetPath();
+		}
 		if (guarded && ModGuard.isBlocked(path)) return false;
 		return true;
 	}
