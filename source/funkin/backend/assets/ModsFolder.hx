@@ -71,9 +71,14 @@ class ModsFolder {
 		reloadMods();
 		#if mobile
 		// un mod de V-Slice siempre usa los controles de VSliceMobile.hx (el script)
-		if (funkin.backend.vslice.VSliceFolderLibrary.anyLoaded && Options.controlStyle != "V-Slice") {
-			Options.controlStyle = "V-Slice";
-			funkin.options.categories.MobileOptions.applyControlStyle("V-Slice");
+		if (funkin.backend.vslice.VSliceFolderLibrary.anyLoaded) {
+			if (Options.controlStyle != "V-Slice") {
+				Options.controlStyle = "V-Slice";
+				funkin.options.categories.MobileOptions.applyControlStyle("V-Slice");
+			} else if (Options.hitboxMode == funkin.mobile.Hitbox.MODE_ARROWS) {
+				Options.hitboxMode = funkin.mobile.Hitbox.MODE_LANES;
+				Options.save();
+			}
 		}
 		#end
 		if(mod == null) {

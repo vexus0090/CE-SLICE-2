@@ -11,7 +11,8 @@ class MobileOptions extends TreeMenuScreen {
 				Options.prevHitboxMode = Options.hitboxMode == funkin.mobile.Hitbox.MODE_ARROWS ? "Four Lanes" : Options.hitboxMode;
 				Options.prevInvisibleHitbox = Options.invisibleHitbox;
 			}
-			Options.hitboxMode = funkin.mobile.Hitbox.MODE_ARROWS;
+			// el script VSliceMobile.hx coloca y agranda las flechas el solo: el modo Arrows del motor lo estorba
+			Options.hitboxMode = funkin.mobile.Hitbox.MODE_LANES;
 			Options.downscroll = true;
 			Options.invisibleHitbox = true;
 		} else {

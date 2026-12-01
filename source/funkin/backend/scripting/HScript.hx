@@ -219,6 +219,8 @@ class HScript extends Script {
 	}
 
 	public override function onLoad() {
+		if (fileName != null && fileName.toLowerCase().endsWith(".hxc") && code != null)
+			funkin.backend.vslice.VSliceImports.releasePresets(code, interp);
 		@:privateAccess
 		interp.execute(parser.mk(EBlock([]), 0, 0));
 		if (expr != null) {

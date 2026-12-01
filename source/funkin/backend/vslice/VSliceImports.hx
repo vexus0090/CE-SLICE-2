@@ -100,6 +100,24 @@ class VSliceImports {
 	/**
 	 * @return Whether the import was handled.
 	 */
+	/**
+	 * Codename ya trae variables predefinidas (PlayState, Conductor...) y hscript omite un `import` si el nombre ya existe,
+	 * asi que los .hxc veian el PlayState de Codename y no el de V-Slice. Se quitan solo los nombres que el script importa.
+	 */
+	public static function releasePresets(code:String, interp:Interp):Void {
+		var re = ~/import\s+([\w\.]+)(?:\s+as\s+(\w+))?\s*;/;
+		var rest = code;
+		while (re.match(rest)) {
+			var full = re.matched(1);
+			if (aliases.exists(full)) {
+				var n = re.matched(2);
+				if (n == null) n = full.substr(full.lastIndexOf(".") + 1);
+				interp.variables.remove(n);
+			}
+			rest = re.matchedRight();
+		}
+	}
+
 	public static function tryImport(cl:Array<String>, ?asName:String, ?isWildcard:Bool, interp:Interp):Bool {
 		if (isWildcard == true) {
 			var pack = cl.filter(s -> s != "*").join(".") + ".";

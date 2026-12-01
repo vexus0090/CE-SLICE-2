@@ -43,7 +43,7 @@ class Options
 	/** Migracion unica: pasa a los controles V-Slice por defecto. */
 	public static var vsliceControlsDefaulted:Bool = false;
 	public static var touchDot:Bool = true;
-	public static var touchDotSize:Float = 50;
+	public static var touchDotSize:Float = 80;
 	public static var prevDownscroll:Bool = false;
 	public static var prevHitboxMode:String = "Four Lanes";
 	public static var prevInvisibleHitbox:Bool = false;
@@ -294,7 +294,7 @@ class Options
 			prevHitboxMode = hitboxMode == funkin.mobile.Hitbox.MODE_ARROWS ? "Four Lanes" : hitboxMode;
 			prevInvisibleHitbox = invisibleHitbox;
 			controlStyle = "V-Slice";
-			hitboxMode = funkin.mobile.Hitbox.MODE_ARROWS;
+			hitboxMode = funkin.mobile.Hitbox.MODE_LANES;
 			downscroll = true;
 			invisibleHitbox = true;
 		}
