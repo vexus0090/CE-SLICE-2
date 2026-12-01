@@ -889,7 +889,7 @@ class PlayState extends MusicBeatState
 		funkin.backend.vslice.VSliceScript.attach(this);
 		#end
 		#if mobile
-		if (Options.controlStyle == "V-Slice") {
+		if (Options.controlStyle == "V-Slice" || funkin.backend.vslice.VSliceFolderLibrary.anyLoaded) {
 			var vsm = Script.fromString(funkin.backend.vslice.VSliceMobileCode.get(), "assets/songs/VSliceMobile.hx");
 			if (!(vsm is DummyScript)) {
 				scripts.add(vsm);

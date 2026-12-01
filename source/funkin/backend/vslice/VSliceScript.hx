@@ -102,7 +102,7 @@ class VSliceScript extends Script {
 			if (!Reflect.isFunction(f)) f = Reflect.field(o, name);
 			if (Reflect.isFunction(f)) {
 				var key = Std.string(fieldOf(o, "moduleId")) + "." + name;
-				if (name != "onUpdate" && name != "onStepHit" && name != "onBeatHit" && !__seen.exists(key)) {
+				if (!__seen.exists(key)) {
 					__seen.set(key, true);
 					Logs.trace('[V-Slice] primera llamada: $key', VERBOSE);
 				}
@@ -182,6 +182,7 @@ class VSliceScript extends Script {
 		var arg:Dynamic = parameters != null && parameters.length > 0 ? parameters[0] : null;
 		switch (func) {
 			case "create":
+				__seen = [];
 				broadcast("onCreate", new ScriptEvent("CREATE"));
 			case "postCreate":
 				preloadChanges();
@@ -197,6 +198,7 @@ class VSliceScript extends Script {
 				var ev = new ScriptEvent("SONG_STEP_HIT");
 				ev.step = arg;
 				ev.beat = funkin.backend.system.Conductor.curBeat;
+				if (arg == 632 || arg == 639) Logs.trace('[V-Slice] stepHit $arg -> ${modules.length} modulo(s)', VERBOSE);
 				broadcast("onStepHit", ev);
 			case "beatHit":
 				var ev = new ScriptEvent("SONG_BEAT_HIT");

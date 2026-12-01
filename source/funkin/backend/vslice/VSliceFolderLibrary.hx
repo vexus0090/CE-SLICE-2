@@ -23,8 +23,12 @@ class VSliceFolderLibrary extends ModsFolderLibrary {
 	/** Set by `__parseAsset` when the asset being resolved is a generated one. */
 	var __generatedHit:String = null;
 
+	/** true si el mod actual es de V-Slice (se reinicia en cada cambio de mod). */
+	public static var anyLoaded:Bool = false;
+
 	public function new(basePath:String, libName:String, ?modName:String) {
 		super(basePath, libName, modName);
+		anyLoaded = true;
 		rebuild();
 	}
 

@@ -62,7 +62,11 @@ class VSPlayState {
 	function get_currentDifficulty():String return PlayState.difficulty;
 
 	public var currentSong(get, never):Dynamic;
-	function get_currentSong():Dynamic return {id: PlayState.instance.curSong, songName: PlayState.SONG.meta.displayName};
+	static var __loggedSong:Bool = false;
+	function get_currentSong():Dynamic {
+		if (!__loggedSong) { __loggedSong = true; Logs.trace('[V-Slice] currentSong.id = "${PlayState.instance.curSong}"', VERBOSE); }
+		return {id: PlayState.instance.curSong, songName: PlayState.SONG.meta.displayName};
+	}
 
 	public var currentChart(get, never):Dynamic;
 	function get_currentChart():Dynamic return {scrollSpeed: PlayState.SONG.scrollSpeed};
@@ -82,7 +86,11 @@ class VSPlayState {
 	public var codename(get, never):PlayState;
 	function get_codename():PlayState return PlayState.instance;
 
-	public function add(o:flixel.FlxBasic):flixel.FlxBasic return PlayState.instance.add(o);
+	public function add(o:flixel.FlxBasic):flixel.FlxBasic {
+		var cams = Reflect.field(o, "cameras");
+		Logs.trace('[V-Slice] PlayState.add: ${Type.getClassName(Type.getClass(o))} camaras=${cams == null ? "null" : Std.string(cams.length)}', VERBOSE);
+		return PlayState.instance.add(o);
+	}
 	public function insert(i:Int, o:flixel.FlxBasic):flixel.FlxBasic return PlayState.instance.insert(i, o);
 	public function remove(o:flixel.FlxBasic, splice:Bool = false):flixel.FlxBasic return PlayState.instance.remove(o, splice);
 }
@@ -100,8 +108,13 @@ class VSStage {
 		this.stageId = stageId;
 	}
 
+	static var __loggedDad:Bool = false;
 	public function getBoyfriend():Character return PlayState.instance.boyfriend;
-	public function getDad():Character return PlayState.instance.dad;
+	public function getDad():Character {
+		var d = PlayState.instance.dad;
+		if (!__loggedDad) { __loggedDad = true; Logs.trace('[V-Slice] getDad() -> ${d == null ? "null" : d.curCharacter + " x=" + d.x}', VERBOSE); }
+		return d;
+	}
 	public function getGirlfriend():Character return PlayState.instance.gf;
 	public function getPlayer(i:Int):Character return i == 0 ? getBoyfriend() : (i == 1 ? getDad() : getGirlfriend());
 

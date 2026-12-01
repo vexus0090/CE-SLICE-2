@@ -67,7 +67,15 @@ class ModsFolder {
 	public static function switchMod(mod:String) {
 		Options.lastLoadedMod = currentModFolder = mod;
 		funkin.backend.system.modules.AntiCrash.reset();
+		funkin.backend.vslice.VSliceFolderLibrary.anyLoaded = false;
 		reloadMods();
+		#if mobile
+		// un mod de V-Slice siempre usa los controles de VSliceMobile.hx (el script)
+		if (funkin.backend.vslice.VSliceFolderLibrary.anyLoaded && Options.controlStyle != "V-Slice") {
+			Options.controlStyle = "V-Slice";
+			funkin.options.categories.MobileOptions.applyControlStyle("V-Slice");
+		}
+		#end
 		if(mod == null) {
 			mod = "(default)";
 		}
