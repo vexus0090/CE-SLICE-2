@@ -16,6 +16,30 @@ class Module {
 		this.priority = priority;
 	}
 
+	/** `module.scriptGet("campo")` de V-Slice: lee una variable del propio script. */
+	public function scriptGet(name:String):Dynamic {
+		var d:Dynamic = this;
+		try { return d.hget(name); } catch (e:Dynamic) {}
+		try { return Reflect.getProperty(this, name); } catch (e:Dynamic) {}
+		return null;
+	}
+
+	public function scriptSet(name:String, value:Dynamic):Dynamic {
+		var d:Dynamic = this;
+		try { return d.hset(name, value); } catch (e:Dynamic) {}
+		try { Reflect.setProperty(this, name, value); } catch (e:Dynamic) {}
+		return value;
+	}
+
+	public function scriptCall(name:String, ?args:Array<Dynamic>):Dynamic {
+		var f:Dynamic = scriptGet(name);
+		if (f == null || !Reflect.isFunction(f)) return null;
+		try { return Reflect.callMethod(null, f, args == null ? [] : args); } catch (e:Dynamic) {}
+		return null;
+	}
+
+	public function scriptHas(name:String):Bool return scriptGet(name) != null;
+
 	public function onCreate(event:ScriptEvent):Void {}
 	public function onDestroy(event:ScriptEvent):Void {}
 	public function onUpdate(event:ScriptEvent):Void {}

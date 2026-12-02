@@ -160,7 +160,8 @@ class VSliceConverters {
 			n.set("x", fmt(pos[0]));
 			n.set("y", fmt(pos[1]));
 			n.set("feet", "true");
-			var cam = pair(c.cameraOffsets, 0, 0);
+			// V-Slice: si el stage no define cameraOffsets se usan los de por defecto de cada posicion
+			var cam = pair(c.cameraOffsets, map[0] == "dad" ? 100 : (map[0] == "gf" ? 0 : -100), map[0] == "gf" ? 0 : -100);
 			setNum(n, "camxoffset", cam[0], 0);
 			setNum(n, "camyoffset", cam[1], 0);
 			setNum(n, "scale", num(c.scale, 1), 1);

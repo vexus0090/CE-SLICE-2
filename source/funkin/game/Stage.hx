@@ -512,6 +512,11 @@ class StageCharPos extends FlxObject {
 			Logs.trace('[V-Slice] ${char.curCharacter}: pos=(${x}, ${y}) escala=${sx} cuadroIdle=${fw}x${fh} origen=(${char.origin.x}, ${char.origin.y}) global=(${char.globalOffset.x}, ${char.globalOffset.y}) -> x=${char.x} y=${char.y}', VERBOSE);
 			char.extra.set("vsShiftX", fw * (sx - 1) * 0.5); // la camara lo descuenta
 			char.extra.set("vsShiftY", fh * (sy - 1) * 0.5);
+			// foco de camara de V-Slice: no depende del cuadro actual, solo de la posicion de los pies (+ lo que se mueva el personaje)
+			char.extra.set("vsCamX", x + (id * charSpacingX));
+			char.extra.set("vsCamY", y + (id * charSpacingY) - fh * sy * 0.5);
+			char.extra.set("vsBaseX", char.x);
+			char.extra.set("vsBaseY", char.y);
 		}
 		char.cameraOffset += FlxPoint.weak(camxoffset, camyoffset);
 		char.skew.x += skewX; char.skew.y += skewY;

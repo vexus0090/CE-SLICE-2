@@ -45,6 +45,8 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 	// --- compatibilidad con scripts de V-Slice ---
 	public function getCurrentAnimation():String return getAnimName();
+	/** Compatibilidad con scripts de V-Slice (`char.zIndex`). No afecta al dibujado. */
+	public var zIndex:Int = 0;
 	public var characterId(get, never):String;
 	inline function get_characterId():String return curCharacter;
 	public var _data(get, never):Dynamic;
@@ -327,6 +329,12 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		scripts.event("onPlayAnim", event);
 		if (event.cancelled) return;
 
+		var __w:Dynamic = extra.get("vsWatch");
+		if (__w != null && event.animName != __w) {
+			Logs.trace('[V-Slice] "${__w}" interrumpida en ${curCharacter} por anim="${event.animName}" contexto=${event.context}', VERBOSE);
+			extra.remove("vsWatch");
+		}
+
 		super.playAnim(event.animName, event.force, event.context, event.reverse, event.startingFrame);
 
 		offset.set((!__vs && isPlayer != playerOffsets) ? globalOffset.x : -globalOffset.x, -globalOffset.y);
@@ -335,7 +343,11 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	}
 
 	@:noCompletion public inline function __getCameraPositionInto(out:FlxPoint):FlxPoint {
-		var midpoint:FlxPoint = (centeredCamera || extra.get("vslice") == "true") ? getMidpoint() : getPosition();
+		var isVs:Bool = extra.get("vslice") == "true";
+		var detX:Dynamic = isVs ? extra.get("vsCamX") : null, detY:Dynamic = isVs ? extra.get("vsCamY") : null;
+		var bsX:Dynamic = isVs ? extra.get("vsBaseX") : null, bsY:Dynamic = isVs ? extra.get("vsBaseY") : null;
+		var det:Bool = detX != null && detY != null && bsX != null && bsY != null;
+		var midpoint:FlxPoint = det ? null : ((centeredCamera || isVs) ? getMidpoint() : getPosition());
 		var shX:Float = 0, shY:Float = 0;
 		var gx:Float = globalOffset.x, gy:Float = globalOffset.y;
 		if (extra.get("vslice") == "true") {
@@ -346,12 +358,14 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 			if (a != null) shX = a;
 			if (b != null) shY = b;
 		}
+		var baseX:Float = det ? (cast detX : Float) + (x - (cast bsX : Float)) : midpoint.x - shX;
+		var baseY:Float = det ? (cast detY : Float) + (y - (cast bsY : Float)) : midpoint.y - shY;
 		var event = EventManager.get(PointEvent).recycle(
-			midpoint.x - shX + (extra.get("vslice") == "true" ? 0 : (isPlayer ? -100 : 150)) + gx + cameraOffset.x,
-			midpoint.y - shY + (extra.get("vslice") == "true" ? 0 : -100) + gy + cameraOffset.y);
+			baseX + (isVs ? 0 : (isPlayer ? -100 : 150)) + gx + cameraOffset.x,
+			baseY + (isVs ? 0 : -100) + gy + cameraOffset.y);
 		scripts.event("onGetCamPos", event);
 
-		midpoint.put();
+		if (midpoint != null) midpoint.put();
 		return out.set(event.x, event.y);
 	}
 

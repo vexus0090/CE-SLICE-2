@@ -114,6 +114,8 @@ class VSliceImports {
 				if (n == null) n = full.substr(full.lastIndexOf(".") + 1);
 				interp.variables.remove(n);
 			}
+			if (full == "flixel.FlxSprite" && re.matched(2) == null)
+				interp.variables.set("FlxSprite", VSFunkinSprite); // los .hxc de V-Slice asumen `sprite.zIndex`
 			rest = re.matchedRight();
 		}
 	}

@@ -69,6 +69,12 @@ class VSliceEvents {
 		try {
 			if (loop != null && c.animation.curAnim != null) c.animation.curAnim.looped = loop;
 		} catch (e) {}
+		// diagnostico: si otra animacion corta esta, se anota quien fue (ver Character.playAnim)
+		c.extra.set("vsWatch", anim);
+		var ch = c;
+		new flixel.util.FlxTimer().start(0.4, function(_) {
+			try Logs.trace('[V-Slice] "$anim" +0.4s: ${ch.curCharacter} pos=(${ch.x}, ${ch.y}) visible=${ch.visible} alpha=${ch.alpha} anim=${ch.getAnimName()} frame=${ch.animation.curAnim == null ? -1 : ch.animation.curAnim.curFrame} finished=${ch.isAnimFinished()} escala=${ch.scale.x} camara=${ch.getCameraPosition()}', VERBOSE) catch (e) {}
+		});
 	}
 
 	static function stageColor(d:SongEventData) {
