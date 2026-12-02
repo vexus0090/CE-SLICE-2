@@ -64,13 +64,16 @@ class VSliceEvents {
 		var anim = d.getString("animation");
 		Logs.trace('[V-Slice] play animation: slot=$n personaje=${c == null ? "null" : c.curCharacter} anim="$anim" existe=${c != null && c.animation.exists(anim)}', VERBOSE);
 		if (c == null || anim == null || anim == "") return;
-		c.playAnim(anim, true, PlayAnimContext.LOCK);
 		var loop = d.getBool("loop");
-		try {
-			if (loop != null && c.animation.curAnim != null) c.animation.curAnim.looped = loop;
-		} catch (e) {}
+		// se aplica al final del frame: en V-Slice los steps/modulos (p. ej. el que repite el sing de un hold) corren antes que los eventos
+		FlxG.signals.postUpdate.addOnce(function() {
+			c.playAnim(anim, true, PlayAnimContext.LOCK);
+			c.extra.set("vsWatch", anim);
+			try {
+				if (loop != null && c.animation.curAnim != null) c.animation.curAnim.looped = loop;
+			} catch (e) {}
+		});
 		// diagnostico: si otra animacion corta esta, se anota quien fue (ver Character.playAnim)
-		c.extra.set("vsWatch", anim);
 		var ch = c;
 		new flixel.util.FlxTimer().start(0.4, function(_) {
 			try Logs.trace('[V-Slice] "$anim" +0.4s: ${ch.curCharacter} pos=(${ch.x}, ${ch.y}) visible=${ch.visible} alpha=${ch.alpha} anim=${ch.getAnimName()} frame=${ch.animation.curAnim == null ? -1 : ch.animation.curAnim.curFrame} finished=${ch.isAnimFinished()} escala=${ch.scale.x} camara=${ch.getCameraPosition()}', VERBOSE) catch (e) {}

@@ -171,6 +171,9 @@ class VSliceScript extends Script {
 	}
 
 	function dispatchNote(handler:String, type:String, e:Dynamic) {
+		// V-Slice solo avisa de la cabeza de la nota; Codename tambien avisa de cada trozo del sustain
+		var cn:Dynamic = e == null ? null : Reflect.field(e, "note");
+		if (cn != null && Reflect.field(cn, "isSustainNote") == true) return;
 		var ev = noteEvent(type, e);
 		broadcast(handler, ev);
 		var kind:String = ev.note == null ? null : ev.note.kind;
@@ -239,6 +242,10 @@ class VSliceScript extends Script {
 							changeCharacter(Std.string(Reflect.field(vv, "character")), Std.string(Reflect.field(vv, "newchar")),
 								Std.parseFloat(Std.string(Reflect.field(vv, "offsetX"))), Std.parseFloat(Std.string(Reflect.field(vv, "offsetY"))),
 								Reflect.field(vv, "flipX") == true);
+							var cdata = new SongEventData(chartEvent.time, "ChangeCharacterEvent", vv);
+							var cev = new ScriptEvent("SONG_EVENT");
+							cev.data = cdata; cev.eventData = cdata; cev.event = cdata;
+							broadcast("onSongEvent", cev);
 						} catch (e) Logs.error('[V-Slice] change character: ${Std.string(e)}');
 					} else if (handler != null || VSliceEvents.native.contains(kind)) {
 						var value:Dynamic = null;
