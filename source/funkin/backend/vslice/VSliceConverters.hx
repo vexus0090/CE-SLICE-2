@@ -110,6 +110,9 @@ class VSliceConverters {
 		// Flag read by the engine patches (character camera + feet anchored positioning).
 		x.set("vslice", "true");
 
+		// V-Slice dibuja los atlas de Animate sin la matriz del stage salvo que atlasSettings diga lo contrario (Codename la aplica por defecto).
+		if (atlas) x.set("applyStageMatrix", (d.atlasSettings != null && bool(d.atlasSettings.applyStageMatrix, false)) ? "true" : "false");
+
 		// extra sheets for multi sparrow characters
 		var extraSheets:Array<String> = [];
 		var anims:Array<Dynamic> = (d.animations is Array) ? d.animations : [];
@@ -216,6 +219,11 @@ class VSliceConverters {
 
 		n.set("x", fmt(pos[0]));
 		n.set("y", fmt(pos[1]));
+		{
+			var at = Std.string(p.animType).toLowerCase();
+			if (n.nodeName == "sprite" && (at == "animateatlas" || at == "multianimateatlas"))
+				n.set("applyStageMatrix", (p.atlasSettings != null && bool(p.atlasSettings.applyStageMatrix, false)) ? "true" : "false");
+		}
 
 		var sc = pair(p.scroll, 1, 1);
 		n.set("scrollx", fmt(sc[0]));
