@@ -490,8 +490,17 @@ class StageCharPos extends FlxObject {
 			// tamano del cuadro de la animacion idle (no del primer cuadro del atlas), como hace V-Slice
 			var fw:Float = char.frameWidth;
 			var fh:Float = char.frameHeight;
+			var __atlasSized = false;
 			try {
-				for (n in ["idle", "danceLeft", "danceRight"]) {
+				// atlas de Animate: el tamano del cuadro es el de los limites del timeline actual (igual que width/height en V-Slice)
+				if (char.isAnimate && char.frame != null && char.frame.sourceSize.x > 0 && char.frame.sourceSize.y > 0) {
+					fw = char.frame.sourceSize.x;
+					fh = char.frame.sourceSize.y;
+					__atlasSized = true;
+				}
+			} catch (e) {}
+			try {
+				if (!__atlasSized) for (n in ["idle", "danceLeft", "danceRight"]) {
 					var a = char.animation.getByName(n);
 					if (a != null && a.frames.length > 0 && char.frames != null) {
 						var fr = char.frames.frames[a.frames[0]];

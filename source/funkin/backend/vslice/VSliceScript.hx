@@ -142,6 +142,17 @@ class VSliceScript extends Script {
 		for (s in stages) if (stageActive(s)) invoke(s, handler, [e]);
 	}
 
+	/** diagnostico: donde queda cada personaje y hacia donde mira la camara */
+	function logCameras() {
+		try {
+			var ps = PlayState.instance;
+			for (sl in ps.strumLines.members) for (c in sl.characters) {
+				var cp = c.getCameraPosition();
+				Logs.trace('[V-Slice] camara ${c.curCharacter}: x=${c.x} y=${c.y} atlas=${c.isAnimate} marco=${c.frame == null ? "?" : (c.frame.sourceSize.x + "x" + c.frame.sourceSize.y)} escala=${c.scale.x} cam=(${cp.x}, ${cp.y}) camOffset=(${c.cameraOffset.x}, ${c.cameraOffset.y})', VERBOSE);
+			}
+		} catch (e) {}
+	}
+
 	function noteOf(codenameNote:Dynamic):Dynamic {
 		if (codenameNote == null) return null;
 		var kind:String = Reflect.field(codenameNote, "noteType");
@@ -216,6 +227,7 @@ class VSliceScript extends Script {
 				broadcast("onSongEnd", ev);
 				finish(ev, arg);
 			case "onStartCountdown":
+				logCameras();
 				broadcast("onCountdownStart", new ScriptEvent("COUNTDOWN_START"));
 			case "onCountdown":
 				var ev = new ScriptEvent("COUNTDOWN_STEP");
