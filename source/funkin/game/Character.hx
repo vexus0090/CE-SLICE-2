@@ -184,7 +184,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 	private var danced:Bool = false;
 
-	public function dance() {
+	public function dance(?forceRestart:Bool) {
 		if(debugMode) return;
 
 		var event = EventManager.get(DanceEvent).recycle(danced);
@@ -211,7 +211,8 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 			case DANCE:
 				dance();
 			case LOCK:
-				if (getAnimName() == null)
+				// V-Slice: una animacion especial (hey, intro...) que ya termino deja de bloquear el baile
+				if (getAnimName() == null || (extra.get("vslice") == "true" && isAnimFinished()))
 					dance();
 			default:
 				if (getAnimName() == null || isAnimFinished())

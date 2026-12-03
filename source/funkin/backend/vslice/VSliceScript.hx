@@ -124,7 +124,14 @@ class VSliceScript extends Script {
 			var sm = PlayState.SONG.meta;
 			ok = (sm.name != null && want == slug(sm.name)) || (sm.displayName != null && want == slug(sm.displayName));
 		}
-		if (!ok) Logs.trace('[V-Slice] modulo "${fieldOf(m, "moduleId")}" omitido: songId="$sid", cancion actual="${ps.curSongID}"', VERBOSE);
+		if (!ok) {
+			// una sola vez por modulo: esto se llama en cada evento y llenaba el log (decenas de miles de lineas)
+			var key = Std.string(fieldOf(m, "moduleId")) + "|" + Std.string(sid);
+			if (!__omitLogged.exists(key)) {
+				__omitLogged.set(key, true);
+				Logs.trace('[V-Slice] modulo "${fieldOf(m, "moduleId")}" omitido: songId="$sid", cancion actual="${ps.curSongID}"', VERBOSE);
+			}
+		}
 		return ok;
 	}
 
@@ -141,6 +148,8 @@ class VSliceScript extends Script {
 		for (m in modules) if (fieldOf(m, "active") != false && songMatches(m)) invoke(m, handler, [e]);
 		for (s in stages) if (stageActive(s)) invoke(s, handler, [e]);
 	}
+
+	static var __omitLogged:Map<String, Bool> = [];
 
 	/** diagnostico: donde queda cada personaje y hacia donde mira la camara */
 	function logCameras() {

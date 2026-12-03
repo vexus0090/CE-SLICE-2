@@ -52,6 +52,7 @@ class VSPlayState {
 	function get_iconP2():Dynamic return PlayState.instance.iconP2;
 
 	public var isMinimalMode:Bool = false;
+	public var isInCutscene:Bool = false;
 
 	/** Variacion de la cancion ("default", "pico", ...). */
 	public var currentVariation:String = "default";
@@ -134,7 +135,7 @@ class VSStage {
 		s = __missing.get(name);
 		if (s == null) {
 			Logs.warn('[V-Slice] el stage no tiene el prop "$name" (se usa uno vacio)');
-			s = new FlxSprite();
+			s = new VSFunkinSprite();
 			s.makeGraphic(1, 1, 0x00000000);
 			s.visible = false;
 			__missing.set(name, s);
