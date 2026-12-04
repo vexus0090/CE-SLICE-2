@@ -162,10 +162,11 @@ class ScreenUtil
 		{
 			if (member == null || !member.exists)
 				continue;
-			if (member is FlxSpriteGroup)
-				adaptMembers(cast(member, FlxSpriteGroup).members);
-			else if (member is FlxTypedGroup)
-				adaptMembers(cast(member, FlxTypedGroup<Dynamic>).members);
+			if (member is FlxSpriteGroup || member is FlxTypedGroup)
+			{
+				var group:Dynamic = member;
+				adaptMembers(group.members);
+			}
 			else if (member is FlxSprite)
 				adaptBackground(cast member);
 		}
