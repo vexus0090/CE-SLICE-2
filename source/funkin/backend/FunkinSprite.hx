@@ -5,6 +5,7 @@ import animate.FlxAnimateController.FlxAnimateAnimation;
 import flixel.addons.effects.FlxSkewedSprite;
 import flixel.animation.FlxAnimation;
 import flixel.math.FlxMatrix;
+import flixel.util.FlxColor;
 import flixel.math.FlxPoint;
 import flixel.math.FlxRect;
 import flixel.system.FlxAssets.FlxGraphicAsset;
@@ -81,6 +82,37 @@ class FunkinSprite extends FlxAnimate implements IBeatReceiver implements IOffse
 
 	// originally used for zoom factor, now unused
 	var _rect2:FlxRect;
+
+	// ---------- compatibilidad con mods de PC en pantalla completa ----------
+	// Los mods de PC asumen 1280x720: fondos con setGraphicSize(1280+x, 720+y) o solidos de 1280x720 se quedan cortos
+	// cuando el juego usa el estilo "Full" (FlxG.width/height crecen). Solo se tocan tamanos casi iguales al original.
+	static function __coversFullScreen(w:Float, h:Float):Bool {
+		#if mobile
+		if (!funkin.backend.utils.ScreenUtil.isFull) return false;
+		if (funkin.backend.utils.ScreenUtil.extraWidth <= 0 && funkin.backend.utils.ScreenUtil.extraHeight <= 0) return false;
+		return w >= FlxG.initialWidth && w <= FlxG.initialWidth + 64 && h >= FlxG.initialHeight && h <= FlxG.initialHeight + 64;
+		#else
+		return false;
+		#end
+	}
+
+	override public function makeSolid(Width:Int, Height:Int, Color:FlxColor = FlxColor.WHITE, Unique:Bool = false, ?Key:String):FlxSprite {
+		if (__coversFullScreen(Width, Height)) {
+			Width += Std.int(Math.ceil(funkin.backend.utils.ScreenUtil.extraWidth));
+			Height += Std.int(Math.ceil(funkin.backend.utils.ScreenUtil.extraHeight));
+		}
+		return super.makeSolid(Width, Height, Color, Unique, Key);
+	}
+
+	override public function setGraphicSize(width:Float = 0.0, height:Float = 0.0):Void {
+		if (__coversFullScreen(width, height) && frameWidth > 0 && frameHeight > 0) {
+			var s:Float = Math.max((width + funkin.backend.utils.ScreenUtil.extraWidth) / frameWidth, (height + funkin.backend.utils.ScreenUtil.extraHeight) / frameHeight);
+			scale.set(s, s);
+			updateHitbox();
+			return;
+		}
+		super.setGraphicSize(width, height);
+	}
 
 	public function new(?X:Float = 0, ?Y:Float = 0, ?SimpleGraphic:FlxGraphicAsset)
 	{
