@@ -1,0 +1,31 @@
+name: Convertir a ASTC
+
+on:
+  workflow_dispatch:
+    inputs:
+      src:
+        description: Carpeta del repo con los PNG originales (por ejemplo astc-input)
+        default: astc-input
+      keep_png_if_smaller:
+        description: Dejar el PNG cuando pesa menos que el ASTC
+        type: boolean
+        default: true
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install astc-encoder-py pillow numpy
+      - name: Convertir
+        run: |
+          FLAG=""
+          if [ "${{ inputs.keep_png_if_smaller }}" = "true" ]; then FLAG="--keep-png-if-smaller"; fi
+          python3 tools/astc_convert.py "${{ inputs.src }}" astc-output $FLAG | tee /tmp/astc_log.txt; cp /tmp/astc_log.txt astc-output/_log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: astc-output
+          path: astc-output
