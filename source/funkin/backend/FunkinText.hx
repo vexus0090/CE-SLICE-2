@@ -54,6 +54,15 @@ class FunkinText extends FlxText
 		}
 	}
 
+
+	override public function getScreenPosition(?result:flixel.math.FlxPoint, ?camera:flixel.FlxCamera):flixel.math.FlxPoint {
+		var p = super.getScreenPosition(result, camera);
+		#if mobile
+		if (funkin.backend.utils.ScreenUtil.anchorActive) funkin.backend.utils.ScreenUtil.anchorPoint(this, p);
+		#end
+		return p;
+	}
+
 	override function initVars()
 	{
 		super.initVars();

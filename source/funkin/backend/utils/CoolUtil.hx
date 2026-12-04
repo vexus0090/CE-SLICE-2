@@ -1046,7 +1046,15 @@ final class CoolUtil
 		var camToCheck:FlxCamera = camera ?? sprite.camera;
 		var posthing:FlxPoint = FlxG.mouse.getWorldPosition(camToCheck);
 
-		return posthing != null && FlxMath.inBounds(posthing.x, sprite.x, sprite.x + sprite.width) && FlxMath.inBounds(posthing.y, sprite.y, sprite.y + sprite.height);
+		if (posthing == null) return false;
+		#if mobile
+		// anclaje de ModState en pantalla Full: el sprite se dibuja desplazado, asi que el raton se compara desplazado
+		var px = posthing.x - ScreenUtil.anchorDX(sprite);
+		var py = posthing.y - ScreenUtil.anchorDY(sprite);
+		return FlxMath.inBounds(px, sprite.x, sprite.x + sprite.width) && FlxMath.inBounds(py, sprite.y, sprite.y + sprite.height);
+		#else
+		return FlxMath.inBounds(posthing.x, sprite.x, sprite.x + sprite.width) && FlxMath.inBounds(posthing.y, sprite.y, sprite.y + sprite.height);
+		#end
 	}
 
 	/**

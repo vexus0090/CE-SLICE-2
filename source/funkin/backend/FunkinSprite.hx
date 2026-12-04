@@ -180,8 +180,28 @@ class FunkinSprite extends FlxAnimate implements IBeatReceiver implements IOffse
 
 	public function loadSprite(path:String, Unique:Bool = false, Key:String = null)
 	{
-		frames = Paths.getFrames(path, true, null, null, animateSettings);
+		var loaded:flixel.graphics.frames.FlxFramesCollection = null;
+		try {
+			loaded = Paths.getFrames(path, true, null, null, animateSettings);
+		} catch (e:Dynamic) {
+			funkin.backend.system.Logs.warn('[FunkinSprite] error cargando "$path": $e');
+		}
+		if (loaded == null) {
+			// imagen ausente o ilegible: sprite transparente 1x1 para que los scripts no revienten con "Null Object Reference"
+			funkin.backend.system.Logs.warn('[FunkinSprite] no se pudo cargar "$path", se usa un sprite vacio');
+			makeGraphic(1, 1, FlxColor.TRANSPARENT);
+			return this;
+		}
+		frames = loaded;
 		return this;
+	}
+
+	override public function getScreenPosition(?result:FlxPoint, ?camera:flixel.FlxCamera):FlxPoint {
+		var p = super.getScreenPosition(result, camera);
+		#if mobile
+		if (funkin.backend.utils.ScreenUtil.anchorActive) funkin.backend.utils.ScreenUtil.anchorPoint(this, p);
+		#end
+		return p;
 	}
 
 	public function onPropertySet(property:String, value:Dynamic) {

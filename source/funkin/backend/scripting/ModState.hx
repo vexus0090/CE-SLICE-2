@@ -16,6 +16,13 @@ class ModState extends MusicBeatState {
 	*/
 	public var data:Dynamic = null;
 
+	#if mobile
+	/**
+	 * Compatibilidad con mods de otros forks moviles (`touchPad.buttonM`, `touchPad.buttonE`...).
+	 */
+	public var touchPad:funkin.mobile.TouchPadShim;
+	#end
+
 	/**
 	* ModState Constructor.
 	* Inherits from MusicBeatState and allows the execution of an HScript from assets/data/states passed via parameters.
@@ -34,6 +41,9 @@ class ModState extends MusicBeatState {
 
 		data = lastData;
 		super(true, lastName);
+		#if mobile
+		touchPad = new funkin.mobile.TouchPadShim(this);
+		#end
 	}
 
 	public override function createPost() {

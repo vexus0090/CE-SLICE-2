@@ -127,6 +127,14 @@ enum abstract AdvanceMode(ByteUInt) from ByteUInt to ByteUInt {
 @:allow(funkin.editors.alphabet.AlphabetEditor)
 @:allow(funkin.editors.alphabet.AlphabetMainDataScreen)
 class Alphabet extends FlxSprite {
+	override public function getScreenPosition(?result:flixel.math.FlxPoint, ?camera:flixel.FlxCamera):flixel.math.FlxPoint {
+		var p = super.getScreenPosition(result, camera);
+		#if mobile
+		if (funkin.backend.utils.ScreenUtil.anchorActive) funkin.backend.utils.ScreenUtil.anchorPoint(this, p);
+		#end
+		return p;
+	}
+
 	public var effects:Array<RegionEffect> = [];
 	var __renderData:AlphabetRenderData;
 	var __component:AlphabetComponent;

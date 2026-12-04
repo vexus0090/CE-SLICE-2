@@ -15,6 +15,14 @@ class ScreenUtil
 
 	public static var autoAdapt:Bool = true;
 
+	/**
+	 * Anclaje horizontal/vertical para estados de mods (ModState) en estilo Full.
+	 * Lo del centro se queda centrado, lo de la izquierda/derecha se pega a los bordes de la pantalla.
+	 * Se aplica al DIBUJAR (getScreenPosition), asi los tweens/lerps de los scripts siguen funcionando.
+	 */
+	public static var anchorActive:Bool = false;
+	public static var anchorEnabled:Bool = true;
+
 	static var registered:Bool = false;
 
 	public static var isFull(get, never):Bool;
@@ -94,8 +102,47 @@ class ScreenUtil
 		return {left: safeLeft, right: FlxG.width - safeRight};
 	}
 
+	static inline function ramp(c:Float, size:Float):Float
+	{
+		var t = (c - size * 0.3) / (size * 0.4);
+		return t < 0 ? 0 : (t > 1 ? 1 : t);
+	}
+
+	/** Desplazamiento en X (en unidades de juego) que recibe un objeto por el anclaje. */
+	public static function anchorDX(o:FlxObject):Float
+	{
+		if (!anchorActive || o == null)
+			return 0;
+		var extra = extraWidth;
+		if (extra <= 0 || o.width >= FlxG.width * 0.98)
+			return 0;
+		return extra * ramp(o.x + o.width * 0.5, FlxG.initialWidth);
+	}
+
+	/** Desplazamiento en Y (en unidades de juego) que recibe un objeto por el anclaje. */
+	public static function anchorDY(o:FlxObject):Float
+	{
+		if (!anchorActive || o == null)
+			return 0;
+		var extra = extraHeight;
+		if (extra <= 0 || o.height >= FlxG.height * 0.98)
+			return 0;
+		return extra * ramp(o.y + o.height * 0.5, FlxG.initialHeight);
+	}
+
+	public static inline function anchorPoint(o:FlxObject, p:flixel.math.FlxPoint):flixel.math.FlxPoint
+	{
+		if (anchorActive)
+		{
+			p.x += anchorDX(o);
+			p.y += anchorDY(o);
+		}
+		return p;
+	}
+
 	public static function adaptState(state:FlxState)
 	{
+		anchorActive = anchorEnabled && isFull && state != null && (extraWidth > 0 || extraHeight > 0) && (state is funkin.backend.scripting.ModState);
 		if (!autoAdapt || !isFull || state == null || (extraWidth <= 0 && extraHeight <= 0))
 			return;
 		if (state is funkin.game.PlayState || state is funkin.editors.ui.UIState)
@@ -107,7 +154,7 @@ class ScreenUtil
 		catch (e:Dynamic) {}
 	}
 
-	static function adaptMembers(members:Array<FlxBasic>)
+	static function adaptMembers(members:Array<Dynamic>)
 	{
 		if (members == null)
 			return;
@@ -115,7 +162,11 @@ class ScreenUtil
 		{
 			if (member == null || !member.exists)
 				continue;
-			if (member is FlxSprite && !(member is FlxSpriteGroup))
+			if (member is FlxSpriteGroup)
+				adaptMembers(cast(member, FlxSpriteGroup).members);
+			else if (member is FlxTypedGroup)
+				adaptMembers(cast(member, FlxTypedGroup<Dynamic>).members);
+			else if (member is FlxSprite)
 				adaptBackground(cast member);
 		}
 	}
