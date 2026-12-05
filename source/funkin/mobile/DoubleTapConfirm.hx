@@ -65,7 +65,7 @@ class DoubleTapConfirm
 		var x = mouse.gameX;
 		var y = mouse.gameY;
 
-		if (x < -50000 || (EditorVirtualPad.instance != null && EditorVirtualPad.instance.isOverButton(x, y)))
+		if (x < -50000)
 			return;
 
 		if (mouse.justPressed)

@@ -51,7 +51,6 @@ class UIState extends MusicBeatState {
 	}
 
 	#if mobile
-	public var editorPad:funkin.mobile.EditorVirtualPad;
 
 	public override function createPost() {
 		super.createPost();
@@ -59,7 +58,6 @@ class UIState extends MusicBeatState {
 		if (className.startsWith("funkin.editors.") && !(this is funkin.options.TreeMenu) && !(this is funkin.editors.ModConfigWarning))
 		{
 			// Botones virtuales de los editores (PAD, WHEEL, CTRL...) desactivados a peticion del usuario.
-			// Para volver a ponerlos: add(editorPad = new funkin.mobile.EditorVirtualPad());
 			funkin.mobile.DoubleTapConfirm.enable();
 			doubleTapEnabled = true;
 		}
