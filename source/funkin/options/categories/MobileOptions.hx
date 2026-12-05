@@ -35,6 +35,8 @@ class MobileOptions extends TreeMenuScreen {
 		add(new Checkbox(getNameID('haptics'), getDescID('haptics'), 'haptics', () -> funkin.mobile.Haptics.preview()));
 		add(new NumOption(getNameID('hapticsIntensity'), getDescID('hapticsIntensity'), 0, 100, 10, 'hapticsIntensity', (_) -> funkin.mobile.Haptics.preview()));
 		add(new ArrayOption(getNameID('screenStyle'), getDescID('screenStyle'), ["Original", "Full"], ["Original", "Full"], 'screenStyle', (_) -> funkin.backend.system.FunkinRatioScaleMode.refresh()));
+		add(new Checkbox(getNameID('modMenusOriginal'), getDescID('modMenusOriginal'), 'modMenusOriginal', () -> funkin.backend.system.FunkinRatioScaleMode.refresh()));
+		add(new Checkbox(getNameID('capHugeTextures'), getDescID('capHugeTextures'), 'capHugeTextures', () -> funkin.backend.utils.TextureCap.enabled = Options.capHugeTextures));
 
 		#if android
 		Options.storageType = StorageUtil.getStorageType();

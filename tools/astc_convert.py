@@ -12,15 +12,70 @@ Reglas (se pueden ajustar abajo):
   - Opaco y pequeno                              -> 6x6
   - Opaco y grande (fondos)                      -> 8x8
   - Con --keep-png-if-smaller, si el PNG pesa menos que el .astc se deja el PNG.
-Todo lo que no sea PNG (xml, json, ogg, ...) se copia igual.
+Imagenes gigantes y suaves (glows, luces, blur): si bajar su resolucion no se nota (test de suavidad),
+se reducen 2x/3x/4x y se escribe un archivo <nombre>.size con el tamano de referencia. El motor lee ese
+archivo y dibuja la textura con su tamano original, asi que no hay que tocar atlas ni scripts, pero la
+memoria de GPU y el tiempo de carga bajan 4x-16x.
+Todo lo que no sea PNG/WEBP (xml, json, ogg, ...) se copia igual.
 """
-import argparse, os, shutil, struct, sys
+import argparse, os, re, shutil, struct, sys
 import numpy as np
 from PIL import Image
 import astc_encoder as A
 
 SOFT_RATIO_GLOW = 0.35   # fraccion de pixeles visibles que son semitransparentes para considerarlo glow
 MIN_SIDE_BIG = 512       # lado minimo para tratar una imagen opaca como fondo grande
+
+
+SMOOTH_MIN_PIXELS = 1_500_000   # solo se intenta reducir imagenes de mas de ~1.5 MP
+SMOOTH_P99 = 3.0                # error p99 permitido (0-255) al reducir y volver a subir
+SMOOTH_MAX = 8.0                # error maximo permitido
+MAX_TOTAL_REDUCTION = 4.0       # reduccion total maxima respecto al tamano de referencia del atlas (evita sangrado entre frames)
+
+
+def reference_size(src_png, img_size):
+    """Tamano 'de referencia' del atlas: el que usan las coordenadas del XML junto a la imagen."""
+    xml = os.path.splitext(src_png)[0] + ".xml"
+    if not os.path.isfile(xml):
+        return img_size
+    txt = open(xml, encoding="utf-8", errors="ignore").read()
+    m = re.search(r'<TextureAtlas[^>]*\swidth="(\d+)"[^>]*\sheight="(\d+)"', txt)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    ext_w = ext_h = 0
+    for sm in re.finditer(r'<SubTexture[^>]*>', txt):
+        t = sm.group(0)
+        g = lambda k: float(re.search(r'\b' + k + r'="(-?[\d.]+)"', t).group(1)) if re.search(r'\b' + k + r'="(-?[\d.]+)"', t) else None
+        x, y, w, h = g("x"), g("y"), g("width"), g("height")
+        if None in (x, y, w, h):
+            continue
+        ext_w = max(ext_w, x + w); ext_h = max(ext_h, y + h)
+    if ext_w and ext_h and ext_w <= img_size[0] * 1.001 and ext_h <= img_size[1] * 1.001:
+        return img_size
+    return img_size
+
+
+def smooth_factor(img, ref_scale):
+    """Mayor k en (6,4,3,2) tal que reducir k veces y volver a subir no cambia la imagen apreciablemente."""
+    w, h = img.size
+    if w * h < SMOOTH_MIN_PIXELS:
+        return 1
+    rgba = img.convert("RGBA")
+    o = np.asarray(rgba).astype(np.float32)
+    wgt = o[..., 3:4] / 255.0
+    for k in (6, 4, 3, 2):
+        if k * ref_scale > MAX_TOTAL_REDUCTION + 0.05:
+            continue
+        nw, nh = max(1, round(w / k)), max(1, round(h / k))
+        if min(nw, nh) < 64:
+            continue
+        up = np.asarray(rgba.resize((nw, nh), Image.BOX).resize((w, h), Image.BICUBIC)).astype(np.float32)
+        ea = np.abs(up[..., 3] - o[..., 3])
+        ec = (np.abs(up[..., :3] - o[..., :3]) * wgt).max(2)  # el color solo importa donde hay alfa
+        err = np.maximum(ea, ec)
+        if np.percentile(err, 99) <= SMOOTH_P99 and err.max() <= SMOOTH_MAX:
+            return k
+    return 1
 
 
 def choose(arr):
@@ -74,24 +129,39 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src"); ap.add_argument("dst")
     ap.add_argument("--keep-png-if-smaller", action="store_true")
+    ap.add_argument("--downscale-single", action="store_true", help="tambien reducir imagenes sin atlas (el motor las dibuja bien por loadSprite, pero no por FlxBackdrop/loadGraphic)")
+    ap.add_argument("--no-downscale", action="store_true", help="no reducir imagenes grandes y suaves")
     o = ap.parse_args()
     tot_png = tot_out = 0
     for root, _, files in os.walk(o.src):
         for f in files:
             sp = os.path.join(root, f)
             rel = os.path.relpath(sp, o.src)
-            if not f.lower().endswith(".png"):
+            if not f.lower().endswith((".png", ".webp")):
                 dp = os.path.join(o.dst, rel); os.makedirs(os.path.dirname(dp), exist_ok=True); shutil.copy2(sp, dp); continue
-            arr = np.array(Image.open(sp).convert("RGBA"))
+            img = Image.open(sp).convert("RGBA")
+            ref = reference_size(sp, img.size)
+            has_atlas = any(os.path.isfile(os.path.splitext(sp)[0] + e) for e in (".xml", ".txt", ".json"))
+            # imagenes sueltas (sin atlas) solo se reducen con --downscale-single: FlxBackdrop y cargas directas ignoran el .size
+            k = smooth_factor(img, ref[0] / img.size[0]) if (not o.no_downscale and (has_atlas or o.downscale_single)) else 1
+            note = ""
+            if k > 1:
+                img = img.resize((max(1, round(img.size[0] / k)), max(1, round(img.size[1] / k))), Image.BOX)
+                note = f", reducida {k}x a {img.size[0]}x{img.size[1]}"
+            arr = np.array(img)
             bx, by, q, why = choose(arr)
             data = encode(bleed_transparent(arr), bx, by, q)
             png_size = os.path.getsize(sp)
-            if o.keep_png_if_smaller and png_size <= len(data):
+            stem = os.path.splitext(rel)[0]
+            if o.keep_png_if_smaller and k == 1 and f.lower().endswith(".png") and png_size <= len(data):
                 dp = os.path.join(o.dst, rel); os.makedirs(os.path.dirname(dp), exist_ok=True); shutil.copy2(sp, dp)
                 print(f"PNG  {rel}  ({why}, png {png_size//1024}KB <= astc {len(data)//1024}KB)"); tot_png += png_size; tot_out += png_size; continue
-            dp = os.path.join(o.dst, os.path.splitext(rel)[0] + ".astc"); os.makedirs(os.path.dirname(dp), exist_ok=True)
+            dp = os.path.join(o.dst, stem + ".astc"); os.makedirs(os.path.dirname(dp), exist_ok=True)
             open(dp, "wb").write(data)
-            print(f"ASTC {rel}  {bx}x{by} ({why})  {png_size//1024}KB -> {len(data)//1024}KB")
+            if img.size != ref:
+                open(os.path.join(o.dst, stem + ".size"), "w").write(f"{ref[0]} {ref[1]}")
+                note += f", tamano de referencia {ref[0]}x{ref[1]} (.size)"
+            print(f"ASTC {rel}  {bx}x{by} ({why}{note})  {png_size//1024}KB -> {len(data)//1024}KB")
             tot_png += png_size; tot_out += len(data)
     print(f"TOTAL imagenes: {tot_png/1048576:.1f} MB -> {tot_out/1048576:.1f} MB")
 

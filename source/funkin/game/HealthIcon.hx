@@ -36,6 +36,14 @@ class HealthIcon extends FunkinSprite
 	/** Compatibilidad con scripts de V-Slice (`icon.zIndex`). No afecta al dibujado. */
 	public var zIndex:Int = 0;
 
+	/** Compatibilidad con HUDs de V-Slice (`icon.bopEvery = 0`). Codename ya controla el rebote por su cuenta. */
+	public var bopEvery:Int = 1;
+
+	/** V-Slice usa vida 0-2 (0 = pierde, 2 = gana); Codename usa 0-1. */
+	public function updateHealthIcon(vsHealth:Float):Void {
+		health = Math.max(0, Math.min(1, vsHealth / 2));
+	}
+
 	/**
 	 * If the character is for the player
 	 */

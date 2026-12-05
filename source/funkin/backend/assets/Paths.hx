@@ -129,6 +129,10 @@ class Paths
 	public static inline function ini(key:String, ?library:String)
 		return getPath('data/$key.ini', library);
 
+	/** Alias de V-Slice (`Paths.frag("nombre")`). */
+	public static inline function frag(key:String, ?library:String)
+		return getPath('shaders/$key.frag', library);
+
 	public static inline function fragShader(key:String, ?library:String)
 		return getPath('shaders/$key.frag', library);
 
@@ -401,6 +405,39 @@ class Paths
 		#end
 	}
 
+	/**
+	 * Texturas reducidas por el convertidor (tools/astc_convert.py) traen un `<nombre>.size` con el tamano "de referencia"
+	 * (el que usan el XML del atlas y los scripts). Se le dice al grafico que mida eso: los UV salen normalizados,
+	 * asi que la textura pequena se dibuja igual de grande que la original, con una fraccion de la memoria.
+	 */
+	public static function applyReferenceSize(graph:FlxGraphic, noExt:String, ?fullPath:String):Void {
+		if (graph == null || graph.bitmap == null) return;
+		// reducida al cargar (TextureCap): tamano original recordado en memoria
+		var cap = funkin.backend.utils.TextureCap.virtualSize(fullPath != null ? fullPath : noExt);
+		if (cap != null) {
+			if (graph.width != cap[0] || graph.height != cap[1]) {
+				@:privateAccess {
+					graph.width = cap[0];
+					graph.height = cap[1];
+				}
+			}
+			return;
+		}
+		var sizePath = '$noExt.size';
+		if (!Assets.exists(sizePath)) return;
+		try {
+			var parts = StringTools.trim(Assets.getText(sizePath)).split(" ");
+			var w:Null<Int> = Std.parseInt(parts[0]);
+			var h:Null<Int> = Std.parseInt(parts[1]);
+			if (w == null || h == null || w <= 0 || h <= 0 || (graph.width == w && graph.height == h)) return;
+			loadTrace('reference size ${graph.width}x${graph.height} -> ${w}x${h}');
+			@:privateAccess {
+				graph.width = w;
+				graph.height = h;
+			}
+		} catch (e:Dynamic) {}
+	}
+
 	static function loadFrames(path:String, Unique:Bool = false, Key:String = null, SkipAtlasCheck:Bool = false, SkipMultiCheck:Bool = false,
 			Ext:String = null, ?animateSettings:FlxAnimateSettings):FlxFramesCollection
 	{
@@ -429,6 +466,7 @@ class Paths
 		var graph:FlxGraphic = FlxG.bitmap.add('$noExt.$ext', Unique, Key);
 		loadTrace(graph == null ? 'bitmap missing' : 'bitmap ready ${graph.width}x${graph.height}');
 		if (graph == null) return null;
+		applyReferenceSize(graph, noExt, '$noExt.$ext');
 
 		if (Assets.exists('$noExt.xml')) {
 			loadTrace('sparrow "$noExt.xml"');

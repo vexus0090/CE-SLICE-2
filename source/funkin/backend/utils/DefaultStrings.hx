@@ -33,6 +33,10 @@ class DefaultStrings {
 		a("MobileOptions.touchDot-name", "Touch Dot", "Punto tactil");
 		a("MobileOptions.touchDot-desc", "Shows a purple dot (with a direction arrow) that follows your fingers, like FNF Mobile.", "Muestra el punto morado (con flecha de direccion) que sigue tus dedos, como en FNF Mobile.");
 		a("MobileOptions.touchDotSize-name", "Touch Dot Size", "Tamano del punto tactil");
+		a("MobileOptions.modMenusOriginal-name", "Mod Menus: Original Screen", "Menus de mods: pantalla original");
+		a("MobileOptions.modMenusOriginal-desc", "Custom menus made by mods use the original 16:9 screen (with side bars) even when Screen Style is Full. Gameplay keeps your Screen Style.", "Los menus personalizados de mods usan la pantalla original 16:9 (con barras) aunque el estilo sea Full. El gameplay mantiene tu estilo de pantalla.");
+		a("MobileOptions.capHugeTextures-name", "Shrink Huge Textures", "Reducir texturas gigantes");
+		a("MobileOptions.capHugeTextures-desc", "Shrinks giant mod images (over 4096 px) and soft ASTC glows when loading. Less memory, shorter load times and smoother glows. Takes effect on the next load.", "Reduce al cargar las imagenes gigantes de mods (mas de 4096 px) y los glows ASTC suaves. Menos memoria, cargas mas cortas y glows mas suaves. Se aplica en la siguiente carga.");
 		a("MobileOptions.touchDotSize-desc", "Size of the touch dot in percent (applies to new touches).", "Tamano del punto en porcentaje (se aplica a los toques nuevos).");
 		a("MobileOptions.antiCrash-name", "Anti-Crash", "Anti-Crash");
 		a("MobileOptions.antiCrash-desc", "Catches errors instead of closing the game and shows a notice.", "Atrapa los errores en vez de cerrar el juego y muestra un aviso.");

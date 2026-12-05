@@ -51,6 +51,22 @@ class VSPlayState {
 	function get_iconP1():Dynamic return PlayState.instance.iconP1;
 	function get_iconP2():Dynamic return PlayState.instance.iconP2;
 
+	// ---- HUD (Creisimix V2 y otros HUDs personalizados) ----
+	public var healthBar(get, never):Dynamic;
+	public var healthBarBG(get, never):Dynamic;
+	/** `scoreText` de V-Slice = `scoreTxt` de Codename. */
+	public var scoreText(get, never):Dynamic;
+	public var members(get, never):Array<flixel.FlxBasic>;
+	function get_healthBar():Dynamic return PlayState.instance.healthBar;
+	function get_healthBarBG():Dynamic return PlayState.instance.healthBarBG;
+	function get_scoreText():Dynamic return PlayState.instance.scoreTxt;
+	function get_members():Array<flixel.FlxBasic> return PlayState.instance.members;
+
+	public var cameraBopMultiplier:Float = 1.0;
+	public var playbackRate(get, never):Float;
+	function get_playbackRate():Float return 1.0;
+	public var songEvents:Array<Dynamic> = [];
+
 	public var isMinimalMode:Bool = false;
 	public var isInCutscene:Bool = false;
 

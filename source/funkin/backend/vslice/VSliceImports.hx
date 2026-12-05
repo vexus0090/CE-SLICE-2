@@ -70,6 +70,7 @@ class VSliceImports {
 		"funkin.Paths" => funkin.backend.assets.Paths,
 		"funkin.graphics.shaders.AdjustColorShader" => AdjustColorShader,
 		"funkin.graphics.shaders.DropShadowShader" => DropShadowShader,
+		"funkin.graphics.shaders.RuntimeRainShader" => RuntimeRainShader,
 		"funkin.audio.FunkinSound" => VSFunkinSound,
 	];
 

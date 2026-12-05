@@ -196,6 +196,16 @@ class FunkinSprite extends FlxAnimate implements IBeatReceiver implements IOffse
 		return this;
 	}
 
+	override public function loadGraphic(graphic:FlxGraphicAsset, animated = false, frameWidth = 0, frameHeight = 0, unique = false, ?key:String):FlxSprite {
+		// texturas reducidas por TextureCap / `.size`: el grafico debe medir su tamano original antes de crear el frame
+		var asset:Dynamic = graphic;
+		if (!unique && Std.isOfType(asset, String)) {
+			var g = flixel.FlxG.bitmap.add(cast(asset, String), unique, key);
+			if (g != null) Paths.applyReferenceSize(g, Path.withoutExtension(cast(asset, String)), cast(asset, String));
+		}
+		return super.loadGraphic(graphic, animated, frameWidth, frameHeight, unique, key);
+	}
+
 	override public function getScreenPosition(?result:FlxPoint, ?camera:flixel.FlxCamera):FlxPoint {
 		var p = super.getScreenPosition(result, camera);
 		#if mobile

@@ -213,7 +213,8 @@ class VSliceScript extends Script {
 				broadcast("onSongLoaded", new ScriptEvent("SONG_LOADED"));
 			case "destroy":
 				broadcast("onDestroy", new ScriptEvent("DESTROY"));
-			case "update":
+			case "postUpdate":
+				// V-Slice lanza UPDATE al final de PlayState.update: los HUDs personalizados reposicionan los iconos aqui
 				var ev = new ScriptEvent("UPDATE");
 				ev.elapsed = arg;
 				broadcast("onUpdate", ev);

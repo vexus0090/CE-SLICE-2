@@ -146,6 +146,7 @@ class Main extends Sprite
 
 		funkin.options.PlayerSettings.init();
 		Options.load();
+		funkin.backend.utils.TextureCap.enabled = Options.capHugeTextures;
 		funkin.backend.system.modules.AntiCrash.init();
 		funkin.backend.utils.ScreenUtil.init();
 

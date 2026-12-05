@@ -11,6 +11,9 @@ class AstcDecoder {
 	public static inline var MAGIC:Int = 0x5CA1AB13;
 	public static inline var MAX_SIDE:Int = 8192;
 
+	/** Ancho de bloque del ultimo ASTC decodificado (lo usa TextureCap para detectar compresion agresiva). */
+	public static var lastBlock:Int = 0;
+
 	static final WEIGHT_A:Array<Int> = [0, 0, 0, 3, 0, 5, 3, 0, 0, 0, 5, 3, 0, 5, 3, 0];
 	static final WEIGHT_B:Array<Int> = [0, 0, 1, 0, 2, 0, 1, 3, 0, 0, 1, 2, 4, 2, 3, 5];
 	static final CEM_A:Array<Int> = [0, 3, 5, 0, 3, 5, 0, 3, 5, 0, 3, 5, 0, 3, 5, 0, 3, 0, 0];
@@ -65,6 +68,7 @@ class AstcDecoder {
 		var nby = Std.int((h + by - 1) / by);
 		if (file.length < 16 + nbx * nby * 16) return null;
 
+		lastBlock = bx;
 		var out = Bytes.alloc(w * h * 4);
 		var dec = new AstcDecoder();
 		dec.buf = file;

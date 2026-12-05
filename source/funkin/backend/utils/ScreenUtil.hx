@@ -73,11 +73,28 @@ class ScreenUtil
 	static function get_safeBottom():Float
 		return #if mobile insetToGame(funkin.backend.system.Main.safeInsetBottom, false) #else 0 #end;
 
+	/**
+	 * Los menus de mods (ModState) se hicieron para 1280x720: en Full se descuadran. Si la opcion esta activa,
+	 * mientras haya un ModState la pantalla pasa a Original (barras a los lados) y vuelve a Full en el resto de estados.
+	 */
+	static function onPreStateCreate(state:FlxState)
+	{
+		#if mobile
+		var want = funkin.options.Options.modMenusOriginal && (state is funkin.backend.scripting.ModState);
+		if (funkin.backend.system.FunkinRatioScaleMode.forceOriginal != want)
+		{
+			funkin.backend.system.FunkinRatioScaleMode.forceOriginal = want;
+			funkin.backend.system.FunkinRatioScaleMode.refresh();
+		}
+		#end
+	}
+
 	public static function init()
 	{
 		if (registered)
 			return;
 		registered = true;
+		FlxG.signals.preStateCreate.add(onPreStateCreate);
 		FlxG.signals.postStateSwitch.add(() -> adaptState(FlxG.state));
 		FlxG.signals.gameResized.add((_, _) -> adaptState(FlxG.state));
 	}

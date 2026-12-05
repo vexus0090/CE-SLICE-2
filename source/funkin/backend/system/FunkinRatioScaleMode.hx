@@ -81,8 +81,11 @@ class FunkinRatioScaleMode extends RatioScaleMode {
 	static inline function isFullCamera(camera:flixel.FlxCamera, oldWidth:Int, oldHeight:Int):Bool
 		return camera.x == 0 && camera.y == 0 && ((camera.width == oldWidth && camera.height == oldHeight) || (camera.width == FlxG.initialWidth && camera.height == FlxG.initialHeight));
 
+	/** Lo activa ScreenUtil mientras hay un ModState (menus de mods) para forzar la pantalla Original. */
+	public static var forceOriginal:Bool = false;
+
 	public static inline function isFullScreenStyle():Bool
-		return #if mobile Options.screenStyle == "Full" #else false #end;
+		return #if mobile Options.screenStyle == "Full" && !forceOriginal #else false #end;
 
 	public static function refresh() {
 		@:privateAccess

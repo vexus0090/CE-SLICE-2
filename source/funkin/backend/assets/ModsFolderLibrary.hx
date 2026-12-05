@@ -129,6 +129,17 @@ class ModsFolderLibrary extends AssetLibrary implements IModsAssetLibrary {
 	}
 
 	public override function getImage(id:String):Image {
+		var image = __getImageRaw(id);
+		if (image == null)
+			return null;
+		var block = 0;
+		var assetPath = getAssetPath();
+		if (assetPath != null && assetPath.toLowerCase().endsWith(".astc"))
+			block = funkin.backend.utils.AstcDecoder.lastBlock;
+		return funkin.backend.utils.TextureCap.process(image, id, block);
+	}
+
+	function __getImageRaw(id:String):Image {
 		if (!exists(id, "IMAGE"))
 			return null;
 		var path = getAssetPath();

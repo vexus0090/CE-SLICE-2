@@ -50,6 +50,10 @@ class Options
 	public static var antiCrash:Bool = true;
 	@:doNotSave public static var hitboxOpacity:Float = 25;
 	public static var screenStyle:String = "Original";
+	/** Menus/estados de mods (ModState) siempre en pantalla "Original" (con barras) aunque el estilo sea Full. */
+	public static var modMenusOriginal:Bool = true;
+	/** Reduce al cargar las texturas gigantes (>4096 px o >12 MP) y las ASTC suaves de bloque grande. */
+	public static var capHugeTextures:Bool = true;
 	public static var hitboxMode:String = "Four Lanes";
 	@:doNotSave public static var hitboxStyle:String = "Gradient";
 	public static var hitboxColors:String = "Classic";
