@@ -97,7 +97,82 @@ class AstcDecoder {
 				}
 			}
 		}
+		if (deblockEnabled && bx >= 8 && by >= 8 && w >= 3 * bx && h >= 3 * by && w * h <= 40000000) deblock(out, w, h, bx, by);
 		return {width: w, height: h, rgba: out};
+	}
+
+	/** Activa el filtro que suaviza los bordes de bloque de las texturas ASTC de bloque grande (8x8 o mas). */
+	public static var deblockEnabled:Bool = true;
+	static inline var DEBLOCK_T:Int = 44;
+
+	/**
+	 * Quita el "efecto cuadricula" de los bloques grandes: suaviza 2 pixeles a cada lado de cada borde
+	 * de bloque, pero solo si el salto de color es pequeno (asi no se borran los bordes reales del dibujo).
+	 */
+	static function deblock(px:Bytes, w:Int, h:Int, bx:Int, by:Int):Void {
+		// bordes verticales (entre columnas)
+		var x = bx;
+		while (x < w) {
+			if (x >= 3 && x + 2 < w) {
+				for (y in 0...h) {
+					var row = y * w * 4;
+					var a = row + (x - 1) * 4;
+					var b = row + x * 4;
+					var diff = 0;
+					for (c in 0...4) {
+						var d = px.get(a + c) - px.get(b + c);
+						if (d < 0) d = -d;
+						if (d > diff) diff = d;
+					}
+					if (diff > DEBLOCK_T) continue;
+					for (c in 0...4) {
+						var p0 = px.get(row + (x - 3) * 4 + c);
+						var p1 = px.get(row + (x - 2) * 4 + c);
+						var p2 = px.get(a + c);
+						var p3 = px.get(b + c);
+						var p4 = px.get(row + (x + 1) * 4 + c);
+						var p5 = px.get(row + (x + 2) * 4 + c);
+						px.set(row + (x - 2) * 4 + c, (p0 + 2 * p1 + p2 + 2) >> 2);
+						px.set(a + c, (p1 + 2 * p2 + p3 + 2) >> 2);
+						px.set(b + c, (p2 + 2 * p3 + p4 + 2) >> 2);
+						px.set(row + (x + 1) * 4 + c, (p3 + 2 * p4 + p5 + 2) >> 2);
+					}
+				}
+			}
+			x += bx;
+		}
+		// bordes horizontales (entre filas)
+		var y = by;
+		var stride = w * 4;
+		while (y < h) {
+			if (y >= 3 && y + 2 < h) {
+				for (xx in 0...w) {
+					var col = xx * 4;
+					var a = (y - 1) * stride + col;
+					var b = y * stride + col;
+					var diff = 0;
+					for (c in 0...4) {
+						var d = px.get(a + c) - px.get(b + c);
+						if (d < 0) d = -d;
+						if (d > diff) diff = d;
+					}
+					if (diff > DEBLOCK_T) continue;
+					for (c in 0...4) {
+						var p0 = px.get((y - 3) * stride + col + c);
+						var p1 = px.get((y - 2) * stride + col + c);
+						var p2 = px.get(a + c);
+						var p3 = px.get(b + c);
+						var p4 = px.get((y + 1) * stride + col + c);
+						var p5 = px.get((y + 2) * stride + col + c);
+						px.set((y - 2) * stride + col + c, (p0 + 2 * p1 + p2 + 2) >> 2);
+						px.set(a + c, (p1 + 2 * p2 + p3 + 2) >> 2);
+						px.set(b + c, (p2 + 2 * p3 + p4 + 2) >> 2);
+						px.set((y + 1) * stride + col + c, (p3 + 2 * p4 + p5 + 2) >> 2);
+					}
+				}
+			}
+			y += by;
+		}
 	}
 
 	#if lime
