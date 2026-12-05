@@ -58,7 +58,8 @@ class UIState extends MusicBeatState {
 		var className = Type.getClassName(Type.getClass(this));
 		if (className.startsWith("funkin.editors.") && !(this is funkin.options.TreeMenu) && !(this is funkin.editors.ModConfigWarning))
 		{
-			add(editorPad = new funkin.mobile.EditorVirtualPad());
+			// Botones virtuales de los editores (PAD, WHEEL, CTRL...) desactivados a peticion del usuario.
+			// Para volver a ponerlos: add(editorPad = new funkin.mobile.EditorVirtualPad());
 			funkin.mobile.DoubleTapConfirm.enable();
 			doubleTapEnabled = true;
 		}
