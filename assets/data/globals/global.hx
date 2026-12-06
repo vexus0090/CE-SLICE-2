@@ -2189,6 +2189,7 @@ function dbgShow() {
 var GESTURES:Bool = true;        // deslizar arriba/abajo/izq/der = flechas; tocar = A
 var GEST_SWIPE:Float = 48;       // distancia (en pixeles a 720p) para contar como deslizamiento
 var gestOK:Bool = false;
+var gestDbg:Int = 0;
 var gestId:Int = -9;
 var gestX:Float = 0;
 var gestY:Float = 0;
@@ -2286,6 +2287,7 @@ function playEnd(id:Int, x:Float, y:Float) {
 }
 
 function gestBegin(id:Int, x:Float, y:Float) {
+	if (gestDbg < 12) { gestDbg++; trace("[Gestos] toque ok=" + gestOK + " mob=" + gestMob + " picker=" + pickerOn + " play=" + isPlay()); }
 	if (isPlay()) { playBegin(id, x, y); return; }
 	if (!gestOK || gestId != -9) return;
 	if (gestBlocked(x, y)) return;
@@ -2335,18 +2337,20 @@ function gestTouchUp(e:Dynamic) { gestEnd(e.touchPointID, e.stageX, e.stageY); }
 
 function gestInstall() {
 	var st = FlxG.stage;
-	try { st.removeEventListener(MouseEvent.MOUSE_DOWN, gestMouseDown); } catch (ex:Dynamic) {}
-	try { st.removeEventListener(MouseEvent.MOUSE_MOVE, gestMouseMove); } catch (ex:Dynamic) {}
-	try { st.removeEventListener(MouseEvent.MOUSE_UP, gestMouseUp); } catch (ex:Dynamic) {}
-	try { st.removeEventListener(TouchEvent.TOUCH_BEGIN, gestTouchDown); } catch (ex:Dynamic) {}
-	try { st.removeEventListener(TouchEvent.TOUCH_MOVE, gestTouchMove); } catch (ex:Dynamic) {}
-	try { st.removeEventListener(TouchEvent.TOUCH_END, gestTouchUp); } catch (ex:Dynamic) {}
-	st.addEventListener(MouseEvent.MOUSE_DOWN, gestMouseDown);
-	st.addEventListener(MouseEvent.MOUSE_MOVE, gestMouseMove);
-	st.addEventListener(MouseEvent.MOUSE_UP, gestMouseUp);
-	st.addEventListener(TouchEvent.TOUCH_BEGIN, gestTouchDown);
-	st.addEventListener(TouchEvent.TOUCH_MOVE, gestTouchMove);
-	st.addEventListener(TouchEvent.TOUCH_END, gestTouchUp);
+	try { st.removeEventListener(MouseEvent.MOUSE_DOWN, gestMouseDown, true); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(MouseEvent.MOUSE_MOVE, gestMouseMove, true); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(MouseEvent.MOUSE_UP, gestMouseUp, true); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(TouchEvent.TOUCH_BEGIN, gestTouchDown, true); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(TouchEvent.TOUCH_MOVE, gestTouchMove, true); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(TouchEvent.TOUCH_END, gestTouchUp, true); } catch (ex:Dynamic) {}
+	// captura (como el resto de eventos tactiles de este script) y con prioridad alta
+	st.addEventListener(MouseEvent.MOUSE_DOWN, gestMouseDown, true, 100);
+	st.addEventListener(MouseEvent.MOUSE_MOVE, gestMouseMove, true, 100);
+	st.addEventListener(MouseEvent.MOUSE_UP, gestMouseUp, true, 100);
+	st.addEventListener(TouchEvent.TOUCH_BEGIN, gestTouchDown, true, 100);
+	st.addEventListener(TouchEvent.TOUCH_MOVE, gestTouchMove, true, 100);
+	st.addEventListener(TouchEvent.TOUCH_END, gestTouchUp, true, 100);
+	trace("[Gestos] instalados");
 }
 
 // la capa de barras negras queda justo debajo de lo mas bajo de: selector, botones, pestana
