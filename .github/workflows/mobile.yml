@@ -111,6 +111,8 @@ jobs:
     if: needs.prepare.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    permissions:
+      contents: write
     steps:
       - name: Pulling the new commit
         uses: actions/checkout@v7
@@ -331,7 +333,25 @@ jobs:
             echo "| CodenameEngine-arm64.apk | $SIZE | \`$SHA\` |"
           } >> $GITHUB_STEP_SUMMARY
 
-      - name: Uploading artifact
+      - name: Publishing the APK to a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" build/CodenameEngine-arm64.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "APK #${{ github.run_number }} (${{ env.BUILD_TYPE }})" \
+            --notes "Build #${{ github.run_number }} - commit ${{ github.sha }}"
+          # keep only the 2 newest APK releases to save space
+          for OLD in $(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName,createdAt \
+              --jq 'map(select(.tagName | startswith("apk-"))) | sort_by(.createdAt) | reverse | .[2:] | .[].tagName'); do
+            gh release delete "$OLD" --repo "${{ github.repository }}" --cleanup-tag --yes || true
+          done
+          echo "APK published: https://github.com/${{ github.repository }}/releases/tag/$TAG" >> $GITHUB_STEP_SUMMARY
+
+      - name: Uploading artifact (optional)
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: CodenameEngine-Android-${{ needs.prepare.outputs.suffix }}
@@ -342,6 +362,7 @@ jobs:
 
       - name: Uploading logs on failure
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: android-logs-${{ github.run_id }}
