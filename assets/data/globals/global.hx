@@ -123,6 +123,7 @@ var PAD_GAP:Float = 6;
 
 // ---- AJUSTES DE USUARIO (pestana "Ajustes" del selector; se guardan solos) ----
 var padUser:Bool = false;      // botones en pantalla (en celular vienen activos, en PC apagados)
+var gestMob:Bool = false;      // true en celular: los gestos funcionan siempre (no dependen de la opcion de botones)
 var padExplicit:Bool = false;  // true si el usuario ya toco esta opcion: entonces los botones salen en TODAS las pantallas (menos dentro de una cancion)
 var fpsUser:Bool = true;       // contador de FPS
 var dotUser:Bool = false;      // punto tactil
@@ -138,6 +139,7 @@ function loadSettings() {
 		} catch (ex:Dynamic) {}
 	}
 	padUser = mob;
+	gestMob = mob;
 	try {
 		var d:Dynamic = Reflect.field(FlxG.save.data, "vxSet");
 		if (d != null) {
@@ -2363,7 +2365,7 @@ function barsPlace(anchor:Sprite) {
 function padFrame(showIt:Bool, pm:Bool) {
 	if (GESTURES) {
 		if (pad != null) { padReleaseAll(); pad.visible = false; pad.alpha = 0; padWant = false; }
-		gestOK = showIt && padAllowed() && !pickerOn && padUser;
+		gestOK = showIt && padAllowed() && !pickerOn && gestMob;
 		gestTick();
 		if (panel != null && panel.parent != null) placeBelow(panel, btn);
 		barsPlace(btn);
