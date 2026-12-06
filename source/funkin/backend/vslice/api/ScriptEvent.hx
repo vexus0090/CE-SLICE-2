@@ -29,6 +29,8 @@ class ScriptEvent {
 	public var event:Dynamic = null;
 	// anything else a script may want to read
 	public var raw:Dynamic = null;
+	/** SongLoadScriptEvent.events: eventos del chart. */
+	public var events:Array<Dynamic> = [];
 
 	public function new(type:String = "") {
 		this.type = type;

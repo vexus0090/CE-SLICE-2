@@ -34,6 +34,7 @@ class VSliceScript extends Script {
 		if (paths.length == 0) return;
 
 		Preferences.sync(state);
+		Logs.trace('[V-Slice] downscroll=' + Preferences.downscroll + ' (Options=' + funkin.options.Options.downscroll + ')', VERBOSE);
 		var s = new VSliceScript("assets/scripts/__vslice_runtime__.hx");
 		s.loadScripts(paths);
 		ModuleHandler.modules = s.modules;
@@ -211,7 +212,11 @@ class VSliceScript extends Script {
 			case "postCreate":
 				preloadChanges();
 				buildStages();
-				broadcast("onSongLoaded", new ScriptEvent("SONG_LOADED"));
+				var sle = new ScriptEvent("SONG_LOADED");
+				try {
+					for (ev in PlayState.SONG.events) sle.events.push({eventKind: ev.name, time: ev.time, value: ev.params});
+				} catch (e:Dynamic) {}
+				broadcast("onSongLoaded", sle);
 			case "destroy":
 				broadcast("onDestroy", new ScriptEvent("DESTROY"));
 			case "postUpdate":

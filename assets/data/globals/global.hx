@@ -823,7 +823,8 @@ function tapAt(x:Float, y:Float) {
 		if (!tileShown(i)) continue;
 		var t = tiles[i];
 		var sz:Float = pT * t.sc;
-		if (x >= t.x && x <= t.x + sz && y >= t.y && y <= t.y + sz) {
+		var hp:Float = 8 * pU;
+		if (x >= t.x - hp && x <= t.x + sz + hp && y >= t.y - hp && y <= t.y + sz + hp) {
 			if (i == sel) pickAccept();
 			else { sel = i; onSel(); sfx(0); }
 			return;
@@ -842,7 +843,7 @@ function pickDown(e:MouseEvent) { dragX = e.stageX; dragMoved = false; dragging 
 function pickDrag(e:MouseEvent) {
 	if (!dragging || searchPop != null) return;
 	var dx:Float = e.stageX - dragX;
-	if (Math.abs(dx) > 60) { pickMove(dx < 0 ? 1 : -1); dragX = e.stageX; dragMoved = true; }
+	if (Math.abs(dx) > 60 * pU) { pickMove(dx < 0 ? 1 : -1); dragX = e.stageX; dragMoved = true; }
 }
 function pickUp(e:MouseEvent) {
 	if (!dragging) return;
@@ -972,6 +973,8 @@ function loadEdIcon(fn:String):BitmapData {
 	var bd:BitmapData = null;
 	try {
 		var pth:String = Paths.image("editors/icons/" + fn);
+		var cands:Array<String> = [pth, "assets/images/editors/icons/" + fn + ".png", "assets/images/editors/icons/" + fn + ".astc", "images/editors/icons/" + fn + ".png"];
+		for (cp in cands) { if (Assets.exists(cp)) { pth = cp; break; } }
 		var bytes:Dynamic = null;
 		try { if (Assets.exists(pth)) bytes = Assets.getBytes(pth); } catch (ex2:Dynamic) { bytes = null; }
 		if (bytes != null) {
@@ -984,6 +987,7 @@ function loadEdIcon(fn:String):BitmapData {
 		}
 		if (bd == null && Assets.exists(pth)) bd = Assets.getBitmapData(pth).clone();
 	} catch (ex:Dynamic) { bd = null; }
+	if (bd == null) trace("[Iconos] no pude cargar editors/icons/" + fn);
 	Reflect.setField(edIcons, fn, bd);
 	return bd;
 }

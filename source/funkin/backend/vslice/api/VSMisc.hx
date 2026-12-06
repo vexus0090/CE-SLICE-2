@@ -6,6 +6,8 @@ import flixel.tweens.FlxTween;
 class ModuleHandler {
 	public static var modules:Array<Dynamic> = [];
 	public static function getModule(id:String):Dynamic {
+		// el cambio de estilo de notas no existe en Codename: se devuelve un modulo que no hace nada
+		if (id == "SwappingNotestyles") return {scriptCall: function(?n:String, ?a:Array<Dynamic>):Dynamic return null};
 		for (m in modules) {
 			var mid:Dynamic = null;
 			try { mid = Reflect.getProperty(m, "moduleId"); } catch (e) {}

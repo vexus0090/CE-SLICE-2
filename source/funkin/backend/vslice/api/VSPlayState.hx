@@ -96,7 +96,7 @@ class VSPlayState {
 	/** Los scripts de V-Slice leen `strumline.strumlineNotes` / `notes`: se exponen las flechas de Codename con esos nombres. */
 	static function wrapStrumline(sl:Dynamic):Dynamic {
 		if (sl == null) return null;
-		return {strumlineNotes: {members: sl.members.copy(), length: sl.members.length}, notes: sl.notes, strumlineScale: {x: 1.0, y: 1.0}, noteSplashes: {clear: function() {}}, noteHoldCovers: {clear: function() {}}, raw: sl, visible: sl.visible, alpha: sl.alpha};
+		return {strumlineNotes: {members: sl.members.copy(), length: sl.members.length}, notes: sl.notes, noteStyle: {id: "funkin"}, strumlineScale: {x: 1.0, y: 1.0}, noteSplashes: {clear: function() {}}, noteHoldCovers: {clear: function() {}}, raw: sl, visible: sl.visible, alpha: sl.alpha};
 	}
 
 	/** Escape hatch to reach anything not mirrored here. */
