@@ -33,6 +33,7 @@ class VSliceScript extends Script {
 		collect("scripts", paths);
 		if (paths.length == 0) return;
 
+		Preferences.sync(state);
 		var s = new VSliceScript("assets/scripts/__vslice_runtime__.hx");
 		s.loadScripts(paths);
 		ModuleHandler.modules = s.modules;

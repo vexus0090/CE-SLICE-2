@@ -93,6 +93,17 @@ class FunkinRatioScaleMode extends RatioScaleMode {
 		funkin.backend.utils.ScreenUtil.adaptState(FlxG.state);
 	}
 
+	/** Como refresh(), pero sin avisar al estado que se esta creando (su create() aun no corrio: onResize daba null). */
+	public static function refreshQuiet() {
+		@:privateAccess
+		if (FlxG.game != null) {
+			var st = FlxG.game._state;
+			FlxG.game._state = null;
+			try FlxG.game.onResize(null) catch (e:Dynamic) {}
+			FlxG.game._state = st;
+		}
+	}
+
 	public function resetSize() {
 		width = null;
 		height = null;

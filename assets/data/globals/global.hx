@@ -58,7 +58,7 @@ var ARROW_LEN:Float = 0.8;       // largo de la flecha, hacia donde apunta (mas 
 
 // ---- AJUSTES DEL SELECTOR (estilo PS5) ----
 // Nombres de archivo que se buscan dentro de mods/TuMod/ para la portada (el primero que exista gana). Debe ser PNG.
-var COVER_FILES:Array<String> = ["cover.png", "portada.png", "icon.png", "_polymod_icon.png", "banner.png", "images/cover.png", "images/portada.png", "data/cover.png", "data/portada.png"];
+var COVER_FILES:Array<String> = ["pack.png", "cover.png", "portada.png", "icon.png", "_polymod_icon.png", "logo.png", "banner.png", "images/cover.png", "images/portada.png", "data/cover.png", "data/portada.png"];
 var PS5_BG:Int = 0x0A0F1E;       // color de fondo
 var TILE_SIZE:Float = 0;         // tamano del mosaico (0 = automatico)
 var SEL_SCALE:Float = 1.45;      // cuanto crece el mosaico seleccionado
@@ -545,7 +545,7 @@ function loadCover(mod:String):BitmapData {
 			bd = readCover(fp);
 			if (bd != null) {
 				var nmf:String = fp.substr(fp.lastIndexOf("/") + 1).toLowerCase();
-				Reflect.setField(covKind, mod, nmf.indexOf("icon") >= 0);
+				Reflect.setField(covKind, mod, nmf.indexOf("icon") >= 0 || nmf == "pack.png" || nmf == "logo.png");
 				break;
 			}
 			why = "no pude leer " + fp + " " + covErr;
@@ -817,8 +817,8 @@ function tapAt(x:Float, y:Float) {
 		}
 		return;
 	}
-	if (arrR != null && arrR.visible && x >= arrR.x - 20 * pU && x <= arrR.x + arrR.width + 30 * pU && y >= arrR.y - 20 * pU && y <= arrR.y + arrR.height + 20 * pU) { pickMove(VISIBLE_RIGHT); return; }
-	if (arrL != null && arrL.visible && x >= arrL.x - 30 * pU && x <= arrL.x + arrL.width + 20 * pU && y >= arrL.y - 20 * pU && y <= arrL.y + arrL.height + 20 * pU) { pickMove(-VISIBLE_RIGHT); return; }
+	if (arrR != null && arrR.visible && x >= arrR.x - 4 * pU && x <= arrR.x + arrR.width + 24 * pU && y >= arrR.y - 14 * pU && y <= arrR.y + arrR.height + 14 * pU) { pickMove(VISIBLE_RIGHT); return; }
+	if (arrL != null && arrL.visible && x >= arrL.x - 24 * pU && x <= arrL.x + arrL.width + 4 * pU && y >= arrL.y - 14 * pU && y <= arrL.y + arrL.height + 14 * pU) { pickMove(-VISIBLE_RIGHT); return; }
 	for (i in 0...tiles.length) {
 		if (!tileShown(i)) continue;
 		var t = tiles[i];
@@ -972,7 +972,17 @@ function loadEdIcon(fn:String):BitmapData {
 	var bd:BitmapData = null;
 	try {
 		var pth:String = Paths.image("editors/icons/" + fn);
-		if (Assets.exists(pth)) bd = Assets.getBitmapData(pth);
+		var bytes:Dynamic = null;
+		try { if (Assets.exists(pth)) bytes = Assets.getBytes(pth); } catch (ex2:Dynamic) { bytes = null; }
+		if (bytes != null) {
+			// copia propia (el bitmap del cache del engine queda vacio/negro al dibujarlo con beginBitmapFill)
+			var ac:Dynamic = Type.resolveClass("funkin.backend.utils.AstcDecoder");
+			if (ac != null && Reflect.callMethod(ac, Reflect.field(ac, "isAstc"), [bytes]) == true) {
+				var img:Dynamic = Reflect.callMethod(ac, Reflect.field(ac, "toImage"), [bytes]);
+				if (img != null) bd = BitmapData.fromImage(img);
+			} else bd = BitmapData.fromBytes(bytes);
+		}
+		if (bd == null && Assets.exists(pth)) bd = Assets.getBitmapData(pth).clone();
 	} catch (ex:Dynamic) { bd = null; }
 	Reflect.setField(edIcons, fn, bd);
 	return bd;
@@ -2077,6 +2087,8 @@ function buildPad() {
 	padSig = Math.round(scrX) + "," + Math.round(scrY) + "," + Math.round(scrW) + "," + Math.round(scrH);
 	pad = new Sprite();
 	pad.name = "vx_pad";
+	pad.visible = false;
+	pad.alpha = 0;
 	pad.x = scrX;
 	pad.y = scrY;
 	padBtns = [];
@@ -2212,7 +2224,7 @@ function gestBegin(id:Int, x:Float, y:Float) {
 }
 
 function gestMove(id:Int, x:Float, y:Float) {
-	if (gestId != id || !gestOK) return;
+	if (gestId != id || !gestOK || gestMoved) return; // un solo paso por deslizamiento
 	calcScreen();
 	var th:Float = GEST_SWIPE * (scrH / 720);
 	var dx:Float = x - gestX;

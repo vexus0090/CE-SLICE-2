@@ -84,7 +84,7 @@ class ScreenUtil
 		if (funkin.backend.system.FunkinRatioScaleMode.forceOriginal != want)
 		{
 			funkin.backend.system.FunkinRatioScaleMode.forceOriginal = want;
-			funkin.backend.system.FunkinRatioScaleMode.refresh();
+			funkin.backend.system.FunkinRatioScaleMode.refreshQuiet();
 		}
 		#end
 	}

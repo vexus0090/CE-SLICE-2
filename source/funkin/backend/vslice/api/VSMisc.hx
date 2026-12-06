@@ -73,7 +73,50 @@ class Preferences {
 	public static var autoPause:Bool = true;
 	public static var debugDisplay:Bool = false;
 	public static var zoomCamera:Bool = true;
+	public static var ghostTapping:Bool = true;
+
+	/** Copia las opciones reales de Codename a las de V-Slice (los scripts .hxc las leen como Preferences.downscroll, etc.). */
+	public static function sync(?state:funkin.game.PlayState):Void {
+		downscroll = funkin.options.Options.downscroll;
+		try {
+			if (state != null && state.camHUD != null) downscroll = state.camHUD.downscroll;
+		} catch (e:Dynamic) {}
+		naughtyness = funkin.options.Options.naughtyness;
+		cameraZoomOnBeat = funkin.options.Options.camZoomOnBeat;
+		zoomCamera = funkin.options.Options.camZoomOnBeat;
+		autoPause = funkin.options.Options.autoPause;
+		ghostTapping = funkin.options.Options.ghostTapping;
+		flashingLights = funkin.options.Options.flashingMenu;
+	}
 }
+
+/** `Save.instance.modOptions.get("Mod").get("opcion")`: no hay opciones guardadas, todo devuelve null (los scripts usan su valor por defecto). */
+class Save {
+	public static var instance:SaveData = new SaveData();
+}
+
+class SaveData {
+	public var modOptions:Map<String, Map<String, Dynamic>> = [];
+	public var options:Dynamic = {};
+	public function new() {}
+	public function hasBeenInTrial(?_):Bool return false;
+}
+
+/** Estilos de notas de V-Slice: no existen en Codename; solo se listan los de fabrica para que los eventos no revienten. */
+class NoteStyleRegistry {
+	public static var instance:NoteStyleRegistry = new NoteStyleRegistry();
+	public function new() {}
+	public function listEntryIds():Array<String> return [];
+	public function fetchEntry(id:String):Dynamic return null;
+	public function fetchDefault():Dynamic return null;
+}
+class NoteStyle {}
+class Strumline {
+	public static inline var KEY_COUNT:Int = 4;
+	public static var DIRECTIONS:Array<String> = ["LEFT", "DOWN", "UP", "RIGHT"];
+}
+class StrumlineNote {}
+class NoteSprite {}
 
 class PolymodErrorHandler {
 	public static function error(msg:String) Logs.error('[V-Slice] $msg');
