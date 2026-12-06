@@ -2218,7 +2218,73 @@ function gestBlocked(x:Float, y:Float):Bool {
 	return false;
 }
 
+// ---------- TOQUE CENTRAL EN CANCION (mods que piden SPACE / WASD en medio de la cancion) ----------
+var playId:Int = -9;
+var playX0:Float = 0;
+var playY0:Float = 0;
+var playT0:Int = 0;
+var playJoy:Bool = false;
+var playHeld:Array<Int> = [];
+
+function isPlay():Bool {
+	try { return Type.getClassName(Type.getClass(FlxG.state)) == "funkin.game.PlayState" && FlxG.state.subState == null; } catch (ex:Dynamic) {}
+	return false;
+}
+
+function playJoySong():Bool {
+	try { return Std.string(Reflect.field(FlxG.state, "curSong")).toLowerCase() == "steamunlocked"; } catch (ex:Dynamic) {}
+	return false;
+}
+
+function playInZone(x:Float, y:Float):Bool {
+	calcScreen();
+	var fx:Float = (x - scrX) / scrW;
+	var fy:Float = (y - scrY) / scrH;
+	return fx > 0.28 && fx < 0.72 && fy > 0.18 && fy < 0.72;
+}
+
+function playHold(code:Int, on:Bool) {
+	var has:Bool = playHeld.indexOf(code) >= 0;
+	if (on && !has) { playHeld.push(code); padKey(true, code); }
+	else if (!on && has) { playHeld.remove(code); padKey(false, code); }
+}
+
+function playReleaseAll() {
+	for (c in playHeld.copy()) playHold(c, false);
+}
+
+function playBegin(id:Int, x:Float, y:Float) {
+	if (playId != -9 || !playInZone(x, y)) return;
+	playId = id; playX0 = x; playY0 = y; playT0 = Lib.getTimer(); playJoy = false;
+}
+
+function playMove(id:Int, x:Float, y:Float) {
+	if (playId != id || !playJoySong()) return;
+	calcScreen();
+	var th:Float = 40 * (scrH / 720);
+	var dx:Float = x - playX0;
+	var dy:Float = y - playY0;
+	if (Math.abs(dx) > th || Math.abs(dy) > th) playJoy = true;
+	playHold(65, dx < -th);
+	playHold(68, dx > th);
+	playHold(87, dy < -th);
+	playHold(83, dy > th);
+}
+
+function playEnd(id:Int, x:Float, y:Float) {
+	if (playId != id) return;
+	playId = -9;
+	playReleaseAll();
+	if (playJoy) return;
+	calcScreen();
+	var th:Float = 40 * (scrH / 720);
+	if (Math.abs(x - playX0) > th || Math.abs(y - playY0) > th) return;
+	if (Lib.getTimer() - playT0 > 500) return;
+	gestKey(32);
+}
+
 function gestBegin(id:Int, x:Float, y:Float) {
+	if (isPlay()) { playBegin(id, x, y); return; }
 	if (!gestOK || gestId != -9) return;
 	if (gestBlocked(x, y)) return;
 	gestId = id;
@@ -2228,6 +2294,7 @@ function gestBegin(id:Int, x:Float, y:Float) {
 }
 
 function gestMove(id:Int, x:Float, y:Float) {
+	if (playId == id) { playMove(id, x, y); return; }
 	if (gestId != id || !gestOK || gestMoved) return; // un solo paso por deslizamiento
 	calcScreen();
 	var th:Float = GEST_SWIPE * (scrH / 720);
@@ -2244,6 +2311,7 @@ function gestMove(id:Int, x:Float, y:Float) {
 }
 
 function gestEnd(id:Int, x:Float, y:Float) {
+	if (playId == id) { playEnd(id, x, y); return; }
 	if (gestId != id) return;
 	gestId = -9;
 	if (!gestOK || gestMoved) return;
@@ -2252,6 +2320,8 @@ function gestEnd(id:Int, x:Float, y:Float) {
 	if (Math.abs(x - gestX0) > th || Math.abs(y - gestY0) > th) return;
 	if (Lib.getTimer() - gestT0 > 450) return;
 	gestKey(13);
+	// los estados de mods (cutscenes, menus propios) suelen esperar ESPACIO ademas de ENTER
+	try { if (Std.string(Type.getClassName(Type.getClass(FlxG.state))).indexOf("ModState") >= 0) gestKey(32); } catch (ex:Dynamic) {}
 }
 
 function gestMouseDown(e:Dynamic) { gestBegin(-1, e.stageX, e.stageY); }

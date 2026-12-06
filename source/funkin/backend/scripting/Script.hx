@@ -26,7 +26,11 @@ class Script extends FlxBasic implements IFlxDestroyable
 		var vars = _defaultVariablesTemplate != null ? _defaultVariablesTemplate : (_defaultVariablesTemplate = buildDefaultVariables());
 		var copy = vars.copy();
 		copy.set("state", flixel.FlxG.state); // `state` changes on state switch, so it can't be cached
+		#if mobile
+		copy.set("window", __safeWindow != null ? __safeWindow : (__safeWindow = new funkin.backend.scripting.SafeWindow()));
+		#else
 		copy.set("window", lime.app.Application.current.window); // same for `window`: evaluated at script creation time like before
+		#end
 		return copy;
 	}
 
@@ -35,6 +39,9 @@ class Script extends FlxBasic implements IFlxDestroyable
 	 * Built once (including the `Type.resolveClass` lookups) and shallow-copied per script.
 	 */
 	private static var _defaultVariablesTemplate:Map<String, Dynamic> = null;
+	#if mobile
+	static var __safeWindow:funkin.backend.scripting.SafeWindow = null;
+	#end
 
 	private static function buildDefaultVariables():Map<String, Dynamic>
 	{
@@ -49,7 +56,7 @@ class Script extends FlxBasic implements IFlxDestroyable
 			"Type" => Type,
 			"Date" => Date,
 			"Lambda" => Lambda,
-			#if sys "Sys" => Sys, #end
+			#if mobile "Sys" => funkin.backend.scripting.SafeSys, #elseif sys "Sys" => Sys, #end
 
 			// OpenFL & Lime related stuff
 			"BlendMode" => CoolUtil.getMacroAbstractClass("openfl.display.BlendMode"),
