@@ -97,7 +97,7 @@ class AstcDecoder {
 				}
 			}
 		}
-		if (deblockEnabled && bx >= 8 && by >= 8 && w >= 3 * bx && h >= 3 * by && w * h <= 40000000) deblock(out, w, h, bx, by);
+		if (deblockEnabled && bx >= 10 && by >= 10 && w >= 3 * bx && h >= 3 * by && w * h <= 40000000) deblock(out, w, h, bx, by);
 		return {width: w, height: h, rgba: out};
 	}
 

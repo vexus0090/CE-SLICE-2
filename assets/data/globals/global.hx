@@ -37,7 +37,7 @@ var BTN_X:Float = -1;      // -1 = centrado arriba. Si lo pones en un numero, es
 var BTN_Y:Float = 6;
 var MODE:String = "list";  // "list" = lista tactil propia | "selector" = selector del engine | "direct" = sale al juego base | "tab" = simula TAB
 var HIDE_IN_SONG:Bool = true;
-var HIDE_IN_STATES:Array<String> = ["editors.charter.Charter", "editors.stage.StageEditor"]; // pantallas donde NO sale el boton (trozo del nombre de la clase)
+var HIDE_IN_STATES:Array<String> = []; // pantallas donde NO sale el boton (trozo del nombre de la clase)
 var DEBUG:Bool = false;     // true = muestra en el boton el ultimo error
 
 // ---- AJUSTES DEL PUNTO ----
@@ -80,7 +80,7 @@ var TAB_AUTOHIDE:Bool = true;    // mods.png se vuelve semitransparente si no to
 var TAB_IDLE_SECONDS:Float = 3;  // segundos sin tocar antes de que empiece a desvanecerse
 var TAB_IDLE_ALPHA:Float = 0.35; // opacidad cuando nadie la toca (1 = normal, 0 = invisible). Nunca desaparece: solo se ve transparente
 var TAB_FADE_SPEED:Float = 0.15; // velocidad del fundido (mas grande = mas rapido)
-var TAB_ONLY_MENU:Bool = true;   // true = el boton solo sale en las pantallas de TAB_ONLY_IN (Title, Main Menu, Story Mode, Freeplay)
+var TAB_ONLY_MENU:Bool = false;   // true = el boton solo sale en las pantallas de TAB_ONLY_IN (Title, Main Menu, Story Mode, Freeplay)
 var TAB_ONLY_IN:Array<String> = ["TitleState", "MainMenuState", "StoryMenuState", "FreeplayState"]; // trozos del nombre de la pantalla donde sale el boton
 
 // ---- CONTADOR DE FPS (solo lo necesario) ----
@@ -103,7 +103,7 @@ var FADE_SECONDS:Float = 0.35;
 // ---- BOTON ATRAS DEL ENGINE ----
 var BACK_TOP:Bool = true;        // mueve el backButton del engine arriba a la derecha (abajo quedaba tapado por los botones)
 var BACK_MARGIN:Float = 0;
-var HIDE_IN_TRANSITION:Bool = true; // los botones y el boton CAMBIAR DE MOD desaparecen en las transiciones, igual que el backButton
+var HIDE_IN_TRANSITION:Bool = false; // los botones y el boton CAMBIAR DE MOD desaparecen en las transiciones, igual que el backButton
 
 // ---- BOTONES QUE SE ESCONDEN SOLOS ----
 var PAD_AUTOHIDE:Bool = true;     // las flechas y la A se desvanecen si no los usas; tocar la pantalla los muestra otra vez
@@ -960,18 +960,18 @@ function edMeta(name:String):Dynamic {
 }
 
 function edIconFile(name:String):String {
-	if (name == "Editor de charts") return "musica";
-	if (name == "Editor de personajes") return "personaje";
-	if (name == "Editor de stages") return "escenario";
-	if (name == "Editor de modcharts") return "linea_tiempo";
-	if (name == "UI Debug") return "ajustes";
-	return "editar";
+	if (name == "Editor de charts") return "chart";
+	if (name == "Editor de personajes") return "character";
+	if (name == "Editor de stages") return "stage";
+	if (name == "Editor de modcharts") return "noteskin";
+	if (name == "UI Debug") return "uiDebug";
+	return "debugOptions";
 }
 function loadEdIcon(fn:String):BitmapData {
 	if (Reflect.hasField(edIcons, fn)) return Reflect.field(edIcons, fn);
 	var bd:BitmapData = null;
 	try {
-		var pth:String = Paths.image("stageeditor/" + fn);
+		var pth:String = Paths.image("editors/icons/" + fn);
 		if (Assets.exists(pth)) bd = Assets.getBitmapData(pth);
 	} catch (ex:Dynamic) { bd = null; }
 	Reflect.setField(edIcons, fn, bd);
@@ -1013,7 +1013,7 @@ function openGridInner(kind:String):Bool {
 		}
 	} else {
 		if (Type.resolveClass("funkin.editors.EditorPicker") != null)
-			var ebp:BitmapData = loadEdIcon("editar");
+			var ebp:BitmapData = loadEdIcon("debugOptions");
 			list.push({mod: null, bmp: ebp, isIcon: ebp != null, info: {name: "Selector de editores", desc: "El menu de editores original del engine."}, glyph: "EP", isCur: false, label: "Editor", sub: "Abrir", act: mkPicker()});
 		for (ed in EDITORS) {
 			var c = findClass(ed.cls);
@@ -2115,6 +2115,7 @@ function buildPad() {
 	try { FlxG.stage.removeEventListener(MouseEvent.MOUSE_MOVE, touchAny); } catch (ex:Dynamic) {}
 	FlxG.stage.addEventListener(MouseEvent.MOUSE_MOVE, touchAny);
 	lastTouchMs = Lib.getTimer();
+	gestInstall();
 }
 
 function padAllowed():Bool {
@@ -2166,7 +2167,122 @@ function dbgShow() {
 	} catch (ex:Dynamic) {}
 }
 
+// ---------- GESTOS (reemplazan a los botones en pantalla) ----------
+var GESTURES:Bool = true;        // deslizar arriba/abajo/izq/der = flechas; tocar = A
+var GEST_SWIPE:Float = 48;       // distancia (en pixeles a 720p) para contar como deslizamiento
+var gestOK:Bool = false;
+var gestId:Int = -9;
+var gestX:Float = 0;
+var gestY:Float = 0;
+var gestX0:Float = 0;
+var gestY0:Float = 0;
+var gestT0:Int = 0;
+var gestMoved:Bool = false;
+var gestRel:Array<Dynamic> = [];
+
+function gestKey(code:Int) {
+	padKey(true, code);
+	gestRel.push({c: code, f: 3});
+}
+
+function gestTick() {
+	var i:Int = gestRel.length - 1;
+	while (i >= 0) {
+		var r = gestRel[i];
+		r.f--;
+		if (r.f <= 0) { padKey(false, r.c); gestRel.splice(i, 1); }
+		i--;
+	}
+}
+
+function gestBlocked(x:Float, y:Float):Bool {
+	try { if (btn != null && btn.visible && btn.hitTestPoint(x, y, false)) return true; } catch (ex:Dynamic) {}
+	calcScreen();
+	if (x > scrX + scrW * 0.80 && y < scrY + scrH * 0.20) return true; // zona del boton de regreso
+	return false;
+}
+
+function gestBegin(id:Int, x:Float, y:Float) {
+	if (!gestOK || gestId != -9) return;
+	if (gestBlocked(x, y)) return;
+	gestId = id;
+	gestX = x; gestY = y; gestX0 = x; gestY0 = y;
+	gestT0 = Lib.getTimer();
+	gestMoved = false;
+}
+
+function gestMove(id:Int, x:Float, y:Float) {
+	if (gestId != id || !gestOK) return;
+	calcScreen();
+	var th:Float = GEST_SWIPE * (scrH / 720);
+	var dx:Float = x - gestX;
+	var dy:Float = y - gestY;
+	if (Math.abs(dx) < th && Math.abs(dy) < th) return;
+	var code:Int = 0;
+	if (Math.abs(dx) > Math.abs(dy)) code = dx > 0 ? 39 : 37;
+	else code = dy > 0 ? 40 : 38;
+	gestKey(code);
+	hapOnly(0);
+	gestMoved = true;
+	gestX = x; gestY = y;
+}
+
+function gestEnd(id:Int, x:Float, y:Float) {
+	if (gestId != id) return;
+	gestId = -9;
+	if (!gestOK || gestMoved) return;
+	calcScreen();
+	var th:Float = 30 * (scrH / 720);
+	if (Math.abs(x - gestX0) > th || Math.abs(y - gestY0) > th) return;
+	if (Lib.getTimer() - gestT0 > 450) return;
+	gestKey(13);
+}
+
+function gestMouseDown(e:Dynamic) { gestBegin(-1, e.stageX, e.stageY); }
+function gestMouseMove(e:Dynamic) { gestMove(-1, e.stageX, e.stageY); }
+function gestMouseUp(e:Dynamic) { gestEnd(-1, e.stageX, e.stageY); }
+function gestTouchDown(e:Dynamic) { gestBegin(e.touchPointID, e.stageX, e.stageY); }
+function gestTouchMove(e:Dynamic) { gestMove(e.touchPointID, e.stageX, e.stageY); }
+function gestTouchUp(e:Dynamic) { gestEnd(e.touchPointID, e.stageX, e.stageY); }
+
+function gestInstall() {
+	var st = FlxG.stage;
+	try { st.removeEventListener(MouseEvent.MOUSE_DOWN, gestMouseDown); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(MouseEvent.MOUSE_MOVE, gestMouseMove); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(MouseEvent.MOUSE_UP, gestMouseUp); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(TouchEvent.TOUCH_BEGIN, gestTouchDown); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(TouchEvent.TOUCH_MOVE, gestTouchMove); } catch (ex:Dynamic) {}
+	try { st.removeEventListener(TouchEvent.TOUCH_END, gestTouchUp); } catch (ex:Dynamic) {}
+	st.addEventListener(MouseEvent.MOUSE_DOWN, gestMouseDown);
+	st.addEventListener(MouseEvent.MOUSE_MOVE, gestMouseMove);
+	st.addEventListener(MouseEvent.MOUSE_UP, gestMouseUp);
+	st.addEventListener(TouchEvent.TOUCH_BEGIN, gestTouchDown);
+	st.addEventListener(TouchEvent.TOUCH_MOVE, gestTouchMove);
+	st.addEventListener(TouchEvent.TOUCH_END, gestTouchUp);
+}
+
+// la capa de barras negras queda justo debajo de lo mas bajo de: selector, botones, pestana
+function barsPlace(anchor:Sprite) {
+	try {
+		var bs:Dynamic = Reflect.field(Type.resolveClass("funkin.backend.utils.ScreenUtil"), "bars");
+		if (bs == null || bs.parent != FlxG.game) return;
+		var low:Sprite = btn;
+		var li:Int = FlxG.game.getChildIndex(btn);
+		if (panel != null && panel.parent == FlxG.game) { var pi:Int = FlxG.game.getChildIndex(panel); if (pi < li) { li = pi; low = panel; } }
+		if (pad != null && pad.parent == FlxG.game && pad.visible) { var qi:Int = FlxG.game.getChildIndex(pad); if (qi < li) { li = qi; low = pad; } }
+		placeBelow(bs, low);
+	} catch (ex:Dynamic) {}
+}
+
 function padFrame(showIt:Bool, pm:Bool) {
+	if (GESTURES) {
+		if (pad != null) { padReleaseAll(); pad.visible = false; pad.alpha = 0; padWant = false; }
+		gestOK = showIt && padAllowed() && !pickerOn && padUser;
+		gestTick();
+		if (panel != null && panel.parent != null) placeBelow(panel, btn);
+		barsPlace(btn);
+		return;
+	}
 	var anchor:Sprite = btn;
 	if (pad != null) {
 		calcScreen();
