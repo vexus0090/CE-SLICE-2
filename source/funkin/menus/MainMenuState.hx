@@ -111,15 +111,7 @@ class MainMenuState extends MusicBeatState
 
 		addBackButton();
 
-		#if mobile
-		if (canAccessDebugMenus)
-			add(editorButton = MobileButton.createEditor(createMobileCamera()));
-		#end
-
-		#if (mobile && MOD_SUPPORT)
-		add(modsButton = MobileButton.createMods(createMobileCamera()));
-		versionText.x = modsButton.x + modsButton.width + 10;
-		#end
+		// Botones antiguos de mods/editores eliminados: ahora se usa el selector PS5 (global.hx).
 	}
 
 	var selectedSomethin:Bool = false;

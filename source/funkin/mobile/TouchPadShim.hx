@@ -55,11 +55,6 @@ class TouchPadShim
 
 	function get_buttonM():Dynamic
 	{
-		if (m == null && state != null)
-		{
-			m = MobileButton.createMods(state.createMobileCamera());
-			state.add(m);
-		}
 		if (m != null)
 			return m;
 		return new TouchPadStubButton();
@@ -67,11 +62,6 @@ class TouchPadShim
 
 	function get_buttonE():Dynamic
 	{
-		if (e == null && state != null)
-		{
-			e = MobileButton.createEditor(state.createMobileCamera());
-			state.add(e);
-		}
 		if (e != null)
 			return e;
 		return new TouchPadStubButton();

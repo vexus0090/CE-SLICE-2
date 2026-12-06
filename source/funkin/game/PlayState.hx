@@ -1639,8 +1639,14 @@ class PlayState extends MusicBeatState
 	}
 
 	@:dox(hide)
+	var lagLastEvent:String = "";
+	var lagLastStamp:Float = 0;
 	override public function update(elapsed:Float)
 	{
+		var lagNow = haxe.Timer.stamp();
+		if (lagLastStamp > 0 && lagNow - lagLastStamp > 0.12)
+			Logs.warn('[LAG] frame de ' + Std.int((lagNow - lagLastStamp) * 1000) + ' ms en paso ' + curStep + ' (pos ' + Std.int(Conductor.songPosition) + ' ms), ultimo evento: ' + lagLastEvent);
+		lagLastStamp = lagNow;
 		scripts.callOne("update", elapsed);
 
 		if (inCutscene) {
@@ -1854,7 +1860,11 @@ class PlayState extends MusicBeatState
 		if (event == null || event.params == null) return;
 
 		var e = EventManager.get(EventGameEvent).recycle(event);
+		lagLastEvent = event.name + " @" + Std.int(event.time) + "ms";
+		var lagT0 = haxe.Timer.stamp();
 		gameAndCharsEvent("onEvent", e);
+		var lagDt = haxe.Timer.stamp() - lagT0;
+		if (lagDt > 0.05) Logs.warn('[LAG] evento "' + event.name + '" tardo ' + Std.int(lagDt * 1000) + ' ms');
 		if (e.cancelled) return;
 		var event = e.event;
 

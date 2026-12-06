@@ -95,8 +95,54 @@ class ScreenUtil
 			return;
 		registered = true;
 		FlxG.signals.preStateCreate.add(onPreStateCreate);
-		FlxG.signals.postStateSwitch.add(() -> adaptState(FlxG.state));
-		FlxG.signals.gameResized.add((_, _) -> adaptState(FlxG.state));
+		FlxG.signals.postStateSwitch.add(() -> {adaptState(FlxG.state); updateBars();});
+		FlxG.signals.gameResized.add((_, _) -> {adaptState(FlxG.state); updateBars();});
+	}
+
+	/** Ancho (en px de juego) de las barras negras extra en menus de mods con pantalla Original. */
+	public static var barInset:Float = 0;
+	static var bars:openfl.display.Sprite;
+
+	/** Barras negras a AMBOS lados en menus de mods (modo Original), un poco mas anchas que el letterbox. */
+	public static function updateBars():Void
+	{
+		#if mobile
+		try
+		{
+			var on = funkin.backend.system.FunkinRatioScaleMode.forceOriginal && (FlxG.state is funkin.backend.scripting.ModState);
+			if (bars == null)
+			{
+				bars = new openfl.display.Sprite();
+				bars.mouseEnabled = false;
+				bars.mouseChildren = false;
+			}
+			if (!on)
+			{
+				barInset = 0;
+				if (bars.parent != null)
+					bars.parent.removeChild(bars);
+				return;
+			}
+			var gw:Float = FlxG.scaleMode.gameSize.x;
+			var scale:Float = gw / FlxG.width;
+			var extra:Float = gw * 0.025;
+			barInset = extra / scale;
+			var left:Float = FlxG.game.x;
+			var sw:Float = FlxG.stage.stageWidth;
+			var sh:Float = FlxG.stage.stageHeight;
+			var g = bars.graphics;
+			g.clear();
+			g.beginFill(0x000000, 1);
+			g.drawRect(0, 0, Math.max(0, left + extra), sh);
+			g.drawRect(left + gw - extra, 0, Math.max(0, sw - (left + gw - extra)), sh);
+			g.endFill();
+			if (bars.parent == null)
+				FlxG.stage.addChild(bars);
+			else
+				FlxG.stage.setChildIndex(bars, FlxG.stage.numChildren - 1);
+		}
+		catch (e:Dynamic) {}
+		#end
 	}
 
 	public static function fitStrumX(x:Float, width:Float, absolute:Bool, margin:Float = 12):Float

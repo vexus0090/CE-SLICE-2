@@ -41,7 +41,7 @@ var HIDE_IN_STATES:Array<String> = ["editors.charter.Charter", "editors.stage.St
 var DEBUG:Bool = false;     // true = muestra en el boton el ultimo error
 
 // ---- AJUSTES DEL PUNTO ----
-var DOT_ON:Bool = true;
+var DOT_ON:Bool = false;
 var DOT_RADIUS:Float = 23;       // tamano del punto (mas chico que la flecha, como en FNF Mobile)
 var DOT_ALPHA:Float = 0.6;       // transparencia de punto y flecha (1 = opaco)
 var DOT_COLOR:Int = 0x8E92F0;    // color del punto y la flecha (version mas clara de 6266E1)
@@ -58,7 +58,7 @@ var ARROW_LEN:Float = 0.8;       // largo de la flecha, hacia donde apunta (mas 
 
 // ---- AJUSTES DEL SELECTOR (estilo PS5) ----
 // Nombres de archivo que se buscan dentro de mods/TuMod/ para la portada (el primero que exista gana). Debe ser PNG.
-var COVER_FILES:Array<String> = ["cover.png", "portada.png", "icon.png", "banner.png", "images/cover.png", "images/portada.png", "data/cover.png", "data/portada.png"];
+var COVER_FILES:Array<String> = ["cover.png", "portada.png", "icon.png", "_polymod_icon.png", "banner.png", "images/cover.png", "images/portada.png", "data/cover.png", "data/portada.png"];
 var PS5_BG:Int = 0x0A0F1E;       // color de fondo
 var TILE_SIZE:Float = 0;         // tamano del mosaico (0 = automatico)
 var SEL_SCALE:Float = 1.45;      // cuanto crece el mosaico seleccionado
@@ -102,7 +102,7 @@ var FADE_SECONDS:Float = 0.35;
 
 // ---- BOTON ATRAS DEL ENGINE ----
 var BACK_TOP:Bool = true;        // mueve el backButton del engine arriba a la derecha (abajo quedaba tapado por los botones)
-var BACK_MARGIN:Float = 10;
+var BACK_MARGIN:Float = 0;
 var HIDE_IN_TRANSITION:Bool = true; // los botones y el boton CAMBIAR DE MOD desaparecen en las transiciones, igual que el backButton
 
 // ---- BOTONES QUE SE ESCONDEN SOLOS ----
@@ -125,7 +125,7 @@ var PAD_GAP:Float = 6;
 var padUser:Bool = false;      // botones en pantalla (en celular vienen activos, en PC apagados)
 var padExplicit:Bool = false;  // true si el usuario ya toco esta opcion: entonces los botones salen en TODAS las pantallas (menos dentro de una cancion)
 var fpsUser:Bool = true;       // contador de FPS
-var dotUser:Bool = true;       // punto tactil
+var dotUser:Bool = false;      // punto tactil
 var fpsApplied:Int = -1;
 
 function loadSettings() {
@@ -143,7 +143,7 @@ function loadSettings() {
 		if (d != null) {
 			if (Reflect.hasField(d, "pad")) { padUser = Reflect.field(d, "pad") == true; padExplicit = true; }
 			if (Reflect.hasField(d, "fps")) fpsUser = Reflect.field(d, "fps") == true;
-			if (Reflect.hasField(d, "dot")) dotUser = Reflect.field(d, "dot") == true;
+			if (Reflect.hasField(d, "dot")) dotUser = false;
 			if (Reflect.hasField(d, "tab")) TAB_AUTOHIDE = Reflect.field(d, "tab") == true;
 			if (Reflect.hasField(d, "sfx")) SOUNDS_ON = Reflect.field(d, "sfx") == true;
 			if (Reflect.hasField(d, "hap")) HAPTICS_ON = Reflect.field(d, "hap") == true;
@@ -373,6 +373,10 @@ var prefsLoaded:Bool = false;
 var qStr:String = "";
 var qPrefix:Bool = false;
 var tileBox:Sprite = null;
+var arrR:Sprite = null;
+var arrL:Sprite = null;
+var VISIBLE_RIGHT:Int = 4;       // cuantos mosaicos se ven a la derecha del seleccionado (luego sale una flecha)
+var edIcons:Dynamic = {};
 var sortChip:Sprite = null;
 var searchChip:Sprite = null;
 var sortTf:TextField = null;
@@ -656,6 +660,24 @@ function makeTile(it:Dynamic, T:Float):Dynamic {
 	return {it: it, s: s, ring: ring, x: 0.0, y: 0.0, sc: 1.0, tx: 0.0, ty: 0.0, ts: 1.0, first: true, app: 0.0, dl: 0};
 }
 
+function makeArrow(dir:Int):Sprite {
+	var a = new Sprite();
+	a.mouseEnabled = false;
+	var h:Float = pT * 0.5;
+	var w:Float = h * 0.55;
+	var g = a.graphics;
+	g.beginFill(0xFFFFFF, 0.9);
+	if (dir > 0) { g.moveTo(0, 0); g.lineTo(w, h / 2); g.lineTo(0, h); }
+	else { g.moveTo(w, 0); g.lineTo(0, h / 2); g.lineTo(w, h); }
+	g.endFill();
+	a.visible = false;
+	return a;
+}
+
+function tileShown(i:Int):Bool {
+	return i >= sel && i <= sel + VISIBLE_RIGHT;
+}
+
 function layoutTargets() {
 	var T:Float = pT;
 	for (i in 0...tiles.length) {
@@ -795,7 +817,10 @@ function tapAt(x:Float, y:Float) {
 		}
 		return;
 	}
+	if (arrR != null && arrR.visible && x >= arrR.x - 20 * pU && x <= arrR.x + arrR.width + 30 * pU && y >= arrR.y - 20 * pU && y <= arrR.y + arrR.height + 20 * pU) { pickMove(VISIBLE_RIGHT); return; }
+	if (arrL != null && arrL.visible && x >= arrL.x - 30 * pU && x <= arrL.x + arrL.width + 20 * pU && y >= arrL.y - 20 * pU && y <= arrL.y + arrL.height + 20 * pU) { pickMove(-VISIBLE_RIGHT); return; }
 	for (i in 0...tiles.length) {
+		if (!tileShown(i)) continue;
 		var t = tiles[i];
 		var sz:Float = pT * t.sc;
 		if (x >= t.x && x <= t.x + sz && y >= t.y && y <= t.y + sz) {
@@ -851,8 +876,20 @@ function pickFrameInner() {
 		var ra:Float = i == sel ? 0.8 + 0.2 * Math.sin(pulseT) : 0;
 		t.ring.alpha += (ra - t.ring.alpha) * 0.25;
 		var a:Float = i == sel ? 1 : 0.8;
-		if (t.x < -T) a = 0;
+		if (t.x < -T || !tileShown(i)) a = 0;
 		t.s.alpha = a * t.app;
+	}
+	if (arrR != null && arrL != null) {
+		var cy0:Float = pY0 + (T * SEL_SCALE) / 2 - arrR.height / 2;
+		var more:Bool = sel + VISIBLE_RIGHT < tiles.length - 1;
+		arrR.visible = more;
+		arrR.x = pX0 + T * SEL_SCALE + TILE_GAP * pU * 1.6 + VISIBLE_RIGHT * (T + TILE_GAP * pU) + T * 0.15;
+		arrR.y = cy0 + T * 0.1 * Math.sin(pulseT);
+		arrR.y = cy0;
+		arrR.x += Math.sin(pulseT) * 4 * pU;
+		arrL.visible = sel > 0;
+		arrL.x = pX0 - arrL.width - 8 * pU;
+		arrL.y = cy0;
 	}
 	// el texto entra deslizando cada vez que cambias de mod
 	if (txtA < 1) {
@@ -922,6 +959,25 @@ function edMeta(name:String):Dynamic {
 	return {g: "ED", d: ""};
 }
 
+function edIconFile(name:String):String {
+	if (name == "Editor de charts") return "musica";
+	if (name == "Editor de personajes") return "personaje";
+	if (name == "Editor de stages") return "escenario";
+	if (name == "Editor de modcharts") return "linea_tiempo";
+	if (name == "UI Debug") return "ajustes";
+	return "editar";
+}
+function loadEdIcon(fn:String):BitmapData {
+	if (Reflect.hasField(edIcons, fn)) return Reflect.field(edIcons, fn);
+	var bd:BitmapData = null;
+	try {
+		var pth:String = Paths.image("stageeditor/" + fn);
+		if (Assets.exists(pth)) bd = Assets.getBitmapData(pth);
+	} catch (ex:Dynamic) { bd = null; }
+	Reflect.setField(edIcons, fn, bd);
+	return bd;
+}
+
 function openList():Bool { return openGrid("mods"); }
 function openEditors():Bool { return openGrid("editors"); }
 
@@ -957,12 +1013,14 @@ function openGridInner(kind:String):Bool {
 		}
 	} else {
 		if (Type.resolveClass("funkin.editors.EditorPicker") != null)
-			list.push({mod: null, bmp: null, info: {name: "Selector de editores", desc: "El menu de editores original del engine."}, glyph: "EP", isCur: false, label: "Editor", sub: "Abrir", act: mkPicker()});
+			var ebp:BitmapData = loadEdIcon("editar");
+			list.push({mod: null, bmp: ebp, isIcon: ebp != null, info: {name: "Selector de editores", desc: "El menu de editores original del engine."}, glyph: "EP", isCur: false, label: "Editor", sub: "Abrir", act: mkPicker()});
 		for (ed in EDITORS) {
 			var c = findClass(ed.cls);
 			if (c == null) continue;
 			var meta = edMeta(ed.name);
-			list.push({mod: null, bmp: null, info: {name: ed.name, desc: meta.d}, glyph: meta.g, isCur: false, label: "Editor", sub: "Abrir editor", act: mkEd(c, ed.args == null ? [] : ed.args)});
+			var eb:BitmapData = loadEdIcon(edIconFile(ed.name));
+			list.push({mod: null, bmp: eb, isIcon: eb != null, info: {name: ed.name, desc: meta.d}, glyph: meta.g, isCur: false, label: "Editor", sub: "Abrir editor", act: mkEd(c, ed.args == null ? [] : ed.args)});
 		}
 		if (list.length == 0)
 			list.push({mod: null, bmp: null, info: {name: "Sin editores", desc: "Tu version de Codename Engine no trae editores."}, glyph: "?", isCur: false, label: "Editor", sub: "", act: null});
@@ -1096,6 +1154,10 @@ function openGridInner(kind:String):Bool {
 	tileBox = new Sprite();
 	tileBox.mouseEnabled = false;
 	panel.addChild(tileBox);
+	arrR = makeArrow(1);
+	arrL = makeArrow(-1);
+	panel.addChild(arrR);
+	panel.addChild(arrL);
 	tiles = [];
 
 	lblTf = makeTf("", fs(22), 0xDDE3F2, false, pT * SEL_SCALE + 120 * pU, false);
@@ -1855,7 +1917,10 @@ function moveBack() {
 				var w:Float = FlxG.width;
 				var cs:Dynamic = b.cameras;
 				if (cs != null && cs.length > 0 && cs[0] != null) w = cs[0].width;
-				b.x = w - b.width - BACK_MARGIN;
+				var inset:Float = 0;
+				try { inset = Reflect.field(Type.resolveClass("funkin.backend.utils.ScreenUtil"), "barInset"); } catch (ex:Dynamic) {}
+				if (inset == null) inset = 0;
+				b.x = w - b.width - BACK_MARGIN - inset;
 				b.y = BACK_MARGIN;
 			} catch (ex:Dynamic) {}
 			movedBacks.push(b);
