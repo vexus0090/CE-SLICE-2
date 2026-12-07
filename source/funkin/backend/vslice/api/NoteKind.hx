@@ -9,7 +9,7 @@ class NoteKind {
 	public var noteStyleId:String;
 	public var params:Array<Dynamic>;
 
-	public function new(noteKind:String, description:String = "", ?noteStyleId:String, ?params:Array<Dynamic>) {
+	public function new(noteKind:String, description:String = "", ?noteStyleId:String, ?params:Array<Dynamic>, ?extra1:Dynamic, ?extra2:Dynamic, ?extra3:Dynamic) {
 		this.noteKind = noteKind;
 		this.description = description;
 		this.noteStyleId = noteStyleId;

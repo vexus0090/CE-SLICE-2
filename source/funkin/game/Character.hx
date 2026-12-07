@@ -301,6 +301,18 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		scripts.event("postDraw", e);
 	}
 
+	// ---- compatibilidad V-Slice (BaseCharacter) ----
+	public function playAnimation(name:String, restart:Bool = false, ignoreOther:Bool = false, reversed:Bool = false):Void
+		playAnim(name, restart, StringTools.startsWith(name, "sing") ? SING : NONE, reversed);
+
+	public function playSingAnimation(direction:Int, miss:Bool = false):Void
+		playSingAnim(direction, miss ? "-miss" : "");
+
+	/** Milisegundos desde el ultimo canto; ponerlo en 0 retrasa el regreso al idle. */
+	public var holdTimer(get, set):Float;
+	function get_holdTimer():Float return Conductor.songPosition - lastHit;
+	function set_holdTimer(v:Float):Float { lastHit = Conductor.songPosition - v; return v; }
+
 	public var singAnims = ["singLEFT", "singDOWN", "singUP", "singRIGHT"];
 	public inline function getSingAnim(direction:Int, suffix:String = ""):String
 		return singAnims[direction % singAnims.length] + suffix;

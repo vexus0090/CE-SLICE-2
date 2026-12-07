@@ -104,10 +104,24 @@ class VSPlayState {
 	function get_codename():PlayState return PlayState.instance;
 
 	public function add(o:flixel.FlxBasic):flixel.FlxBasic {
-		var cams = Reflect.field(o, "cameras");
+		var cams:Dynamic = Reflect.getProperty(o, "cameras");
 		Logs.trace('[V-Slice] PlayState.add: ${Type.getClassName(Type.getClass(o))} camaras=${cams == null ? "null" : Std.string(cams.length)}', VERBOSE);
 		VSHudFix.mark(o);
-		return PlayState.instance.add(o);
+		var ps = PlayState.instance;
+		// V-Slice ordena por zIndex: lo que se anade en camGame con zIndex bajo queda detras de los personajes
+		var z:Float = 0;
+		try { var zz:Dynamic = Reflect.getProperty(o, "zIndex"); if (zz != null) z = Std.parseFloat(Std.string(zz)); } catch (e) {}
+		var onGame = cams == null || cams.length == 0 || cams.indexOf(ps.camGame) != -1;
+		if (onGame && !Math.isNaN(z) && z < 100) {
+			var first:Int = -1;
+			for (c in [ps.gf, ps.dad, ps.boyfriend]) {
+				if (c == null) continue;
+				var i = ps.members.indexOf(c);
+				if (i >= 0 && (first < 0 || i < first)) first = i;
+			}
+			if (first >= 0) return ps.insert(first, o);
+		}
+		return ps.add(o);
 	}
 	public function insert(i:Int, o:flixel.FlxBasic):flixel.FlxBasic {
 		VSHudFix.mark(o);

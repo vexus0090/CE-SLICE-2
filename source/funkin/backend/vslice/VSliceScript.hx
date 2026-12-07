@@ -167,19 +167,7 @@ class VSliceScript extends Script {
 
 	function noteOf(codenameNote:Dynamic):Dynamic {
 		if (codenameNote == null) return null;
-		var kind:String = Reflect.field(codenameNote, "noteType");
-		var dir:Int = Std.int(Reflect.field(codenameNote, "noteData"));
-		var strumTime:Float = Reflect.field(codenameNote, "strumTime");
-		var sustain:Float = Reflect.field(codenameNote, "sustainLength");
-		return {
-			noteData: {kind: kind, time: strumTime, length: sustain, getDirection: () -> dir, direction: dir, getMustHitNote: () -> Reflect.getProperty(codenameNote, "mustPress") == true},
-			strumTime: strumTime,
-			direction: dir,
-			kind: kind,
-			mayHit: true,
-			isHoldNote: Reflect.field(codenameNote, "isSustainNote") == true,
-			codename: codenameNote
-		};
+		return new VSNoteProxy(cast codenameNote);
 	}
 
 	function noteEvent(type:String, e:Dynamic):ScriptEvent {
@@ -266,7 +254,8 @@ class VSliceScript extends Script {
 				dispatchNote("onNoteHit", "NOTE_HIT", arg);
 			case "onPlayerMiss":
 				dispatchNote("onNoteMiss", "NOTE_MISS", arg);
-			case "onNoteCreation":
+			case "onPostNoteCreation":
+				// despues de que Codename puso el skin: asi los NoteKind pueden cambiar frames/animaciones sin que se las pisen
 				dispatchNote("onNoteIncoming", "NOTE_INCOMING", arg);
 			case "onEvent":
 				var chartEvent:Dynamic = Reflect.field(arg, "event");
