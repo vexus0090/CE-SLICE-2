@@ -273,6 +273,27 @@ class NoteKindManager {
 	public static function getNoteKindNames():Array<String> return [];
 }
 
+/** funkin.FunkinMemory: la cache real la maneja Codename; aqui solo se precargan texturas. */
+class FunkinMemory {
+	public static function cacheTexture(key:String):Void {
+		try { var k:String = VSliceConverters.stripLibrary(key); if (Assets.exists(Paths.image(k))) Paths.image(k); } catch (e:Dynamic) {}
+	}
+	public static function cacheSound(?key:String):Void {}
+	public static function permanentCacheSound(?key:String):Void {}
+	public static function permanentCacheTexture(?key:String):Void cacheTexture(key);
+	public static function cacheNoteStyle(?style:Dynamic):Void {}
+	public static function initialCache():Void {}
+	public static function purgeCache(?gc:Bool):Void {}
+	public static function purgeTextureCache():Void {}
+	public static function purgeSoundCache():Void {}
+	public static function preparePurgeTextureCache():Void {}
+	public static function preparePurgeSoundCache():Void {}
+	public static function clearFreeplay():Void {}
+	public static function clearStickers():Void {}
+	public static function isTextureCached(key:String):Bool return false;
+	public static function getCachedGraphic(path:String):Dynamic return null;
+}
+
 class PolymodErrorHandler {
 	public static function error(msg:String) Logs.error('[V-Slice] $msg');
 	public static function warning(msg:String) Logs.warn('[V-Slice] $msg');

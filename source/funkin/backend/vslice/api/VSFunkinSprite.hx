@@ -36,6 +36,36 @@ class VSFunkinSprite extends FunkinSprite {
 		return this;
 	}
 
+	// ---------- resto de la API de V-Slice ----------
+	public function getCurrentAnimation():String return animation == null || animation.curAnim == null ? "" : animation.curAnim.name;
+	public function isAnimationFinished():Bool return animation == null || animation.curAnim == null || animation.curAnim.finished;
+	public function isAnimationDynamic(?name:String):Bool return false;
+	public function listAnimations():Array<String> return animation == null ? [] : animation.getNameList();
+	public function loadTextureAsync(key:String):VSFunkinSprite return loadTexture(key);
+	public function loadTextureBase(key:String):VSFunkinSprite return loadTexture(key);
+	public function loadBitmapData(bd:openfl.display.BitmapData):VSFunkinSprite { loadGraphic(bd); return this; }
+	public function loadTextureAtlas(?key:String, ?settings:Dynamic):VSFunkinSprite return this;
+	public function loadPacker(?key:String):VSFunkinSprite return loadSparrow(key);
+	public function createPacker(?key:String):VSFunkinSprite return loadSparrow(key);
+	public function getFrameLabelList(?symbol:String):Array<String> return [];
+	public function getFrameLabel(?name:String):Dynamic return null;
+	public function getFramesWithKeyword(?k:String):Array<Dynamic> return [];
+	public function getDefaultAtlasSettings():Dynamic return {};
+	public function getDefaultSymbol():String return "";
+	public function getFirstElement():Dynamic return null;
+	public function getSymbolElements(?s:String):Array<Dynamic> return [];
+	public function replaceSymbolGraphic(?a:Dynamic, ?b:Dynamic, ?c:Dynamic):Void {}
+	public function scaleElement(?a:Dynamic, ?b:Dynamic, ?c:Dynamic):Void {}
+	override public function clone():VSFunkinSprite {
+		var c = new VSFunkinSprite(x, y);
+		c.frames = frames;
+		c.scale.copyFrom(scale);
+		c.updateHitbox();
+		c.antialiasing = antialiasing;
+		c.zIndex = zIndex;
+		return c;
+	}
+
 	static function stripLib(key:String):String
 		return VSliceConverters.stripLibrary(key);
 }

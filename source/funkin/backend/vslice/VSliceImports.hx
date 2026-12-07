@@ -78,6 +78,7 @@ class VSliceImports {
 		"funkin.graphics.shaders.DropShadowShader" => DropShadowShader,
 		"funkin.graphics.shaders.RuntimeRainShader" => RuntimeRainShader,
 		"funkin.audio.FunkinSound" => VSFunkinSound,
+		"funkin.FunkinMemory" => FunkinMemory,
 		"funkin.data.song.SongRegistry" => VSRegistry,
 		"funkin.data.stage.StageRegistry" => VSRegistry,
 		"funkin.data.level.LevelRegistry" => VSRegistry,
