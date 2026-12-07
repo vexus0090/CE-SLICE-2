@@ -30,6 +30,12 @@ var PURPLE:Int = 0xFF8E4CFF;
 var W:Float = 1280;
 var H:Float = 720;
 var BAR_H:Float = 48;
+var TBH:Float = 118;   // alto de la barra inferior (2 filas, como el panel movil de Nova)
+var winL:Bool = true;  // ventana Props visible
+var winR:Bool = true;  // ventana Propiedades visible
+var lpG:Dynamic = null;
+var rpG:Dynamic = null;
+var modeBtn:Dynamic = null;
 var LPX:Float = 8;
 var LPW:Float = 252;
 var RPX:Float = 936;
@@ -468,7 +474,7 @@ function create() {
 	uiCam = new FlxCamera();
 	uiCam.bgColor = 0x00000000;
 	FlxG.cameras.add(uiCam, false);
-	toastTxt = label(280, H - 100, 640, " ", 20, "center");
+	toastTxt = label(280, H - TBH - 40, 640, " ", 20, "center");
 	toastTxt.visible = false;
 	toastTxt.exists = false;
 	buildGuides();
@@ -505,6 +511,7 @@ function update(elapsed:Float) {
 		for (i in 0...uiBtns.length) {
 			var b:Array<Dynamic> = uiBtns[uiBtns.length - 1 - i];
 			if (modal != null && modal.btns.indexOf(b) < 0) continue;
+			if (modal == null && btnHidden(b)) continue;
 			if (inRect(pt[0], pt[1], b[0], b[1], b[2], b[3])) { hit = b; break; }
 		}
 		if (hit != null) {
@@ -933,28 +940,46 @@ function buildUi() {
 	rect(0, 0, W, BAR_H, C_BAR);
 	rect(0, BAR_H - 1, W, 1, 0xFF3A3A46);
 	rect(0, BAR_H - 3, W, 2, PURPLE);
-	var defs:Array<String> = ["Archivo", "Editar", "Ver", "Insertar"];
+	var defs:Array<String> = ["Archivo", "Editar", "Ventanas", "Ver", "Insertar", "Ayuda"];
 	var x:Float = 6;
 	for (i in 0...defs.length) {
-		menuBtn(x, 4, 112, 40, defs[i], i);
-		x += 116;
+		menuBtn(x, 4, 104, 40, defs[i], i);
+		x += 108;
 	}
 	titleTxt = label(x + 10, 13, W - x - 220, "", 18, "left");
 	mkBtn(W - 96, 4, 90, 40, "Guardar", function() { saveStage(); }, true);
 	exitBtn = mkBtn(W - 196, 4, 90, 40, "Salir", function() { exitEd(false); }, false);
-	// panel izquierdo (capas / props)
+	// ventana izquierda (capas / props)
+	lpG = gNew();
+	gBegin(lpG);
 	panel(LPX, 54, LPW, H - 62);
 	label(LPX + 12, 60, 150, "Props", 20, "left");
-	// panel derecho
+	gEnd(lpG);
+	// ventana derecha (propiedades)
+	rpG = gNew();
+	gBegin(rpG);
 	panel(RPX, 54, RPW, H - 62);
 	mkBtn(RPX + 8, 62, 158, 36, "Prop", function() { tab = 0; tabPaint(); rpBuild(); }, false);
 	mkBtn(RPX + 170, 62, 158, 36, "Stage", function() { tab = 1; tabPaint(); rpBuild(); }, false);
+	gEnd(rpG);
 	tabPaint();
-	// barra inferior
+	// barra inferior (2 filas: panel rapido tipo Nova + herramientas)
 	var tx:Float = LPX + LPW + 8;
 	var tw:Float = RPX - 8 - tx;
-	rect(tx, H - 62, tw, 62, C_BAR);
-	rect(tx, H - 62, tw, 2, PURPLE);
+	rect(tx, H - TBH, tw, TBH, C_BAR);
+	rect(tx, H - TBH, tw, 2, PURPLE);
+	var y1:Float = H - TBH + 8;
+	modeBtn = mkBtn(tx + 8, y1, 56, 46, "MOV", function() { cycleTool(); }, false);
+	var qx:Float = tx + 68;
+	var qn:Array<String> = ["S", "H", "R", "X", "1", "2", "3", "Z", "Y"];
+	var qc:Array<Int> = [0xFF2A7A2A, C_DARK, 0xFF7A4A2A, 0xFFAA2222, 0xFF4A90D9, 0xFF7A4AD9, 0xFFD94A90, C_DARK, C_DARK];
+	var qf:Array<Dynamic> = [
+		function() { saveStage(); }, function() { toggleWins(); }, function() { viewStageZoom(); }, function() { delItem(); },
+		function() { viewFrom("bf"); }, function() { viewFrom("dad"); }, function() { viewFrom("gf"); },
+		function() { doUndo(); }, function() { doRedo(); }
+	];
+	for (i in 0...qn.length) mkBtnX(qx + i * 48, y1, 44, 46, qn[i], qf[i], C_EDGE, qc[i], 18);
+	readTxt = label(qx + qn.length * 48 + 4, y1 + 14, tw - (qx - tx) - qn.length * 48 - 8, "", 15, "left");
 	var by:Float = H - 54;
 	var tn:Array<String> = ["move", "scale", "rot", "view"];
 	var ti:Array<String> = ["mover", "escalar", "rotar", "camara"];
@@ -974,7 +999,42 @@ function buildUi() {
 	repAdd(mkBtn(ax + 150, by, 46, 46, ">", function() { nudge(1, 0); }, false));
 	iconBtn(ax + 204, by, 46, 46, "zoom_mas", function() { zoomBy(1.25); }, false);
 	iconBtn(ax + 254, by, 46, 46, "zoom_menos", function() { zoomBy(0.8); }, false);
-	readTxt = label(tx + 8, H - 84, 300, "", 18, "left");
+}
+
+// ---- ventanas (Props / Propiedades) ----
+function winVis(g:Dynamic, v:Bool) {
+	if (g == null) return;
+	for (o in g.objs) { try o.visible = v catch (ex:Dynamic) {} }
+}
+
+function applyWins() {
+	winVis(lpG, winL);
+	winVis(ls, winL);
+	winVis(rpG, winR);
+	winVis(rp, winR);
+}
+
+function toggleWins() {
+	var on:Bool = !(winL || winR);
+	winL = on;
+	winR = on;
+	applyWins();
+	toast(on ? "ventanas visibles" : "ventanas ocultas (toca H para mostrarlas)");
+}
+
+// un boton de una ventana oculta no debe recibir toques
+function btnHidden(b:Array<Dynamic>):Bool {
+	if (b[1] < BAR_H) return false;
+	if (!winL && b[0] < LPX + LPW + 4) return true;
+	if (!winR && b[0] >= RPX - 4) return true;
+	return false;
+}
+
+function cycleTool() {
+	var tn:Array<String> = ["move", "scale", "rot", "view"];
+	var i:Int = tn.indexOf(tool);
+	tool = tn[(i + 1) % tn.length];
+	toolPaint();
 }
 
 function repAdd(b:Dynamic) {
@@ -984,6 +1044,7 @@ function repAdd(b:Dynamic) {
 function toolPaint() {
 	var tn:Array<String> = ["move", "scale", "rot", "view"];
 	for (i in 0...toolBtns.length) paintBtn(toolBtns[i], tn[i] == tool ? C_PRIM : C_DARK);
+	if (modeBtn != null) btnText(modeBtn, tool == "move" ? "MOV" : (tool == "scale" ? "ESC" : (tool == "rot" ? "ROT" : "CAM")));
 }
 
 function tabPaint() {
@@ -998,10 +1059,13 @@ function menuBtn(x:Float, y:Float, w:Float, h:Float, text:String, i:Int) {
 }
 
 function menuItems(i:Int):Array<Dynamic> {
-	if (i == 0) return [["Guardar", function() { saveStage(); }], ["Guardar como...", function() { askText("Guardar como (nombre del stage)", stageName, function(t:String) { saveStageAs(t); }); }], ["Nuevo stage...", function() { askText("Nombre del stage nuevo", "", function(t:String) { newStage(t); }); }], ["Abrir otro stage", function() { stageOpen(true); }], ["Salir", function() { exitEd(false); }]];
+	if (i == 0) return [["Nuevo stage...", function() { askText("Nombre del stage nuevo", "", function(t:String) { newStage(t); }); }], ["Guardar", function() { saveStage(); }], ["Guardar como...", function() { askText("Guardar como (nombre del stage)", stageName, function(t:String) { saveStageAs(t); }); }], ["Abrir otro stage", function() { stageOpen(true); }], ["Salir", function() { exitEd(false); }]];
 	if (i == 1) return [["Deshacer", function() { doUndo(); }], ["Rehacer", function() { doRedo(); }], ["Duplicar prop", function() { dupItem(); }], ["Borrar prop", function() { delItem(); }], ["Subir capa", function() { moveItem(-1); }], ["Bajar capa", function() { moveItem(1); }]];
-	if (i == 2) return [["Zoom del stage", function() { viewStageZoom(); }], ["Zoom +", function() { zoomBy(1.25); }], ["Zoom -", function() { zoomBy(0.8); }], [(showAxis ? "[x] " : "[  ] ") + "Lineas X / Y", function() { showAxis = !showAxis; }], [(showBounds ? "[x] " : "[  ] ") + "Limites de camara", function() { showBounds = !showBounds; }],
+	if (i == 2) return [[(winL ? "[x] " : "[  ] ") + "Props (capas)", function() { winL = !winL; applyWins(); }], [(winR ? "[x] " : "[  ] ") + "Propiedades", function() { winR = !winR; applyWins(); }],
+		["Datos del stage", function() { tab = 1; winR = true; applyWins(); tabPaint(); rpBuild(); }], ["Mostrar / ocultar todo", function() { toggleWins(); }]];
+	if (i == 3) return [["Zoom del stage", function() { viewStageZoom(); }], ["Zoom +", function() { zoomBy(1.25); }], ["Zoom -", function() { zoomBy(0.8); }], [(showAxis ? "[x] " : "[  ] ") + "Lineas X / Y", function() { showAxis = !showAxis; }], [(showBounds ? "[x] " : "[  ] ") + "Limites de camara", function() { showBounds = !showBounds; }],
 		["Ver desde el jugador", function() { viewFrom("bf"); }], ["Ver desde el oponente", function() { viewFrom("dad"); }], ["Ver desde el espectador", function() { viewFrom("gf"); }]];
+	if (i == 5) return [["Guia de uso", function() { openChooser("Guia de uso", ["Tocar: elegir un prop", "Arrastrar: mover / escalar / rotar", "2 dedos: zoom y mover la vista", "MOV/ESC/ROT/CAM: cambia el modo", "S: guardar    X: borrar prop", "H: ocultar o mostrar ventanas", "R: vista del stage", "1 2 3: ver desde jugador/oponente/espectador", "Z / Y: deshacer / rehacer"], null, 1, "Cerrar", null); }]];
 	return [["Prop (imagen)...", function() { addSpriteStart(); }], ["Solido (color)", function() { addSolid(); }], ["Personaje que falta", function() { addMissingChar(); }]];
 }
 
@@ -1058,6 +1122,7 @@ function listBuild() {
 	mkBtn(LPX + 8, y, 114, 42, "Deshacer", function() { doUndo(); }, false);
 	mkBtn(LPX + 130, y, 114, 42, "Rehacer", function() { doRedo(); }, false);
 	gEnd(ls);
+	winVis(ls, winL);
 }
 
 function listRow(idx:Int, y:Float) {
@@ -1199,6 +1264,7 @@ function rpBuild() {
 		label(RPX + 12, y, RPW - 24, "El personaje que ves es el predeterminado (bf, dad, gf). La cruz de color es el punto de camara.", 14, "left");
 	}
 	gEnd(rp);
+	winVis(rp, winR);
 	fieldsRefresh();
 }
 
@@ -1673,9 +1739,9 @@ function exitEd(force:Bool) {
 // =====================================================================
 function overUi(x:Float, y:Float):Bool {
 	if (y < BAR_H) return true;
-	if (x < LPX + LPW + 4) return true;
-	if (x > RPX - 4) return true;
-	if (y > H - 64) return true;
+	if (winL && x < LPX + LPW + 4) return true;
+	if (winR && x > RPX - 4) return true;
+	if (y > H - TBH && x >= LPX + LPW + 4 && x <= RPX - 4) return true;
 	return false;
 }
 
