@@ -78,6 +78,23 @@ class VSliceImports {
 		"funkin.graphics.shaders.DropShadowShader" => DropShadowShader,
 		"funkin.graphics.shaders.RuntimeRainShader" => RuntimeRainShader,
 		"funkin.audio.FunkinSound" => VSFunkinSound,
+		"funkin.util.MathUtil" => VSMathUtil,
+		"funkin.util.Constants" => Constants,
+		"funkin.util.SortUtil" => SortUtil,
+		"funkin.util.EaseUtil" => EaseUtil,
+		"funkin.play.scoring.Scoring" => Scoring,
+		"funkin.input.Controls" => funkin.backend.system.Controls,
+		"funkin.graphics.FunkinCamera" => flixel.FlxCamera,
+		"funkin.ui.mainmenu.MainMenuState" => funkin.menus.MainMenuState,
+		"funkin.ui.freeplay.FreeplayState" => funkin.menus.FreeplayState,
+		"funkin.ui.title.TitleState" => funkin.menus.TitleState,
+		"funkin.ui.story.StoryMenuState" => funkin.menus.StoryMenuState,
+		"funkin.play.GameOverSubState" => funkin.game.GameOverSubstate,
+		"funkin.ui.MusicBeatState" => funkin.backend.MusicBeatState,
+		"funkin.ui.MusicBeatSubState" => funkin.backend.MusicBeatSubstate,
+		"funkin.util.HapticUtil" => VSStub,
+		"funkin.input.PreciseInputManager" => VSStub,
+		"funkin.ui.transition.LoadingState" => VSStub,
 	];
 
 	static var stubbed:Map<String, Bool> = [];

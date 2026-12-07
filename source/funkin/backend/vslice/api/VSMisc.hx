@@ -1,6 +1,7 @@
 package funkin.backend.vslice.api;
 
 import flixel.tweens.FlxTween;
+import flixel.math.FlxMath;
 
 /** Gives `.hxc` scripts access to the loaded V-Slice modules (`ModuleHandler.getModule("id")`). */
 class ModuleHandler {
@@ -119,6 +120,137 @@ class Strumline {
 }
 class StrumlineNote {}
 class NoteSprite {}
+
+/** funkin.util.MathUtil de V-Slice. */
+class VSMathUtil {
+	public static function lerp(base:Float, target:Float, ratio:Float):Float return base + ratio * (target - base);
+	public static function smoothLerpPrecision(base:Float, target:Float, deltaTime:Float, halfLife:Float, ?precision:Float):Float {
+		if (precision == null) precision = 1 / 100;
+		if (base == target) return target;
+		var r:Float = lerp(target, base, Math.pow(2, -deltaTime / halfLife));
+		if (Math.abs(r - target) < (precision * target)) r = target;
+		return r;
+	}
+	public static function smoothLerpDecay(base:Float, target:Float, deltaTime:Float, halfLife:Float, ?precision:Float):Float return smoothLerpPrecision(base, target, deltaTime, halfLife, precision);
+	public static function clamp(v:Float, lo:Float, hi:Float):Float return v < lo ? lo : (v > hi ? hi : v);
+	public static function sign(v:Float):Int return v > 0 ? 1 : (v < 0 ? -1 : 0);
+	public static function snap(v:Float, step:Float):Float return step == 0 ? v : Math.round(v / step) * step;
+	public static function roundDecimal(v:Float, digits:Int):Float {
+		var m:Float = Math.pow(10, digits);
+		return Math.round(v * m) / m;
+	}
+	public static function gcd(a:Int, b:Int):Int {
+		while (b != 0) { var t:Int = b; b = a % b; a = t; }
+		return a;
+	}
+	public static function inverseLerp(a:Float, b:Float, v:Float):Float return b == a ? 0 : (v - a) / (b - a);
+	public static function max(a:Float, b:Float):Float return a > b ? a : b;
+	public static function min(a:Float, b:Float):Float return a < b ? a : b;
+}
+
+/** funkin.util.Constants de V-Slice (valores de fabrica). */
+class Constants {
+	public static var VERSION:String = "0.7.0";
+	public static var MS_PER_SEC:Int = 1000;
+	public static var SECS_PER_MIN:Int = 60;
+	public static var MS_PER_MIN:Int = 60000;
+	public static var STEPS_PER_BEAT:Int = 4;
+	public static var BEATS_PER_MEASURE:Int = 4;
+	public static var STEPS_PER_MEASURE:Int = 16;
+	public static var DEFAULT_BPM:Float = 100;
+	public static var PIXELS_PER_MS:Float = 0.45;
+	public static var HIT_WINDOW_MS:Float = 160;
+	public static var DEFAULT_CHARACTER:String = "bf";
+	public static var DEFAULT_STAGE:String = "mainStage";
+	public static var DEFAULT_SONG:String = "tutorial";
+	public static var DEFAULT_DIFFICULTY:String = "normal";
+	public static var DEFAULT_VARIATION:String = "default";
+	public static var DEFAULT_NOTE_STYLE:String = "funkin";
+	public static var DEFAULT_HEALTH_ICON:String = "face";
+	public static var HEALTH_MIN:Float = 0;
+	public static var HEALTH_STARTING:Float = 1;
+	public static var HEALTH_MAX:Float = 2;
+	public static var HEALTH_SICK_BONUS:Float = 0.033;
+	public static var HEALTH_GOOD_BONUS:Float = 0.015;
+	public static var HEALTH_BAD_BONUS:Float = 0;
+	public static var HEALTH_SHIT_BONUS:Float = -0.03;
+	public static var HEALTH_MISS_PENALTY:Float = 0.0475;
+	public static var HEALTH_HOLD_BONUS_PER_SECOND:Float = 0.25;
+	public static var PIXEL_ART_SCALE:Float = 6;
+	public static var COLOR_HEALTH_BAR_RED:Int = 0xFFFF0000;
+	public static var COLOR_HEALTH_BAR_GREEN:Int = 0xFF66FF33;
+	public static var SICK_THRESHOLD:Float = 45;
+	public static var GOOD_THRESHOLD:Float = 90;
+	public static var BAD_THRESHOLD:Float = 135;
+	public static var SHIT_THRESHOLD:Float = 160;
+}
+
+/** funkin.util.SortUtil de V-Slice. */
+class SortUtil {
+	static function num(o:Dynamic, names:Array<String>):Float {
+		for (n in names) {
+			var v:Dynamic = null;
+			try v = Reflect.getProperty(o, n) catch (e:Dynamic) {}
+			if (v != null) return v;
+		}
+		return 0;
+	}
+	public static function byStrumtime(order:Int, a:Dynamic, b:Dynamic):Int {
+		var x:Float = num(a, ["strumTime", "time"]);
+		var y:Float = num(b, ["strumTime", "time"]);
+		var r:Int = x < y ? -1 : (x > y ? 1 : 0);
+		return order * r;
+	}
+	public static function byZIndex(order:Int, a:Dynamic, b:Dynamic):Int {
+		var x:Float = num(a, ["zIndex"]);
+		var y:Float = num(b, ["zIndex"]);
+		var r:Int = x < y ? -1 : (x > y ? 1 : 0);
+		return order * r;
+	}
+	public static function alphabetically(a:String, b:String):Int {
+		a = a.toUpperCase();
+		b = b.toUpperCase();
+		return a < b ? -1 : (a > b ? 1 : 0);
+	}
+	public static function defaultsThenAlphabetically(defaults:Array<String>, a:String, b:String):Int {
+		var ia:Int = defaults.indexOf(a);
+		var ib:Int = defaults.indexOf(b);
+		if (ia >= 0 && ib >= 0) return ia < ib ? -1 : (ia > ib ? 1 : 0);
+		if (ia >= 0) return -1;
+		if (ib >= 0) return 1;
+		return alphabetically(a, b);
+	}
+}
+
+/** funkin.util.EaseUtil de V-Slice. */
+class EaseUtil {
+	public static function stepped(steps:Int):Float->Float {
+		return function(t:Float):Float return Math.floor(t * steps) / steps;
+	}
+}
+
+/** funkin.play.scoring.Scoring de V-Slice (sistema legacy simplificado). */
+class Scoring {
+	public static inline var PBOT1_MAX_SCORE:Int = 500;
+	public static inline var PBOT1_MISS_SCORE:Int = -100;
+	public static function judgeNote(msTiming:Float, ?system:Dynamic):String {
+		var a:Float = Math.abs(msTiming);
+		if (a <= Constants.SICK_THRESHOLD) return "sick";
+		if (a <= Constants.GOOD_THRESHOLD) return "good";
+		if (a <= Constants.BAD_THRESHOLD) return "bad";
+		if (a <= Constants.SHIT_THRESHOLD) return "shit";
+		return "miss";
+	}
+	public static function scoreNote(msTiming:Float, ?system:Dynamic):Int {
+		switch (judgeNote(msTiming, system)) {
+			case "sick": return 350;
+			case "good": return 200;
+			case "bad": return 100;
+			case "shit": return 50;
+			default: return PBOT1_MISS_SCORE;
+		}
+	}
+}
 
 class PolymodErrorHandler {
 	public static function error(msg:String) Logs.error('[V-Slice] $msg');
