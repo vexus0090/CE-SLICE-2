@@ -29,6 +29,7 @@ class VSliceScript extends Script {
 	 * Adds the V-Slice runtime to a PlayState if any mod has `.hxc` scripts.
 	 */
 	public static function attach(state:PlayState):Void {
+		try VSNoteSkinScript.attach(state) catch (e:Dynamic) {}
 		var paths:Array<String> = [];
 		collect("scripts", paths);
 		if (paths.length == 0) return;

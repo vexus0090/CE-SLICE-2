@@ -109,9 +109,10 @@ class SaveData {
 class NoteStyleRegistry {
 	public static var instance:NoteStyleRegistry = new NoteStyleRegistry();
 	public function new() {}
-	public function listEntryIds():Array<String> return [];
-	public function fetchEntry(id:String):Dynamic return null;
-	public function fetchDefault():Dynamic return null;
+	public function listEntryIds():Array<String> return VSNoteStyle.ids();
+	public function fetchEntry(id:String):Dynamic return VSNoteStyle.fetch(id);
+	public function fetchDefault():Dynamic return VSNoteStyle.fetch("funkin");
+	public function restyleAll(id:String):Void VSNoteStyle.restyleAll(id);
 }
 class NoteStyle {}
 class Strumline {
@@ -250,6 +251,26 @@ class Scoring {
 			default: return PBOT1_MISS_SCORE;
 		}
 	}
+}
+
+/** Registros de V-Slice (SongRegistry, StageRegistry, ...): vacios, solo para que `Registry.instance.listEntryIds()` no reviente. */
+class VSRegistry {
+	public static var instance:VSRegistry = new VSRegistry();
+	public function new() {}
+	public function listEntryIds():Array<String> return [];
+	public function listBaseGameEntryIds():Array<String> return [];
+	public function listModdedEntryIds():Array<String> return [];
+	public function hasEntry(id:String):Bool return false;
+	public function fetchEntry(id:String, ?v:Dynamic):Dynamic return null;
+	public function fetchEntryOrDefault(id:String):Dynamic return null;
+	public function fetchDefault():Dynamic return null;
+}
+
+/** NoteKindManager de V-Slice: los kinds los resuelve VSliceScript, aqui solo hay consultas vacias. */
+class NoteKindManager {
+	public static function getNoteKind(id:String):Dynamic return null;
+	public static function getNoteKinds():Array<Dynamic> return [];
+	public static function getNoteKindNames():Array<String> return [];
 }
 
 class PolymodErrorHandler {
