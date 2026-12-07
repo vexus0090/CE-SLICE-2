@@ -24,6 +24,10 @@ class GameOverSubstate extends MusicBeatSubstate
 
 	var camFollow:FlxObject;
 
+	/** V-Slice: sufijos de sonido/musica que fija el personaje (p. ej. "-finn", "-PA"). */
+	public static var blueBallSuffix:String = "";
+	public static var musicSuffix:String = "";
+
 	public static var script:String = Flags.DEFAULT_GAMEOVER_SCRIPT;
 
 	public var gameoverScript:Script;
@@ -47,6 +51,10 @@ class GameOverSubstate extends MusicBeatSubstate
 		this.gameOverSong = gameOverSong != null ? gameOverSong : Flags.DEFAULT_GAMEOVER_MUSIC;
 		this.lossSFXName = lossSFX != null ? lossSFX : Flags.DEFAULT_GAMEOVERSFX_SOUND;
 		this.retrySFX = retrySFX != null ? retrySFX : Flags.DEFAULT_GAMEOVEREND_SOUND;
+		try {
+			if (musicSuffix != "" && Assets.exists(Paths.music(this.gameOverSong + musicSuffix))) this.gameOverSong += musicSuffix;
+			if (blueBallSuffix != "" && Assets.exists(Paths.sound(this.lossSFXName + blueBallSuffix))) this.lossSFXName += blueBallSuffix;
+		} catch (e:Dynamic) {}
 	}
 
 	public override function create()

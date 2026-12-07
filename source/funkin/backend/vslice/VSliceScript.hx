@@ -81,8 +81,8 @@ class VSliceScript extends Script {
 		var guard = 0;
 		while (ext != null && guard++ < 16) {
 			var short = ext.substr(ext.lastIndexOf(".") + 1);
-			if (short == "Module" || short == "Song" || short == "Stage" || short == "VSStage" || short == "SongEvent" || short == "NoteKind")
-				return short == "VSStage" ? "Stage" : (short == "Song" ? "Module" : short);
+			if (short == "Module" || short == "Song" || short == "Stage" || short == "VSStage" || short == "SongEvent" || short == "NoteKind" || short == "SparrowCharacter" || short == "MultiSparrowCharacter" || short == "PackerCharacter" || short == "AnimateAtlasCharacter")
+				return short == "VSStage" ? "Stage" : (short == "Song" || short.indexOf("Character") != -1 ? "Module" : short);
 			var parent = script.interp.customClasses.get(short);
 			ext = parent == null ? null : parent.extend;
 		}
