@@ -106,9 +106,13 @@ class VSPlayState {
 	public function add(o:flixel.FlxBasic):flixel.FlxBasic {
 		var cams = Reflect.field(o, "cameras");
 		Logs.trace('[V-Slice] PlayState.add: ${Type.getClassName(Type.getClass(o))} camaras=${cams == null ? "null" : Std.string(cams.length)}', VERBOSE);
+		VSHudFix.mark(o);
 		return PlayState.instance.add(o);
 	}
-	public function insert(i:Int, o:flixel.FlxBasic):flixel.FlxBasic return PlayState.instance.insert(i, o);
+	public function insert(i:Int, o:flixel.FlxBasic):flixel.FlxBasic {
+		VSHudFix.mark(o);
+		return PlayState.instance.insert(i, o);
+	}
 	public function remove(o:flixel.FlxBasic, splice:Bool = false):flixel.FlxBasic return PlayState.instance.remove(o, splice);
 }
 

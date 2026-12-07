@@ -125,6 +125,41 @@ class VSNoteStyle {
 		return null;
 	}
 
+	static var holdCache:Map<String, Dynamic> = [];
+
+	/**
+	 * Frames del atlas de sustains. Si hay .xml se usa; si no (lo normal en V-Slice) la imagen trae 8 tiras horizontales:
+	 * [cuerpo izq, fin izq, cuerpo abajo, fin abajo, cuerpo arriba, fin arriba, cuerpo der, fin der].
+	 */
+	static function holdFrames(path:String):Dynamic {
+		if (path == null) return null;
+		if (holdCache.exists(path)) return holdCache.get(path);
+		var res:Dynamic = null;
+		try {
+			if (Assets.exists(Paths.image(path))) {
+				if (Assets.exists(Paths.file('images/' + path + '.xml'))) res = Paths.getFrames(path);
+				else {
+					var base:Dynamic = Paths.getFrames(path);
+					var g:Dynamic = base == null ? null : base.parent;
+					if (g != null) {
+						var pw:Float = g.width / 8;
+						var ph:Float = g.height;
+						var af = new flixel.graphics.frames.FlxAtlasFrames(g);
+						for (i in 0...4) {
+							af.addAtlasFrame(flixel.math.FlxRect.get(i * 2 * pw, 0, pw, ph), flixel.math.FlxPoint.get(pw, ph), flixel.math.FlxPoint.get(0, 0), dirs[i] + "Hold0000");
+							af.addAtlasFrame(flixel.math.FlxRect.get((i * 2 + 1) * pw, 0, pw, ph), flixel.math.FlxPoint.get(pw, ph), flixel.math.FlxPoint.get(0, 0), dirs[i] + "HoldEnd0000");
+						}
+						res = af;
+					}
+				}
+			}
+		} catch (e:Dynamic) {
+			Logs.error('[V-Slice] atlas de sustain "$path": ${Std.string(e)}');
+		}
+		holdCache.set(path, res);
+		return res;
+	}
+
 	/** prefijo de animacion del JSON: data[key].prefix (con los respaldos del estilo base) */
 	function prefixOf(kind:String, key:String):String {
 		var d:Dynamic = prop(asset(kind), "data");
@@ -159,14 +194,22 @@ class VSNoteStyle {
 		var sustain:Bool = note.isSustainNote;
 		var path:String = null;
 		var pixel:Bool = false;
-		if (sustain) { path = getHoldNoteAssetPath(); pixel = isHoldNotePixel(); }
-		if (path == null || framesOf(path) == null) { path = getNoteAssetPath(); pixel = isNotePixel(); }
-		var fr:Dynamic = framesOf(path);
+		var fr:Dynamic = null;
+		if (sustain) {
+			path = getHoldNoteAssetPath();
+			pixel = isHoldNotePixel();
+			if (path != null) fr = holdFrames(path);
+		}
+		if (fr == null) {
+			path = getNoteAssetPath();
+			pixel = isNotePixel();
+			fr = framesOf(path);
+		}
 		if (fr == null) return false;
 		note.frames = fr;
 		var ok:Bool = addAnim(note, "scroll", [prefixOf("note", dir), prefixOf("note", dir + "Note"), "note" + Dir, col + "0", col], 24, true);
-		var okH:Bool = addAnim(note, "hold", [prefixOf("holdNote", dir + "Hold"), prefixOf("holdNote", dir), col + " hold piece", dir + "Hold", "hold" + Dir], 24, true);
-		var okE:Bool = addAnim(note, "holdend", [prefixOf("holdNote", dir + "HoldEnd"), prefixOf("holdNote", dir + "End"), col == "purple" ? "pruple end hold" : null, col + " hold end", dir + "HoldEnd", "holdEnd" + Dir], 24, true);
+		var okH:Bool = addAnim(note, "hold", [prefixOf("holdNote", dir + "Hold"), prefixOf("holdNote", dir), dir + "Hold0", col + " hold piece", "hold" + Dir], 24, true);
+		var okE:Bool = addAnim(note, "holdend", [prefixOf("holdNote", dir + "HoldEnd"), prefixOf("holdNote", dir + "End"), dir + "HoldEnd0", col == "purple" ? "pruple end hold" : null, col + " hold end", "holdEnd" + Dir], 24, true);
 		if (!ok && !sustain) return false;
 		var sc:Float = sustain ? num(prop(asset("holdNote"), "scale"), getNoteScale()) : getNoteScale();
 		var rel:Float = baseScale / Flags.DEFAULT_NOTE_SCALE;

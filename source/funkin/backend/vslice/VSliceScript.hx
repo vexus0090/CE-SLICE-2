@@ -211,6 +211,7 @@ class VSliceScript extends Script {
 				__seen = [];
 				broadcast("onCreate", new ScriptEvent("CREATE"));
 			case "postCreate":
+				VSHudFix.apply();
 				preloadChanges();
 				buildStages();
 				var sle = new ScriptEvent("SONG_LOADED");

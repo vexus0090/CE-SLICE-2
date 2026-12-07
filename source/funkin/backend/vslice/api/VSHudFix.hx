@@ -1,0 +1,46 @@
+package funkin.backend.vslice.api;
+
+import funkin.game.HudCamera;
+import funkin.game.PlayState;
+
+/**
+ * V-Slice no voltea el HUD en downscroll: los scripts colocan todo con posiciones absolutas (`Preferences.downscroll ? 30 : 580`).
+ * Codename si lo voltea (HudCamera.downscroll), asi que sin esto todo lo que ponen los scripts queda volteado dos veces.
+ * - Los elementos nativos del HUD pasan a su posicion ya volteada y se marcan `noFlip` (el aspecto no cambia, pero `healthBar.y` es el de V-Slice).
+ * - Los sprites que el script anade a camHUD se marcan `noFlip` (ver `mark`).
+ */
+class VSHudFix {
+	static var done:PlayState = null;
+
+	public static function apply():Void {
+		var ps:PlayState = PlayState.instance;
+		if (ps == null || done == ps) return;
+		done = ps;
+		try {
+			var cam:HudCamera = ps.camHUD;
+			if (cam == null || !cam.downscroll) return;
+			if (cam.noFlip == null) cam.noFlip = [];
+			var list:Array<Dynamic> = [ps.healthBarBG, ps.healthBar, ps.iconP1, ps.iconP2, ps.scoreTxt, ps.missesTxt, ps.accuracyTxt];
+			for (o in list) {
+				if (o == null || cam.noFlip.indexOf(o) >= 0) continue;
+				o.y = cam.height - o.y - o.height;
+				cam.noFlip.push(o);
+			}
+			Logs.trace('[V-Slice] HUD sin voltear (downscroll)', VERBOSE);
+		} catch (e:Dynamic) {
+			Logs.error('[V-Slice] HudFix: ${Std.string(e)}');
+		}
+	}
+
+	/** Un sprite que un script puso en camHUD: su Y ya viene calculada para downscroll, no hay que voltearla. */
+	public static function mark(o:Dynamic):Void {
+		try {
+			var ps:PlayState = PlayState.instance;
+			if (ps == null || ps.camHUD == null || !ps.camHUD.downscroll) return;
+			var cams:Array<Dynamic> = Reflect.field(o, "cameras");
+			if (cams == null || cams.indexOf(ps.camHUD) < 0) return;
+			if (ps.camHUD.noFlip == null) ps.camHUD.noFlip = [];
+			if (ps.camHUD.noFlip.indexOf(o) < 0) ps.camHUD.noFlip.push(o);
+		} catch (e:Dynamic) {}
+	}
+}

@@ -116,7 +116,7 @@ var PAD_ON:Bool = true;          // false = sin botones
 var PAD_MODE:String = "all";     // "all" = en todos los mods | "except" = en todos MENOS los de PAD_MODS | "only" = SOLO en los de PAD_MODS
 var PAD_MODS:Array<String> = []; // nombres de carpeta de mods, ej: ["MiModTactil"]
 var PAD_LR:Bool = true;          // true = flechas arriba/abajo/izq/der | false = solo arriba y abajo (como la captura)
-var PAD_SIZE:Float = 0.092;      // tamano de cada boton como fraccion de la altura de la pantalla (0.125 = grande)
+var PAD_SIZE:Float = 0.125;      // tamano de cada boton como fraccion de la altura de la pantalla (0.125 = grande)
 var PAD_ALPHA:Float = 0.42;      // transparencia en reposo
 var PAD_MARGIN:Float = 4;        // separacion del borde de la pantalla (pegados al borde)
 var PAD_GAP:Float = 6;
@@ -511,28 +511,31 @@ function readCover(path:String):BitmapData {
 	return bd;
 }
 
-// busca un PNG con "logo" en el nombre dentro de las carpetas del mod (sin hojas de sprites con .xml)
-function findLogoDeep(dir:String, depth:Int):String {
-	if (depth > 4) return null;
+// busca un PNG con "logo" en el nombre dentro de las carpetas del mod (sin hojas de sprites con .xml).
+// needTitle: solo acepta archivos que esten dentro de una carpeta "title"/"titlescreen" (ahi suele estar el logo del mod)
+function findLogoDeep(dir:String, depth:Int, needTitle:Bool, inT:Bool, maxDepth:Int):String {
+	if (depth > maxDepth) return null;
 	var subs:Array<String> = [];
+	var subsT:Array<Bool> = [];
 	try {
 		if (!FileSystem.exists(dir) || !FileSystem.isDirectory(dir)) return null;
 		var names:Array<String> = FileSystem.readDirectory(dir);
 		for (e in names) {
 			var low:String = e.toLowerCase();
 			var full:String = dir + e;
-			if (FileSystem.isDirectory(full)) { subs.push(full + "/"); continue; }
+			if (FileSystem.isDirectory(full)) { subs.push(full + "/"); subsT.push(inT || low.indexOf("title") >= 0); continue; }
+			if (needTitle && !inT) continue;
 			if (low.indexOf("logo") < 0 || low.substr(low.length - 4) != ".png") continue;
 			if (low.indexOf("newgrounds") >= 0 || low.indexOf("kickstarter") >= 0) continue;
-			var xml:String = e.substr(0, e.length - 4);
+			var xml:String = low.substr(0, low.length - 4);
 			var hasSheet:Bool = false;
-			for (o in names) { var ol:String = o.toLowerCase(); if (ol == xml.toLowerCase() + ".xml" || ol == xml.toLowerCase() + ".txt" || ol == xml.toLowerCase() + ".json") hasSheet = true; }
+			for (o in names) { var ol:String = o.toLowerCase(); if (ol == xml + ".xml" || ol == xml + ".txt" || ol == xml + ".json") hasSheet = true; }
 			if (hasSheet) continue;
 			return full;
 		}
 	} catch (ex:Dynamic) {}
-	for (sd in subs) {
-		var r:String = findLogoDeep(sd, depth + 1);
+	for (k in 0...subs.length) {
+		var r:String = findLogoDeep(subs[k], depth + 1, needTitle, subsT[k], maxDepth);
 		if (r != null) return r;
 	}
 	return null;
@@ -580,8 +583,9 @@ function loadCover(mod:String):BitmapData {
 			why = "no pude leer " + fp + " " + covErr;
 		}
 		if (bd == null) {
-			var lp:String = findLogoDeep(root + "images/", 0);
-			if (lp == null) lp = findLogoDeep(root, 0);
+			var lp:String = findLogoDeep(root + "images/", 0, true, false, 6);
+			if (lp == null) lp = findLogoDeep(root, 0, true, false, 6);
+			if (lp == null) lp = findLogoDeep(root + "images/", 0, false, false, 1);
 			if (lp != null) {
 				covErr = "";
 				bd = readCover(lp);
@@ -862,7 +866,15 @@ function tapAt(x:Float, y:Float) {
 		var t = tiles[i];
 		var sz:Float = pT * t.sc;
 		var hp:Float = 8 * pU;
-		if (x >= t.x - hp && x <= t.x + sz + hp && y >= t.y - hp && y <= t.y + sz + hp) {
+		var hit:Bool = x >= t.x - hp && x <= t.x + sz + hp && y >= t.y - hp && y <= t.y + sz + hp;
+		if (!hit) {
+			// lo que se ve de verdad en pantalla (por si la posicion logica y la dibujada no coinciden)
+			try {
+				var bb = t.s.getBounds(panel);
+				hit = x >= bb.x - hp && x <= bb.x + bb.width + hp && y >= bb.y - hp && y <= bb.y + bb.height + hp;
+			} catch (ex:Dynamic) {}
+		}
+		if (hit) {
 			if (i == sel) pickAccept();
 			else { sel = i; onSel(); sfx(0); }
 			return;
@@ -2140,10 +2152,11 @@ function buildPad() {
 	var gp:Float = PAD_GAP * u;
 	var yB:Float = scrH - m - S;
 	if (PAD_LR) {
-		addPad("U", 0x4CD137, m + S + gp, yB - S - gp, S);
-		addPad("L", 0x4CD137, m, yB, S);
+		// en cruz: arriba y abajo en el centro, izquierda y derecha a los lados (forman un rombo/cubo)
+		addPad("U", 0x4CD137, m + S + gp, yB - (S + gp) * 2, S);
+		addPad("L", 0x4CD137, m, yB - (S + gp), S);
 		addPad("D", 0x3EE0C4, m + S + gp, yB, S);
-		addPad("R", 0x4CD137, m + (S + gp) * 2, yB, S);
+		addPad("R", 0x4CD137, m + (S + gp) * 2, yB - (S + gp), S);
 	} else {
 		addPad("U", 0x4CD137, m, yB - S - gp, S);
 		addPad("D", 0x3EE0C4, m, yB, S);
@@ -2449,6 +2462,7 @@ function padFrame(showIt:Bool, pm:Bool) {
 		}
 	}
 	if (panel != null && panel.parent != null) placeBelow(panel, anchor);
+	barsPlace(anchor);
 }
 
 function makeCircle(r:Float, color:Int):Sprite {
