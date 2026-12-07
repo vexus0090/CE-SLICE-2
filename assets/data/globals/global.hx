@@ -377,7 +377,7 @@ var qPrefix:Bool = false;
 var tileBox:Sprite = null;
 var arrR:Sprite = null;
 var arrL:Sprite = null;
-var VISIBLE_RIGHT:Int = 4;       // cuantos mosaicos se ven a la derecha del seleccionado (luego sale una flecha)
+var VISIBLE_RIGHT:Int = 2;       // cuantos mosaicos se ven a cada lado del seleccionado (escalonados, sin flechas)
 var edIcons:Dynamic = {};
 var sortChip:Sprite = null;
 var searchChip:Sprite = null;
@@ -717,19 +717,51 @@ function makeArrow(dir:Int):Sprite {
 }
 
 function tileShown(i:Int):Bool {
-	return i >= sel && i <= sel + VISIBLE_RIGHT;
+	return Math.abs(i - sel) <= VISIBLE_RIGHT;
 }
 
+var pXS:Float = 0;
+
+// los mosaicos quedan escalonados a ambos lados del seleccionado, dentro de la mitad izquierda (el logo ocupa la derecha)
 function layoutTargets() {
 	var T:Float = pT;
+	var N:Int = VISIBLE_RIGHT;
+	var gap:Float = TILE_GAP * pU * 0.5;
+	var selW:Float = T * SEL_SCALE;
+	var zoneL:Float = pW * 0.03;
+	var zoneW:Float = pW * 0.45 - zoneL;
+	var sideW:Float = 0;
+	for (k in 1...N + 1) sideW += T * Math.max(0.4, 1 - 0.14 * k) + gap;
+	var f:Float = 1;
+	if (2 * sideW + selW > zoneW) f = Math.max(0.35, (zoneW - selW) / (2 * sideW));
+	var total:Float = 2 * sideW * f + selW;
+	pXS = zoneL + Math.max(0, (zoneW - total) / 2) + sideW * f;
+	var selH:Float = T * SEL_SCALE;
 	for (i in 0...tiles.length) {
 		var t = tiles[i];
-		if (i == sel) { t.tx = pX0; t.ts = SEL_SCALE; }
-		else if (i < sel) { t.tx = pX0 - (sel - i) * (T + TILE_GAP * pU); t.ts = 1; }
-		else { t.tx = pX0 + T * SEL_SCALE + TILE_GAP * pU * 1.6 + (i - sel - 1) * (T + TILE_GAP * pU); t.ts = 1; }
-		t.ty = pY0 + (T * SEL_SCALE - T * t.ts) / 2;
+		var d:Int = i - sel;
+		var k:Int = d < 0 ? -d : d;
+		if (d == 0) { t.tx = pXS; t.ts = SEL_SCALE; t.ty = pY0; }
+		else {
+			var kk:Int = k > N + 1 ? N + 1 : k;
+			var off:Float = 0;
+			for (j in 1...kk) off += (T * Math.max(0.4, 1 - 0.14 * j) + gap) * f;
+			var w:Float = T * Math.max(0.4, 1 - 0.14 * kk);
+			t.ts = w / T;
+			if (d > 0) t.tx = pXS + selW + gap * f + off;
+			else t.tx = pXS - gap * f - off - w;
+			t.ty = pY0 + (selH - w) / 2 + kk * T * 0.2;
+		}
 		if (t.first) { t.x = t.tx; t.y = t.ty; t.sc = t.ts; t.first = false; }
 	}
+	// los mas cercanos al seleccionado se dibujan encima
+	try {
+		var order:Array<Int> = [];
+		for (i in 0...tiles.length) { if (tileShown(i)) order.push(i); }
+		order.sort(function(p:Int, q:Int):Int { return Std.int(Math.abs(q - sel) - Math.abs(p - sel)); });
+		for (i in order) { if (tiles[i].s.parent == panel) panel.addChild(tiles[i].s); }
+	} catch (ex:Dynamic) {}
+	if (lblTf != null) lblTf.x = pXS;
 }
 
 function drawHeroIcon(it:Dynamic, f:Int) {
@@ -926,22 +958,12 @@ function pickFrameInner() {
 		// el borde del mosaico seleccionado "respira"
 		var ra:Float = i == sel ? 0.8 + 0.2 * Math.sin(pulseT) : 0;
 		t.ring.alpha += (ra - t.ring.alpha) * 0.25;
-		var a:Float = i == sel ? 1 : 0.8;
+		var a:Float = i == sel ? 1 : Math.max(0.3, 0.85 - 0.2 * (Math.abs(i - sel) - 1));
 		if (t.x < -T || !tileShown(i)) a = 0;
 		t.s.alpha = a * t.app;
 	}
-	if (arrR != null && arrL != null) {
-		var cy0:Float = pY0 + (T * SEL_SCALE) / 2 - arrR.height / 2;
-		var more:Bool = sel + VISIBLE_RIGHT < tiles.length - 1;
-		arrR.visible = more;
-		arrR.x = pX0 + T * SEL_SCALE + TILE_GAP * pU * 1.6 + VISIBLE_RIGHT * (T + TILE_GAP * pU) + T * 0.15;
-		arrR.y = cy0 + T * 0.1 * Math.sin(pulseT);
-		arrR.y = cy0;
-		arrR.x += Math.sin(pulseT) * 4 * pU;
-		arrL.visible = sel > 0;
-		arrL.x = pX0 - arrL.width - 8 * pU;
-		arrL.y = cy0;
-	}
+	if (arrR != null) arrR.visible = false;
+	if (arrL != null) arrL.visible = false;
 	// el texto entra deslizando cada vez que cambias de mod
 	if (txtA < 1) {
 		txtA = Math.min(1, txtA + 0.08);
@@ -1423,7 +1445,7 @@ if (padExplicit && padUser) {
 		dbgInfo = dcn + " | base=" + showBase + " tr=" + tr + " pm=" + pm + " pick=" + pickerOn + " tab=" + tabShow;
 		dbgShow();
 	}
-	padFrame(tr ? false : (padHere || pm), pm);
+	padFrame(tr ? false : ((padHere && padStateOk()) || pm), pm);
 }
 
 // ---------- FPS LIMPIO ----------
@@ -2225,11 +2247,11 @@ function buildPad() {
 	var gp:Float = PAD_GAP * u;
 	var yB:Float = scrH - m - S;
 	if (PAD_LR) {
-		// en cruz: arriba y abajo en el centro, izquierda y derecha a los lados (forman un rombo/cubo)
-		addPad("U", 0x4CD137, m + S + gp, yB - (S + gp) * 2, S);
-		addPad("L", 0x4CD137, m, yB - (S + gp), S);
-		addPad("D", 0x3EE0C4, m + S + gp, yB, S);
-		addPad("R", 0x4CD137, m + (S + gp) * 2, yB - (S + gp), S);
+		// grupo 2x2: columna 1 = arriba/abajo, columna 2 = izquierda/derecha
+		addPad("U", 0x4CD137, m, yB - S - gp, S);
+		addPad("D", 0x3EE0C4, m, yB, S);
+		addPad("L", 0x4CD137, m + S + gp, yB - S - gp, S);
+		addPad("R", 0x4CD137, m + S + gp, yB, S);
 	} else {
 		addPad("U", 0x4CD137, m, yB - S - gp, S);
 		addPad("D", 0x3EE0C4, m, yB, S);
@@ -2256,6 +2278,21 @@ function buildPad() {
 	FlxG.stage.addEventListener(MouseEvent.MOUSE_MOVE, touchAny);
 	lastTouchMs = Lib.getTimer();
 	gestInstall();
+}
+
+// los botones solo salen en menus y freeplay (no en editores, opciones, titulo ni dentro de una cancion)
+function padStateOk():Bool {
+	var cn:String = "";
+	try cn = Type.getClassName(Type.getClass(FlxG.state)).toLowerCase() catch (ex:Dynamic) {}
+	var ln:String = "";
+	try {
+		var ms = Type.resolveClass("funkin.backend.scripting.ModState");
+		if (ms != null && Std.isOfType(FlxG.state, ms)) ln = Std.string(Reflect.getProperty(ms, "lastName")).toLowerCase();
+	} catch (ex:Dynamic) {}
+	var all:String = cn + "|" + ln;
+	for (bad in ["editor", "option", "playstate", "title", "chart", "ajuste", "setting"]) { if (all.indexOf(bad) >= 0) return false; }
+	for (ok in ["menu", "freeplay", "story", "credits", "mods"]) { if (all.indexOf(ok) >= 0) return true; }
+	return isCustomState();
 }
 
 function padAllowed():Bool {
