@@ -18,7 +18,7 @@ using StringTools;
  * Corren sin depender del script `.hxc` del mod, asi funcionan aunque el script use clases que no existen aqui.
  */
 class VSliceEvents {
-	public static var native:Array<String> = ["VX_play_animation_event", "VX_starge_color_plus", "extra-events-cameraFlashEvent"];
+	public static var native:Array<String> = ["VX_play_animation_event", "VX_starge_color_plus", "extra-events-cameraFlashEvent", "NoteSwapEvent"];
 	static var flashes:Array<FlxSprite> = [];
 
 	/** @return true si el evento se manejo de forma nativa */
@@ -28,9 +28,19 @@ class VSliceEvents {
 				case "VX_play_animation_event": playAnimation(data); return true;
 				case "VX_starge_color_plus": stageColor(data); return true;
 				case "extra-events-cameraFlashEvent": cameraFlash(data); return true;
+				case "NoteSwapEvent": noteSwap(data); return true;
 			}
 		} catch (e) Logs.error('[V-Slice] evento "$kind": ${Std.string(e)}');
 		return false;
+	}
+
+	/** Cambia el estilo de notas (value.strumline: playerStrumline | opponentStrumline | both, value.notestyle: id del estilo) */
+	static function noteSwap(d:SongEventData) {
+		var v:Dynamic = d.value;
+		var id:String = Std.string(Reflect.field(v, "notestyle"));
+		var sl:String = Std.string(Reflect.field(v, "strumline"));
+		funkin.backend.vslice.api.VSNoteStyle.swap(sl == "opponentStrumline" ? "opponent" : (sl == "both" ? "both" : "player"), id);
+		Logs.trace('[V-Slice] NoteSwapEvent: $sl -> $id', VERBOSE);
 	}
 
 	public static function clear() {

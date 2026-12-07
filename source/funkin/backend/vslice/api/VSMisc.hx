@@ -8,7 +8,15 @@ class ModuleHandler {
 	public static var modules:Array<Dynamic> = [];
 	public static function getModule(id:String):Dynamic {
 		// el cambio de estilo de notas no existe en Codename: se devuelve un modulo que no hace nada
-		if (id == "SwappingNotestyles") return {scriptCall: function(?n:String, ?a:Array<Dynamic>):Dynamic return null};
+		if (id == "SwappingNotestyles") return {scriptCall: function(?n:String, ?a:Array<Dynamic>):Dynamic {
+			var sid:String = a != null && a.length > 0 ? Std.string(a[0]) : "funkin";
+			switch (n) {
+				case "swapPlayerStrumlines": VSNoteStyle.swap("player", sid);
+				case "swapOpponentStrumlines": VSNoteStyle.swap("opponent", sid);
+				case "swapStrumlines": VSNoteStyle.swap("both", sid);
+			}
+			return null;
+		}};
 		for (m in modules) {
 			var mid:Dynamic = null;
 			try { mid = Reflect.getProperty(m, "moduleId"); } catch (e) {}

@@ -237,29 +237,125 @@ class VSNoteStyle {
 		return true;
 	}
 
-	/** Cambia el estilo de TODAS las flechas y notas que hay ahora mismo en la cancion. */
-	public static function restyleAll(id:String):Void {
-		var ps:PlayState = PlayState.instance;
-		var st:VSNoteStyle = fetch(id);
-		if (ps == null || st == null) return;
-		current = id;
-		for (sl in ps.strumLines.members) {
-			if (sl == null) continue;
-			for (s in sl.members) {
-				if (s == null) continue;
-				if (st.applyStrum(s, s.ID, sl.strumScale)) {
-					s.updateHitbox();
-					s.playAnim("static");
-				}
+	// ---------- estilo por linea de flechas (evento NoteSwapEvent) ----------
+	static var overrides:Array<Dynamic> = [];
+
+	public static function clearOverrides():Void overrides = [];
+
+	/** Estilo que le toca a una linea de flechas: el que puso un evento o, si no, el de la cancion. */
+	public static function styleIdFor(sl:Dynamic):String {
+		for (o in overrides) if (o.sl == sl) return o.id;
+		return songStyleId();
+	}
+
+	static function setOverride(sl:Dynamic, id:String):Void {
+		for (o in overrides) if (o.sl == sl) { o.id = id; return; }
+		overrides.push({sl: sl, id: id});
+	}
+
+	// ---------- API de NoteStyle de V-Slice que usan los scripts ----------
+	public function buildNoteFrames(?force:Bool):Dynamic return framesOf(getNoteAssetPath());
+	public function buildHoldCoverFrames(?force:Bool):Dynamic return null;
+	public function buildSplashFrames(?force:Bool):Dynamic return null;
+	public function buildStrumlineFrames(?force:Bool):Dynamic return framesOf(getStrumlineAssetPath());
+	public function applyStrumlineFrames(strum:Dynamic):Void {}
+	public function applyStrumlineAnimations(strum:Dynamic, ?dir:String):Void {}
+	public function applyStrumlineOffsets(strum:Dynamic):Void {}
+	public function getHoldNoteOffsets():Array<Float> return [0, 0];
+	public function getStrumlineOffsets():Array<Float> return [0, 0];
+
+	// ---------- volver al aspecto normal de Codename (estilo "funkin" sin JSON) ----------
+	public static function restoreNote(note:Note, strumID:Int, baseScale:Float):Bool {
+		try {
+			note.frames = Paths.getFrames("game/notes/default");
+			try note.animation.destroyAnimations() catch (e:Dynamic) {}
+			switch (strumID % 4) {
+				case 0:
+					note.animation.addByPrefix("scroll", "purple0");
+					note.animation.addByPrefix("hold", "purple hold piece");
+					note.animation.addByPrefix("holdend", "pruple end hold");
+					if (note.animation.exists("holdend") != true) note.animation.addByPrefix("holdend", "purple hold end");
+				case 1:
+					note.animation.addByPrefix("scroll", "blue0");
+					note.animation.addByPrefix("hold", "blue hold piece");
+					note.animation.addByPrefix("holdend", "blue hold end");
+				case 2:
+					note.animation.addByPrefix("scroll", "green0");
+					note.animation.addByPrefix("hold", "green hold piece");
+					note.animation.addByPrefix("holdend", "green hold end");
+				default:
+					note.animation.addByPrefix("scroll", "red0");
+					note.animation.addByPrefix("hold", "red hold piece");
+					note.animation.addByPrefix("holdend", "red hold end");
 			}
-			for (n in sl.notes.members) {
-				if (n == null) continue;
-				if (st.applyNote(n, n.noteData, sl.strumScale * Flags.DEFAULT_NOTE_SCALE)) {
-					n.updateHitbox();
-					if (n.isSustainNote) n.animation.play(n.nextSustain != null ? "hold" : "holdend");
-					else n.animation.play("scroll");
-				}
+			note.scale.set(baseScale, baseScale);
+			note.antialiasing = true;
+			return true;
+		} catch (e:Dynamic) {}
+		return false;
+	}
+
+	public static function restoreStrum(strum:Strum, strumScale:Float):Bool {
+		try {
+			var pre:String = dirs[strum.ID % 4];
+			strum.frames = Paths.getFrames("game/notes/default");
+			try strum.animation.destroyAnimations() catch (e:Dynamic) {}
+			strum.animation.addByPrefix("green", "arrowUP");
+			strum.animation.addByPrefix("blue", "arrowDOWN");
+			strum.animation.addByPrefix("purple", "arrowLEFT");
+			strum.animation.addByPrefix("red", "arrowRIGHT");
+			strum.animation.addByPrefix("static", "arrow" + pre.toUpperCase());
+			strum.animation.addByPrefix("pressed", pre + " press", 24, false);
+			strum.animation.addByPrefix("confirm", pre + " confirm", 24, false);
+			var k:Float = Flags.DEFAULT_NOTE_SCALE * strumScale;
+			strum.scale.set(k, k);
+			strum.antialiasing = true;
+			return true;
+		} catch (e:Dynamic) {}
+		return false;
+	}
+
+	/** Cambia el estilo de una linea de flechas (y de las notas que ya estan en pantalla). Las nuevas lo toman de `styleIdFor`. */
+	public static function restyleStrumLine(sl:Dynamic, id:String):Void {
+		if (sl == null) return;
+		setOverride(sl, id);
+		var st:VSNoteStyle = fetch(id);
+		var sscale:Float = sl.strumScale;
+		for (s in cast(sl.members, Array<Dynamic>)) {
+			if (s == null) continue;
+			var cx:Float = s.x + s.width / 2;
+			var cy:Float = s.y + s.height / 2;
+			var ok:Bool = st != null ? st.applyStrum(s, s.ID, sscale) : restoreStrum(s, sscale);
+			if (ok) {
+				s.updateHitbox();
+				s.playAnim("static");
+				s.x = cx - s.width / 2;
+				s.y = cy - s.height / 2;
 			}
 		}
+		for (n in cast(sl.notes.members, Array<Dynamic>)) {
+			if (n == null) continue;
+			var base:Float = sscale * Flags.DEFAULT_NOTE_SCALE;
+			var ok2:Bool = st != null ? st.applyNote(n, n.noteData, base) : restoreNote(n, n.noteData, base);
+			if (ok2) {
+				n.updateHitbox();
+				if (n.isSustainNote) n.animation.play(n.nextSustain != null ? "hold" : "holdend");
+				else n.animation.play("scroll");
+			}
+		}
+	}
+
+	/** @param which "player" | "opponent" | "both" */
+	public static function swap(which:String, id:String):Void {
+		var ps:PlayState = PlayState.instance;
+		if (ps == null) return;
+		current = id;
+		if (which == "player" || which == "both") restyleStrumLine(ps.player, id);
+		if (which == "opponent" || which == "both") restyleStrumLine(ps.cpu, id);
+	}
+
+	/** Cambia el estilo de TODAS las flechas y notas que hay ahora mismo en la cancion. */
+	public static function restyleAll(id:String):Void {
+		swap("both", id);
 	}
 }

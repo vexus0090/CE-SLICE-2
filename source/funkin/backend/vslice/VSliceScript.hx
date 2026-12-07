@@ -216,7 +216,16 @@ class VSliceScript extends Script {
 				buildStages();
 				var sle = new ScriptEvent("SONG_LOADED");
 				try {
-					for (ev in PlayState.SONG.events) sle.events.push({eventKind: ev.name, time: ev.time, value: ev.params});
+					for (ev in PlayState.SONG.events) {
+						var ek:String = ev.name;
+						var ev_v:Dynamic = ev.params;
+						// los eventos de V-Slice viajan como "VSlice Event" [tipo, json]: los scripts esperan el tipo real y el valor ya leido
+						if (ev.name == "VSlice Event" && ev.params != null && ev.params.length >= 2) {
+							ek = Std.string(ev.params[0]);
+							try ev_v = Json.parse(Std.string(ev.params[1])) catch (e:Dynamic) ev_v = {};
+						}
+						sle.events.push({eventKind: ek, time: ev.time, value: ev_v});
+					}
 				} catch (e:Dynamic) {}
 				broadcast("onSongLoaded", sle);
 			case "destroy":

@@ -1966,35 +1966,108 @@ function transActive():Bool {
 	return false;
 }
 
-// el backButton del engine nace abajo a la derecha (donde quedaba tapado): se pasa arriba a la derecha, una sola vez por boton
+// ---------- BOTON ATRAS ----------
+// En menus personalizados (ModState / estados con script) el boton va arriba a la derecha, dibujado ENCIMA de las barras negras.
+// En los menus normales se queda donde lo pone el engine (abajo).
+var vbk:Sprite = null;
+var vbkSize:Float = 0;
+
+function isCustomState():Bool {
+	var st:Dynamic = FlxG.state;
+	if (st == null) return false;
+	var cn:String = "";
+	try cn = Type.getClassName(Type.getClass(st)) catch (ex:Dynamic) {}
+	if (cn.indexOf("ModState") >= 0) return true;
+	try {
+		var sc:Dynamic = Reflect.field(st, "stateScripts");
+		if (sc != null && sc.scripts != null && sc.scripts.length > 0) return true;
+	} catch (ex:Dynamic) {}
+	return false;
+}
+
+function vbkDraw(sz:Float) {
+	vbkSize = sz;
+	var g = vbk.graphics;
+	g.clear();
+	g.beginFill(0x000000, 0.55);
+	g.drawCircle(sz / 2, sz / 2, sz / 2);
+	g.endFill();
+	g.lineStyle(Math.max(2, sz * 0.09), 0xFFFFFF, 1);
+	var cx:Float = sz / 2;
+	var cy:Float = sz / 2;
+	var r:Float = sz * 0.2;
+	g.moveTo(cx + r * 0.5, cy - r);
+	g.lineTo(cx - r * 0.5, cy);
+	g.lineTo(cx + r * 0.5, cy + r);
+}
+
+function vbkHide() {
+	if (vbk != null) vbk.visible = false;
+}
+
+function vbkShow(b:Dynamic) {
+	try {
+		calcScreen();
+		var cw:Float = FlxG.width;
+		var ch:Float = FlxG.height;
+		var cs:Dynamic = b.cameras;
+		if (cs != null && cs.length > 0 && cs[0] != null) { cw = cs[0].width; ch = cs[0].height; }
+		var k:Float = scrW / cw;
+		var kv:Float = scrH / ch;
+		var sz:Float = Math.max(40, b.width * k);
+		if (vbk == null || vbk.parent != FlxG.game) {
+			try { var old = FlxG.game.getChildByName("vx_back"); if (old != null) FlxG.game.removeChild(old); } catch (ex:Dynamic) {}
+			vbk = new Sprite();
+			vbk.name = "vx_back";
+			vbk.mouseEnabled = false;
+			vbk.mouseChildren = false;
+			FlxG.game.addChild(vbk);
+			vbkSize = 0;
+		}
+		if (Math.abs(vbkSize - sz) > 1) vbkDraw(sz);
+		vbk.x = scrX + b.x * k;
+		vbk.y = scrY + b.y * kv;
+		vbk.visible = true;
+		// siempre por encima (las barras negras se ponen por debajo en barsPlace)
+		if (FlxG.game.getChildIndex(vbk) < FlxG.game.numChildren - 1) FlxG.game.setChildIndex(vbk, FlxG.game.numChildren - 1);
+	} catch (ex:Dynamic) { vbkHide(); }
+}
+
 function moveBack() {
 	var cn0:String = "";
 	try cn0 = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
-	if (cn0.indexOf("PlayState") >= 0) return; // en la cancion arriba a la derecha va el boton de pausa
+	if (cn0.indexOf("PlayState") >= 0) { vbkHide(); return; } // en la cancion arriba a la derecha va el boton de pausa
+	var custom:Bool = isCustomState();
+	var shown:Dynamic = null;
 	var st:Dynamic = FlxG.state;
 	var n:Int = 0;
 	while (st != null && n < 6) {
 		var b:Dynamic = null;
 		try b = Reflect.field(st, "mobileBackButton") catch (ex:Dynamic) {}
-		if (b != null && movedBacks.indexOf(b) < 0) {
+		if (b != null && custom) {
 			try {
-				var w:Float = FlxG.width;
-				var cs:Dynamic = b.cameras;
-				if (cs != null && cs.length > 0 && cs[0] != null) w = cs[0].width;
-				var inset:Float = 0;
-				try { inset = Reflect.field(Type.resolveClass("funkin.backend.utils.ScreenUtil"), "barInset"); } catch (ex:Dynamic) {}
-				if (inset == null) inset = 0;
-				b.x = w - b.width - BACK_MARGIN - inset;
-				b.y = BACK_MARGIN;
+				if (movedBacks.indexOf(b) < 0) {
+					var w:Float = FlxG.width;
+					var cs:Dynamic = b.cameras;
+					if (cs != null && cs.length > 0 && cs[0] != null) w = cs[0].width;
+					// pegado a la esquina real de la pantalla (queda dentro de la barra negra)
+					b.x = w - b.width - BACK_MARGIN;
+					b.y = BACK_MARGIN;
+					movedBacks.push(b);
+					if (movedBacks.length > 24) movedBacks.shift();
+				}
+				// el boton real sigue activo (recibe el toque) pero invisible: el dibujo va por encima de las barras
+				b.alpha = 0.001;
+				if (b.exists && b.visible) shown = b;
 			} catch (ex:Dynamic) {}
-			movedBacks.push(b);
-			if (movedBacks.length > 24) movedBacks.shift();
 		}
 		var ss:Dynamic = null;
 		try ss = Reflect.field(st, "subState") catch (ex:Dynamic) {}
 		st = ss;
 		n++;
 	}
+	if (shown != null) vbkShow(shown);
+	else vbkHide();
 }
 
 // ---------- BOTONES EN PANTALLA (flechas + M E B A) ----------
@@ -2410,6 +2483,7 @@ function barsPlace(anchor:Sprite) {
 		var low:Sprite = btn;
 		var li:Int = FlxG.game.getChildIndex(btn);
 		if (panel != null && panel.parent == FlxG.game) { var pi:Int = FlxG.game.getChildIndex(panel); if (pi < li) { li = pi; low = panel; } }
+		if (vbk != null && vbk.parent == FlxG.game && vbk.visible) { var vi:Int = FlxG.game.getChildIndex(vbk); if (vi < li) { li = vi; low = vbk; } }
 		if (pad != null && pad.parent == FlxG.game && pad.visible) { var qi:Int = FlxG.game.getChildIndex(pad); if (qi < li) { li = qi; low = pad; } }
 		placeBelow(bs, low);
 	} catch (ex:Dynamic) {}

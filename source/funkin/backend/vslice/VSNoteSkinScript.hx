@@ -10,25 +10,17 @@ import funkin.game.PlayState;
  * Funciona aunque el mod no tenga ningun script .hxc.
  */
 class VSNoteSkinScript extends Script {
-	var style:VSNoteStyle = null;
-	var checked:Bool = false;
 
 	public static function attach(state:PlayState):Void {
 		if (!VSNoteStyle.hasAny()) return;
+		VSNoteStyle.clearOverrides();
 		var s = new VSNoteSkinScript("assets/scripts/__vslice_noteskin__.hx");
 		state.scripts.add(s);
 	}
 
-	function resolve():VSNoteStyle {
-		if (checked) return style;
-		checked = true;
-		var id:String = VSNoteStyle.songStyleId();
-		style = VSNoteStyle.fetch(id);
-		if (style != null) {
-			VSNoteStyle.current = id;
-			Logs.trace('[V-Slice] estilo de notas "$id"', VERBOSE);
-		}
-		return style;
+	/** estilo de la linea de flechas de esta nota/flecha (null = aspecto normal de Codename) */
+	function styleOf(sl:Dynamic):VSNoteStyle {
+		return VSNoteStyle.fetch(VSNoteStyle.styleIdFor(sl));
 	}
 
 	override function onCall(func:String, parameters:Array<Dynamic>):Dynamic {
@@ -36,19 +28,19 @@ class VSNoteSkinScript extends Script {
 		if (e == null) return null;
 		switch (func) {
 			case "onNoteCreation":
-				var st = resolve();
-				if (st == null) return null;
 				try {
 					var note:funkin.game.Note = Reflect.field(e, "note");
+					var st = styleOf(note.strumLine);
+					if (st == null) return null;
 					var strumID:Int = Reflect.field(e, "strumID");
 					var scale:Float = Reflect.field(e, "noteScale");
 					if (st.applyNote(note, strumID, scale)) cast(e, CancellableEvent).cancel();
 				} catch (ex:Dynamic) { Logs.error('[V-Slice] notestyle (nota): ${Std.string(ex)}'); }
 			case "onStrumCreation":
-				var st = resolve();
-				if (st == null) return null;
 				try {
 					var strum:funkin.game.Strum = Reflect.field(e, "strum");
+					var st = styleOf(strum.strumLine);
+					if (st == null) return null;
 					var strumID:Int = Reflect.field(e, "strumID");
 					var sl = strum.strumLine;
 					if (st.applyStrum(strum, strumID, sl == null ? 1 : sl.strumScale)) cast(e, CancellableEvent).cancel();
