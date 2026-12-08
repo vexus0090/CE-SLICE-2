@@ -45,4 +45,16 @@ class Config {
 	public static final IMPORT_BLACKLIST:Array<String> = [
 		
 	];
+
+	/**
+	 * Lo pide la version nueva de hscript-improved (VariableCache / Interp): true si la clase esta en IMPORT_BLACKLIST.
+	 * Si la lista esta vacia no se bloquea nada.
+	 */
+	public static function isBlocked(className:String):Bool {
+		if (className == null) return false;
+		for (b in IMPORT_BLACKLIST) {
+			if (className == b || StringTools.startsWith(className, b + ".")) return true;
+		}
+		return false;
+	}
 }
