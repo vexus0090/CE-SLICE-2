@@ -116,7 +116,7 @@ var PAD_ON:Bool = true;          // false = sin botones
 var PAD_MODE:String = "all";     // "all" = en todos los mods | "except" = en todos MENOS los de PAD_MODS | "only" = SOLO en los de PAD_MODS
 var PAD_MODS:Array<String> = []; // nombres de carpeta de mods, ej: ["MiModTactil"]
 var PAD_LR:Bool = true;          // true = flechas arriba/abajo/izq/der | false = solo arriba y abajo (como la captura)
-var PAD_SIZE:Float = 0.125;      // tamano de cada boton como fraccion de la altura de la pantalla (0.125 = grande)
+var PAD_SIZE:Float = 0.10;      // tamano de cada boton como fraccion de la altura de la pantalla (0.125 = grande)
 var PAD_ALPHA:Float = 0.42;      // transparencia en reposo
 var PAD_MARGIN:Float = 48;        // separacion del borde de la pantalla (pegados al borde)
 var PAD_GAP:Float = 6;
@@ -530,7 +530,7 @@ function findLogoDeep(dir:String, depth:Int, needTitle:Bool, inT:Bool, maxDepth:
 			var xml:String = low.substr(0, low.length - 4);
 			var hasSheet:Bool = false;
 			for (o in names) { var ol:String = o.toLowerCase(); if (ol == xml + ".xml" || ol == xml + ".txt" || ol == xml + ".json") hasSheet = true; }
-			if (hasSheet) continue;
+			if (hasSheet && !inT) continue; // en la carpeta Title se acepta el logo aunque tenga xml (se recorta el primer cuadro)
 			return full;
 		}
 	} catch (ex:Dynamic) {}
@@ -539,6 +539,26 @@ function findLogoDeep(dir:String, depth:Int, needTitle:Bool, inT:Bool, maxDepth:
 		if (r != null) return r;
 	}
 	return null;
+}
+
+// si el logo es una hoja Sparrow (png + xml) se queda solo con su primer cuadro
+function cropFirstFrame(bd:BitmapData, xmlPath:String):BitmapData {
+	try {
+		if (!FileSystem.exists(xmlPath)) return bd;
+		var x:Xml = Xml.parse(File.getContent(xmlPath));
+		for (n in x.firstElement().elements()) {
+			if (n.nodeName != "SubTexture") continue;
+			var fx:Int = Std.parseInt(n.get("x"));
+			var fy:Int = Std.parseInt(n.get("y"));
+			var fw:Int = Std.parseInt(n.get("width"));
+			var fh:Int = Std.parseInt(n.get("height"));
+			if (fw <= 0 || fh <= 0 || fx + fw > bd.width || fy + fh > bd.height) return bd;
+			var out:BitmapData = new BitmapData(fw, fh, true, 0);
+			out.copyPixels(bd, new Rectangle(fx, fy, fw, fh), new Point(0, 0));
+			return out;
+		}
+	} catch (ex:Dynamic) {}
+	return bd;
 }
 
 // busca la portada PNG del mod; devuelve null si no hay (entonces el mosaico muestra "?")
@@ -589,7 +609,7 @@ function loadCover(mod:String):BitmapData {
 			if (lp != null) {
 				covErr = "";
 				bd = readCover(lp);
-				if (bd != null) Reflect.setField(covKind, mod, true);
+				if (bd != null) { bd = cropFirstFrame(bd, lp.substr(0, lp.length - 4) + ".xml"); Reflect.setField(covKind, mod, true); }
 			}
 		}
 		if (bd != null) break;
@@ -2052,6 +2072,35 @@ function vbkDraw(sz:Float) {
 	g.lineTo(cx + r * 0.5, cy + r);
 }
 
+var vbkSrc:Dynamic = null;
+var vbkBmp:BitmapData = null;
+
+// dibuja el mismo grafico (imagen + xml) del boton atras del engine
+function vbkDrawBmp(sz:Float) {
+	vbkSize = sz;
+	var g = vbk.graphics;
+	g.clear();
+	var m = new Matrix();
+	m.scale(sz / vbkBmp.width, sz / vbkBmp.height);
+	g.beginBitmapFill(vbkBmp, m, false, true);
+	g.drawRect(0, 0, sz, sz);
+	g.endFill();
+}
+
+function vbkGrab(b:Dynamic) {
+	vbkSrc = b;
+	vbkBmp = null;
+	var a0:Float = 1;
+	try {
+		a0 = b.alpha;
+		b.alpha = 1;
+		b.updateFramePixels();
+		var fp:BitmapData = b.framePixels;
+		if (fp != null && fp.width > 0 && fp.height > 0) vbkBmp = fp.clone();
+	} catch (ex:Dynamic) {}
+	try b.alpha = a0 catch (ex:Dynamic) {}
+}
+
 function vbkHide() {
 	if (vbk != null) vbk.visible = false;
 }
@@ -2075,7 +2124,8 @@ function vbkShow(b:Dynamic) {
 			FlxG.game.addChild(vbk);
 			vbkSize = 0;
 		}
-		if (Math.abs(vbkSize - sz) > 1) vbkDraw(sz);
+		if (vbkSrc != b) { vbkGrab(b); vbkSize = 0; }
+		if (Math.abs(vbkSize - sz) > 1) { if (vbkBmp != null) vbkDrawBmp(sz); else vbkDraw(sz); }
 		vbk.x = scrX + b.x * k;
 		vbk.y = scrY + b.y * kv;
 		vbk.visible = true;

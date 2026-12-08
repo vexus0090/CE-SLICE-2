@@ -125,7 +125,7 @@ class ScreenUtil
 			}
 			var gw:Float = FlxG.scaleMode.gameSize.x;
 			var scale:Float = gw / FlxG.width;
-			var extra:Float = gw * 0.025;
+			var extra:Float = gw * 0.008;
 			barInset = extra / scale;
 			var left:Float = FlxG.game.x;
 			var top:Float = FlxG.game.y;
