@@ -37,7 +37,7 @@ var BTN_X:Float = -1;      // -1 = centrado arriba. Si lo pones en un numero, es
 var BTN_Y:Float = 6;
 var MODE:String = "list";  // "list" = lista tactil propia | "selector" = selector del engine | "direct" = sale al juego base | "tab" = simula TAB
 var HIDE_IN_SONG:Bool = true;
-var HIDE_IN_STATES:Array<String> = []; // pantallas donde NO sale el boton (trozo del nombre de la clase)
+var HIDE_IN_STATES:Array<String> = ["funkin.editors."]; // pantallas donde NO sale el boton (trozo del nombre de la clase)
 var DEBUG:Bool = false;     // true = muestra en el boton el ultimo error
 
 // ---- AJUSTES DEL PUNTO ----
@@ -118,7 +118,7 @@ var PAD_MODS:Array<String> = []; // nombres de carpeta de mods, ej: ["MiModTacti
 var PAD_LR:Bool = true;          // true = flechas arriba/abajo/izq/der | false = solo arriba y abajo (como la captura)
 var PAD_SIZE:Float = 0.125;      // tamano de cada boton como fraccion de la altura de la pantalla (0.125 = grande)
 var PAD_ALPHA:Float = 0.42;      // transparencia en reposo
-var PAD_MARGIN:Float = 4;        // separacion del borde de la pantalla (pegados al borde)
+var PAD_MARGIN:Float = 48;        // separacion del borde de la pantalla (pegados al borde)
 var PAD_GAP:Float = 6;
 
 // ---- AJUSTES DE USUARIO (pestana "Ajustes" del selector; se guardan solos) ----
@@ -377,7 +377,7 @@ var qPrefix:Bool = false;
 var tileBox:Sprite = null;
 var arrR:Sprite = null;
 var arrL:Sprite = null;
-var VISIBLE_RIGHT:Int = 2;       // cuantos mosaicos se ven a cada lado del seleccionado (escalonados, sin flechas)
+var VISIBLE_RIGHT:Int = 3;       // cuantos mosaicos se ven a la derecha del seleccionado (escalonados, sin flechas)
 var edIcons:Dynamic = {};
 var sortChip:Sprite = null;
 var searchChip:Sprite = null;
@@ -639,6 +639,18 @@ function makeTf(text:String, size:Int, color:Int, bold:Bool, w:Float, center:Boo
 	return t;
 }
 
+// zona tocable de una pestana (cubre las letras y un margen)
+function tabRect(x:Float, y:Float, w:Float, cb:Dynamic) {
+	var r = new Sprite();
+	r.graphics.beginFill(0xFFFFFF, 0.004);
+	r.graphics.drawRect(0, 0, w, 80 * pU);
+	r.graphics.endFill();
+	r.x = x;
+	r.y = y;
+	r.addEventListener(MouseEvent.MOUSE_DOWN, function(e) { e.stopPropagation(); dragging = false; cb(); });
+	panel.addChild(r);
+}
+
 function fs(n:Float):Int {
 	return Std.int(n * pU);
 }
@@ -717,7 +729,7 @@ function makeArrow(dir:Int):Sprite {
 }
 
 function tileShown(i:Int):Bool {
-	return Math.abs(i - sel) <= VISIBLE_RIGHT;
+	return i >= sel && i - sel <= VISIBLE_RIGHT;
 }
 
 var pXS:Float = 0;
@@ -728,14 +740,12 @@ function layoutTargets() {
 	var N:Int = VISIBLE_RIGHT;
 	var gap:Float = TILE_GAP * pU * 0.5;
 	var selW:Float = T * SEL_SCALE;
-	var zoneL:Float = pW * 0.03;
-	var zoneW:Float = pW * 0.45 - zoneL;
+	var zoneW:Float = pW * 0.46 - pX0;
 	var sideW:Float = 0;
 	for (k in 1...N + 1) sideW += T * Math.max(0.4, 1 - 0.14 * k) + gap;
 	var f:Float = 1;
-	if (2 * sideW + selW > zoneW) f = Math.max(0.35, (zoneW - selW) / (2 * sideW));
-	var total:Float = 2 * sideW * f + selW;
-	pXS = zoneL + Math.max(0, (zoneW - total) / 2) + sideW * f;
+	if (selW + sideW > zoneW) f = Math.max(0.35, (zoneW - selW) / sideW);
+	pXS = pX0;
 	var selH:Float = T * SEL_SCALE;
 	for (i in 0...tiles.length) {
 		var t = tiles[i];
@@ -749,7 +759,7 @@ function layoutTargets() {
 			var w:Float = T * Math.max(0.4, 1 - 0.14 * kk);
 			t.ts = w / T;
 			if (d > 0) t.tx = pXS + selW + gap * f + off;
-			else t.tx = pXS - gap * f - off - w;
+			else t.tx = pX0 - w - 40 * pU; // a la izquierda no se ve nada
 			t.ty = pY0 + (selH - w) / 2 + kk * T * 0.2;
 		}
 		if (t.first) { t.x = t.tx; t.y = t.ty; t.sc = t.ts; t.first = false; }
@@ -958,7 +968,7 @@ function pickFrameInner() {
 		// el borde del mosaico seleccionado "respira"
 		var ra:Float = i == sel ? 0.8 + 0.2 * Math.sin(pulseT) : 0;
 		t.ring.alpha += (ra - t.ring.alpha) * 0.25;
-		var a:Float = i == sel ? 1 : Math.max(0.3, 0.85 - 0.2 * (Math.abs(i - sel) - 1));
+		var a:Float = i == sel ? 1 : Math.max(0.3, 0.9 - 0.2 * (Math.abs(i - sel) - 1));
 		if (t.x < -T || !tileShown(i)) a = 0;
 		t.s.alpha = a * t.app;
 	}
@@ -1199,6 +1209,9 @@ function openGridInner(kind:String):Bool {
 	else if (onEd) panel.graphics.drawRect(pX0 + 150 * pU + 2, tabY + 44 * pU, 110 * pU, 4 * pU);
 	else panel.graphics.drawRect(pX0 + 360 * pU + 2, tabY + 44 * pU, 100 * pU, 4 * pU);
 	panel.graphics.endFill();
+	tabRect(pX0 - 20 * pU, tabY - 20 * pU, 160 * pU, function() { if (gridKind != "mods") { sfx(0); openList(); } });
+	tabRect(pX0 + 140 * pU, tabY - 20 * pU, 210 * pU, function() { if (gridKind != "editors") { sfx(0); openEditors(); } });
+	tabRect(pX0 + 350 * pU, tabY - 20 * pU, 210 * pU, function() { if (gridKind != "settings") { sfx(0); openGrid("settings"); } });
 	if (SHOW_CLOCK) {
 		clkTf = makeTf("", fs(30), 0xFFFFFF, false, 130 * pU, false);
 		clkTf.x = pW - pW * 0.06 - 90 * pU;
@@ -1371,8 +1384,24 @@ function charEditorRedirect() {
 	try { FlxG.switchState(Type.createInstance(Type.resolveClass("funkin.backend.scripting.ModState"), ["MiCharacterEditor", {character: nm}])); } catch (ex:Dynamic) { redirected = false; }
 }
 
+var stageRedirected:Bool = false;
+function stageEditorRedirect() {
+	var cn:String = "";
+	try cn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+	if (cn != "funkin.editors.stage.StageEditor") { stageRedirected = false; return; }
+	if (stageRedirected) return;
+	stageRedirected = true;
+	var nm:String = "";
+	try {
+		var v:Dynamic = Reflect.field(Type.resolveClass("funkin.editors.stage.StageEditor"), "__stage");
+		if (v != null) nm = Std.string(v);
+	} catch (ex:Dynamic) {}
+	try { FlxG.switchState(Type.createInstance(Type.resolveClass("funkin.backend.scripting.ModState"), ["MiStageEditor", {stage: nm}])); } catch (ex:Dynamic) { stageRedirected = false; }
+}
+
 function onFrameInner() {
 	charEditorRedirect();
+	stageEditorRedirect();
 	if (btn == null) return;
 	if (cooldown > 0) cooldown -= 1 / 60;
 	// el nombre del mod puede tardar en fijarse al arrancar: se re-sincroniza los primeros 3 segundos
@@ -1405,7 +1434,7 @@ function onFrameInner() {
 	if (HIDE_IN_SONG) {
 		var cn:String = "";
 		try cn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
-		var show:Bool = cn.indexOf("PlayState") < 0;
+		var show:Bool = cn.indexOf("PlayState") < 0 || pauseActive();
 		for (h in HIDE_IN_STATES) { if (cn.indexOf(h) >= 0 && cn.indexOf("Selection") < 0) show = false; }
 		// en Mi Stage Editor el boton taparia la barra de arriba
 		try {
@@ -2073,8 +2102,14 @@ function moveBack() {
 					var cs:Dynamic = b.cameras;
 					if (cs != null && cs.length > 0 && cs[0] != null) w = cs[0].width;
 					// pegado a la esquina real de la pantalla (queda dentro de la barra negra)
-					b.x = w - b.width - BACK_MARGIN;
-					b.y = BACK_MARGIN;
+					calcScreen();
+					var kk:Float = scrW / w;
+					var barPx:Float = Math.max(0, (scrW - scrH * FlxG.width / FlxG.height) / 2);
+					var szS:Float = Math.max(64, Math.min(scrH * 0.13, barPx > 40 ? barPx * 0.7 : 9999));
+					var szG:Float = szS / kk;
+					try { b.setGraphicSize(Std.int(szG), Std.int(szG)); b.updateHitbox(); } catch (ex:Dynamic) {}
+					b.x = w - szG - 12 / kk - BACK_MARGIN;
+					b.y = 12 / kk + BACK_MARGIN;
 					movedBacks.push(b);
 					if (movedBacks.length > 24) movedBacks.shift();
 				}
