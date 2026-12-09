@@ -93,6 +93,7 @@ var SORT_DEFAULT:String = "az";   // orden inicial: "az" (A-Z) | "recent" (usado
 
 // ---- SONIDOS Y VIBRACION ----
 var SOUNDS_ON:Bool = true;        // sonidos de menu (los del engine: menu/scroll, menu/confirm, menu/cancel)
+var AUTO_OPT:Bool = true;         // auto-optimizar: si los FPS caen en cancion, quita filtros/shaders y luego el suavizado
 var HAPTICS_ON:Bool = true;       // vibracion corta (respeta la opcion de vibracion del engine)
 var SFX_VOLUME:Float = 0.8;
 
@@ -149,13 +150,14 @@ function loadSettings() {
 			if (Reflect.hasField(d, "tab")) TAB_AUTOHIDE = Reflect.field(d, "tab") == true;
 			if (Reflect.hasField(d, "sfx")) SOUNDS_ON = Reflect.field(d, "sfx") == true;
 			if (Reflect.hasField(d, "hap")) HAPTICS_ON = Reflect.field(d, "hap") == true;
+			if (Reflect.hasField(d, "auto")) AUTO_OPT = Reflect.field(d, "auto") == true;
 		}
 	} catch (ex:Dynamic) {}
 }
 
 function saveSettings() {
 	try {
-		Reflect.setField(FlxG.save.data, "vxSet", {pad: padUser, fps: fpsUser, dot: dotUser, tab: TAB_AUTOHIDE, sfx: SOUNDS_ON, hap: HAPTICS_ON});
+		Reflect.setField(FlxG.save.data, "vxSet", {pad: padUser, fps: fpsUser, dot: dotUser, tab: TAB_AUTOHIDE, sfx: SOUNDS_ON, hap: HAPTICS_ON, auto: AUTO_OPT});
 		FlxG.save.flush();
 	} catch (ex:Dynamic) {}
 }
@@ -168,6 +170,7 @@ function setDefs():Array<Dynamic> {
 		{key: "tab", glyph: "TAB", name: "Pestana transparente", desc: "La pestana de mods se ve transparente si no la tocas."},
 		{key: "sfx", glyph: "SFX", name: "Sonidos del selector", desc: "Sonidos al mover y elegir en este selector."},
 		{key: "hap", glyph: "VIB", name: "Vibracion", desc: "Vibracion corta al tocar (solo celular)."},
+		{key: "auto", glyph: "AUT", name: "Auto-optimizar canciones", desc: "Si los FPS bajan en una cancion, quita filtros y shaders pesados y luego el suavizado, solo en esa cancion. Puede cambiar el aspecto de mods con muchos efectos."},
 		{key: "perf", glyph: "RND", name: "Modo rendimiento", desc: "Sin suavizado, sin shaders en cancion y menos memoria: mas FPS en celulares flojos. Puede cambiar el aspecto de algunos mods."}
 	];
 }
@@ -179,6 +182,7 @@ function setGet(k:String):Bool {
 	if (k == "tab") return TAB_AUTOHIDE;
 	if (k == "sfx") return SOUNDS_ON;
 	if (k == "perf") return perfOn();
+	if (k == "auto") return AUTO_OPT;
 	return HAPTICS_ON;
 }
 
@@ -189,6 +193,7 @@ function setPut(k:String, v:Bool) {
 	else if (k == "tab") { TAB_AUTOHIDE = v; }
 	else if (k == "sfx") { SOUNDS_ON = v; }
 	else if (k == "perf") { perfPut(v); }
+	else if (k == "auto") { AUTO_OPT = v; }
 	else { HAPTICS_ON = v; }
 	saveSettings();
 }
@@ -212,7 +217,77 @@ var pfLast:Int = 0;
 var pfFrames:Int = 0;
 var pfWorst:Int = 0;
 var pfPrevT:Int = 0;
+var aoLevel:Int = 0;
+var aoBad:Int = 0;
+var aoT:Int = 0;
+var aoFrames:Int = 0;
+var aoStart:Int = 0;
+var aoHold:Int = 0;
+
+function aoStrip(g:Dynamic, depth:Int, aa:Bool) {
+	var ms:Dynamic = null;
+	try ms = Reflect.getProperty(g, "members") catch (ex:Dynamic) {}
+	if (ms == null) return;
+	for (m in cast(ms, Array<Dynamic>)) {
+		if (m == null) continue;
+		try {
+			if (!aa) { if (Reflect.getProperty(m, "shader") != null) Reflect.setProperty(m, "shader", null); }
+			else if (Reflect.hasField(m, "antialiasing") || Reflect.getProperty(m, "antialiasing") != null) Reflect.setProperty(m, "antialiasing", false);
+		} catch (ex:Dynamic) {}
+		if (depth < 3) aoStrip(m, depth + 1, aa);
+	}
+}
+
+function aoApply(level:Int) {
+	var st:Dynamic = FlxG.state;
+	if (level == 1) {
+		for (c in FlxG.cameras.list) { try c.filters = [] catch (ex:Dynamic) {} }
+		aoStrip(st, 0, false);
+		trace("[AutoOpt] nivel 1: filtros de camara y shaders quitados");
+	} else {
+		try FlxG.enableAntialiasing = false catch (ex:Dynamic) {}
+		try FlxG.game.stage.quality = openfl.display.StageQuality.LOW catch (ex:Dynamic) {}
+		aoStrip(st, 0, true);
+		aoStrip(st, 0, false);
+		for (c in FlxG.cameras.list) { try c.filters = [] catch (ex:Dynamic) {} }
+		trace("[AutoOpt] nivel 2: suavizado desactivado");
+	}
+}
+
+function autoOptTick() {
+	var cn:String = "";
+	try cn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+	if (!AUTO_OPT || cn != "funkin.game.PlayState") {
+		if (aoLevel > 0) {
+			// al salir de la cancion se restaura el suavizado segun la opcion del engine
+			try { var o:Dynamic = perfCls(); Reflect.callMethod(o, Reflect.field(o, "applyQuality"), []); } catch (ex:Dynamic) {}
+		}
+		aoLevel = 0; aoBad = 0; aoT = 0; aoFrames = 0; aoStart = 0; aoHold = 0;
+		return;
+	}
+	var t:Int = Lib.getTimer();
+	if (aoStart == 0) { aoStart = t; aoT = t; return; }
+	aoFrames++;
+	if (t - aoStart < 6000) { aoT = t; aoFrames = 0; return; } // se ignora la carga y el arranque
+	if (t - aoT < 2000) return;
+	var fps:Float = aoFrames * 1000 / (t - aoT);
+	aoT = t; aoFrames = 0;
+	if (aoHold > 0) { aoHold--; return; }
+	if (aoLevel >= 2) return;
+	var target:Float = 52;
+	try { var r:Dynamic = FlxG.drawFramerate; if (r > 0 && r < 58) target = r * 0.88; } catch (ex:Dynamic) {}
+	if (fps < target) aoBad++; else aoBad = 0;
+	if (aoBad >= 2) {
+		aoBad = 0;
+		aoLevel++;
+		aoHold = 2;
+		trace("[AutoOpt] FPS bajos (" + Math.round(fps) + ")");
+		try aoApply(aoLevel) catch (ex:Dynamic) { trace("[AutoOpt] error: " + Std.string(ex)); }
+	}
+}
+
 function perfTick() {
+	try autoOptTick() catch (ex:Dynamic) {}
 	var t:Int = Lib.getTimer();
 	if (pfPrevT > 0) { var d:Int = t - pfPrevT; if (d > pfWorst) pfWorst = d; }
 	pfPrevT = t;
