@@ -119,7 +119,7 @@ var PAD_MODS:Array<String> = []; // nombres de carpeta de mods, ej: ["MiModTacti
 var PAD_LR:Bool = true;          // true = flechas arriba/abajo/izq/der | false = solo arriba y abajo (como la captura)
 var PAD_SIZE:Float = 0.105;      // tamano de cada boton como fraccion de la altura de la pantalla (0.125 = grande)
 var PAD_ALPHA:Float = 0.5;       // transparencia en reposo
-var PAD_MARGIN:Float = 48;        // separacion del borde de la pantalla (pegados al borde)
+var PAD_MARGIN:Float = 8;         // separacion del borde de la pantalla (pegados al borde)
 var PAD_GAP:Float = 14;
 
 // ---- AJUSTES DE USUARIO (pestana "Ajustes" del selector; se guardan solos) ----
@@ -674,13 +674,24 @@ function scriptLogo(root:String):String {
 	var sq:String = String.fromCharCode(39);
 	var re:EReg = new EReg("[" + dq + sq + "]([^" + dq + sq + "\\n]*logo[^" + dq + sq + "\\n]*)[" + dq + sq + "]", "i");
 	var seen:Array<String> = [];
-	for (rel in scripts) {
+	var si:Int = 0;
+	while (si < scripts.length && si < 12) {
+		var rel:String = scripts[si++];
 		if (seen.indexOf(rel) >= 0) continue;
 		seen.push(rel);
 		try {
 			var fp:String = findFile(root, rel);
 			if (fp == null) continue;
 			var txt:String = File.getContent(fp);
+			try {
+				var reM:EReg = new EReg("ModState\\(\\s*[" + dq + sq + "]([A-Za-z0-9_]+)[" + dq + sq + "]", "");
+				var restM:String = txt;
+				while (reM.match(restM)) {
+					var nx:String = "data/states/" + reM.matched(1) + ".hx";
+					restM = reM.matchedRight();
+					if (seen.indexOf(nx) < 0 && scripts.indexOf(nx) < 0) scripts.push(nx);
+				}
+			} catch (exM:Dynamic) {}
 			var best:String = null;
 			var bestS:Int = 99;
 			var rest:String = txt;
@@ -880,7 +891,7 @@ function drawTile(s:Sprite, it:Dynamic, T:Float, f:Int) {
 		// icono: se ve completo, centrado, sin recortar (si es animado, dibuja el cuadro f)
 		var nf:Int = itFrames(it);
 		var fw:Float = bd.width / nf;
-		var ik:Float = Math.min(T / fw, T / bd.height) * 0.9;
+		var ik:Float = Math.min(T / fw, T / bd.height) * (it.mod != null ? 0.68 : 0.9);
 		var iw:Float = fw * ik;
 		var ih:Float = bd.height * ik;
 		var tx:Float = (T - iw) / 2;
@@ -995,13 +1006,14 @@ function drawHeroIcon(it:Dynamic, f:Int) {
 	if (bd == null || it.isIcon != true) return;
 	var nf:Int = itFrames(it);
 	var fw:Float = bd.width / nf;
-	var bw:Float = pW * 0.5;
-	var bh:Float = pV * 0.9;
-	var hk:Float = Math.min(4, Math.min(bw / fw, bh / bd.height));
+	var small:Bool = it.mod != null;
+	var bw:Float = pW * (small ? 0.38 : 0.5);
+	var bh:Float = pV * (small ? 0.55 : 0.9);
+	var hk:Float = Math.min(small ? 2.5 : 4, Math.min(bw / fw, bh / bd.height));
 	var hw:Float = fw * hk;
 	var hh:Float = bd.height * hk;
-	var hx:Float = pW * 0.48 + (bw - hw) / 2;
-	var hy:Float = pOff + pV * 0.06 + (bh - hh) / 2;
+	var hx:Float = pW * (small ? 0.54 : 0.48) + (bw - hw) / 2;
+	var hy:Float = pOff + pV * (small ? 0.12 : 0.06) + (bh - hh) / 2;
 	var hm = new Matrix();
 	hm.scale(hk, hk);
 	hm.translate(hx - f * fw * hk, hy);
