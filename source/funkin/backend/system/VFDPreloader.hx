@@ -11,6 +11,11 @@ import openfl.text.TextField;
 import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 
+@:font("building/preloader/DS-Digital.ttf") class PreDigitalFont extends openfl.text.Font {}
+@:font("building/preloader/Quantico.ttf") class PreQuanticoFont extends openfl.text.Font {}
+@:font("building/preloader/Inconsolata-Black.ttf") class PreBlackFont extends openfl.text.Font {}
+@:font("building/preloader/Inconsolata-Bold.ttf") class PreBoldFont extends openfl.text.Font {}
+
 /**
  * Pantalla de carga estilo display VFD (tomada del preloader de MultiSlice).
  * Version simplificada: no depende de los registros de V-Slice, el avance sigue la carga real
@@ -23,10 +28,14 @@ class VFDPreloader extends FlxBasePreloader
 	static inline var BAR_HEIGHT:Int = 12;
 	static inline var PIECES_COUNT:Int = 16;
 	static inline var MIN_TIME:Float = 1.6;
-	static inline var COLOR_BG:Int = 0xFF07030F;
-	static inline var COLOR_BAR:Int = 0xFFB98CFF;
-	static inline var COLOR_GLOW:Int = 0xFF7B3FF2;
-	static inline var FONT:String = "_typewriter";
+	static inline var COLOR_BG:Int = 0xFF03050F;
+	static inline var COLOR_BAR:Int = 0xFF3DB2FF;
+	static inline var COLOR_GLOW:Int = 0xFFFF1F33;
+	static inline var COLOR_RED:Int = 0xFFFF2A3C;
+	var fDigital:String = "_typewriter";
+	var fQuantico:String = "_typewriter";
+	var fBlack:String = "_typewriter";
+	var fBold:String = "_typewriter";
 
 	static final STEPS:Array<String> = [
 		"Loading", "Downloading assets", "Initializing scripts", "Caching graphics",
@@ -51,6 +60,12 @@ class VFDPreloader extends FlxBasePreloader
 	override function create():Void
 	{
 		super.create();
+		try {
+			openfl.text.Font.registerFont(PreDigitalFont); fDigital = new PreDigitalFont().fontName;
+			openfl.text.Font.registerFont(PreQuanticoFont); fQuantico = new PreQuanticoFont().fontName;
+			openfl.text.Font.registerFont(PreBlackFont); fBlack = new PreBlackFont().fontName;
+			openfl.text.Font.registerFont(PreBoldFont); fBold = new PreBoldFont().fontName;
+		} catch (e:Dynamic) {}
 		Lib.current.stage.color = COLOR_BG;
 		this._width = Lib.current.stage.stageWidth;
 		this._height = Lib.current.stage.stageHeight;
@@ -64,7 +79,7 @@ class VFDPreloader extends FlxBasePreloader
 		if (ratio < 0.3) ratio = 0.3;
 
 		lines = new Sprite();
-		lines.graphics.lineStyle(2, COLOR_BAR);
+		lines.graphics.lineStyle(2, COLOR_RED);
 		lines.graphics.drawRect(-2, 0, this._width + 4, 30);
 		lines.y = this._height * 0.67;
 		addChild(lines);
@@ -85,7 +100,7 @@ class VFDPreloader extends FlxBasePreloader
 		}
 
 		leftText = text(BAR_PADDING * ratio, lines.y, "Loading \n0/8 .", COLOR_BAR);
-		var lf = new TextFormat(FONT, Std.int(32 * ratio), COLOR_BAR, true);
+		var lf = new TextFormat(fDigital, Std.int(36 * ratio), COLOR_BAR, false);
 		lf.align = TextFormatAlign.LEFT;
 		leftText.defaultTextFormat = lf;
 		leftText.width = this._width - BAR_PADDING * 2;
@@ -94,18 +109,18 @@ class VFDPreloader extends FlxBasePreloader
 		leftText.y -= leftText.textHeight * 2.5;
 
 		rightText = text(BAR_PADDING, this._height - BAR_PADDING - BAR_HEIGHT - 20, "0%", COLOR_BAR);
-		var rf = new TextFormat(FONT, 16, COLOR_BAR, true);
+		var rf = new TextFormat(fDigital, 18, COLOR_BAR, false);
 		rf.align = TextFormatAlign.RIGHT;
 		rightText.defaultTextFormat = rf;
 		rightText.filters = [glow(6)];
 		addChild(rightText);
 
 		rGroup = new Sprite();
-		rGroup.graphics.beginFill(COLOR_BAR, 1);
+		rGroup.graphics.beginFill(COLOR_RED, 1);
 		rGroup.graphics.drawRoundRect(0, 40, 64, 20, 5, 5);
 		rGroup.graphics.drawRoundRect(70, 40, 58, 20, 5, 5);
 		rGroup.graphics.endFill();
-		rGroup.graphics.beginFill(COLOR_BAR, 0.1);
+		rGroup.graphics.beginFill(COLOR_RED, 0.12);
 		rGroup.graphics.drawRoundRect(0, 40, 128, 20, 5, 5);
 		rGroup.graphics.endFill();
 		rGroup.x = this._width * 0.64;
@@ -114,23 +129,23 @@ class VFDPreloader extends FlxBasePreloader
 
 		var dsp = text(10, 40, "DSP", 0x000000);
 		dsp.width = 60;
-		dsp.defaultTextFormat = new TextFormat(FONT, 14, 0x000000, true);
+		dsp.defaultTextFormat = new TextFormat(fQuantico, 18, 0x000000, false);
 		dsp.text = "DSP";
 		rGroup.addChild(dsp);
 		var fnf = text(78, 40, "FNF", 0x000000);
 		fnf.width = 60;
-		fnf.defaultTextFormat = new TextFormat(FONT, 14, 0x000000, true);
+		fnf.defaultTextFormat = new TextFormat(fQuantico, 18, 0x000000, false);
 		fnf.text = "FNF";
 		rGroup.addChild(fnf);
 		var enh = text(-100, 40, "ENHANCED", COLOR_BAR);
 		enh.width = 200;
-		enh.defaultTextFormat = new TextFormat(FONT, 12, COLOR_BAR, true);
+		enh.defaultTextFormat = new TextFormat(fBlack, 14, COLOR_RED, false);
 		enh.text = "ENHANCED";
 		enh.filters = [glow(6)];
 		rGroup.addChild(enh);
 		var st = text(0, 0, "NATURAL STEREO", COLOR_BAR);
 		st.width = this._width;
-		st.defaultTextFormat = new TextFormat(FONT, 30, COLOR_BAR, true);
+		st.defaultTextFormat = new TextFormat(fBold, 34, COLOR_BAR, false);
 		st.text = "NATURAL STEREO";
 		st.filters = [glow(8)];
 		rGroup.addChild(st);
