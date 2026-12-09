@@ -117,10 +117,10 @@ var PAD_ON:Bool = true;          // false = sin botones
 var PAD_MODE:String = "all";     // "all" = en todos los mods | "except" = en todos MENOS los de PAD_MODS | "only" = SOLO en los de PAD_MODS
 var PAD_MODS:Array<String> = []; // nombres de carpeta de mods, ej: ["MiModTactil"]
 var PAD_LR:Bool = true;          // true = flechas arriba/abajo/izq/der | false = solo arriba y abajo (como la captura)
-var PAD_SIZE:Float = 0.10;      // tamano de cada boton como fraccion de la altura de la pantalla (0.125 = grande)
-var PAD_ALPHA:Float = 0.42;      // transparencia en reposo
+var PAD_SIZE:Float = 0.105;      // tamano de cada boton como fraccion de la altura de la pantalla (0.125 = grande)
+var PAD_ALPHA:Float = 0.5;       // transparencia en reposo
 var PAD_MARGIN:Float = 48;        // separacion del borde de la pantalla (pegados al borde)
-var PAD_GAP:Float = 6;
+var PAD_GAP:Float = 14;
 
 // ---- AJUSTES DE USUARIO (pestana "Ajustes" del selector; se guardan solos) ----
 var padUser:Bool = false;      // botones en pantalla (en celular vienen activos, en PC apagados)
@@ -627,8 +627,84 @@ function readCover(path:String):BitmapData {
 
 // busca un PNG con "logo" en el nombre dentro de las carpetas del mod (sin hojas de sprites con .xml).
 // needTitle: solo acepta archivos que esten dentro de una carpeta "title"/"titlescreen" (ahi suele estar el logo del mod)
+var LOGO_SKIP:Array<String> = ["songs", "music", "sounds", "videos", "shaders", "scripts", "characters", "stages", "notes", "fonts"];
+function logoScore(low:String):Int {
+	var nm:String = low.substr(0, low.length - 4);
+	if (nm == "logo") return 0;
+	if (nm.indexOf("disney") >= 0 || nm.indexOf("studio") >= 0 || nm.indexOf("company") >= 0 || nm.indexOf("sponsor") >= 0) return 5;
+	if (nm.indexOf("logo") == 0) return 1;
+	if (nm.indexOf("logobumpin") >= 0 || nm.indexOf("logo_bumpin") >= 0) return 1;
+	return 3;
+}
+
+// el script de titulo/menu del mod sabe cual logo usa: se busca ahi el nombre (modpack.ini -> StateRedirects)
+function scriptLogo(root:String):String {
+	var scripts:Array<String> = [];
+	try {
+		var ini:String = findFile(root, "modpack.ini");
+		if (ini != null) {
+			var inRed:Bool = false;
+			for (ln in File.getContent(ini).split("\n")) {
+				var l:String = trimS(ln);
+				if (l.charAt(0) == "[") { inRed = l.indexOf("[StateRedirects") == 0; continue; }
+				if (!inRed || l == "" || l.charAt(0) == ";" || l.charAt(0) == "#") continue;
+				var eq:Int = l.indexOf("=");
+				if (eq < 0) continue;
+				var key:String = trimS(l.substr(0, eq)).toLowerCase();
+				var val:String = trimS(l.substr(eq + 1));
+				var hs:Int = val.indexOf("#");
+				if (hs > 0) val = trimS(val.substr(0, hs));
+				val = StringTools.replace(StringTools.replace(val, String.fromCharCode(34), ""), String.fromCharCode(39), "");
+				if (val == "" || val.indexOf(".") >= 0) continue;
+				if (key == "titlestate" || key == "mainmenustate") scripts.push("data/states/" + val + ".hx");
+			}
+		}
+		scripts.push("data/states/TitleState.hx");
+		scripts.push("data/states/TitleMenu.hx");
+		scripts.push("data/states/MainMenuState.hx");
+		var sd:String = root + "data/states/";
+		if (FileSystem.exists(sd) && FileSystem.isDirectory(sd)) {
+			for (e in FileSystem.readDirectory(sd)) {
+				var le:String = e.toLowerCase();
+				if (le.indexOf("title") >= 0 && le.substr(le.length - 3) == ".hx" && scripts.indexOf("data/states/" + e) < 0) scripts.push("data/states/" + e);
+			}
+		}
+	} catch (ex:Dynamic) {}
+	var dq:String = String.fromCharCode(34);
+	var sq:String = String.fromCharCode(39);
+	var re:EReg = new EReg("[" + dq + sq + "]([^" + dq + sq + "\\n]*logo[^" + dq + sq + "\\n]*)[" + dq + sq + "]", "i");
+	var seen:Array<String> = [];
+	for (rel in scripts) {
+		if (seen.indexOf(rel) >= 0) continue;
+		seen.push(rel);
+		try {
+			var fp:String = findFile(root, rel);
+			if (fp == null) continue;
+			var txt:String = File.getContent(fp);
+			var best:String = null;
+			var bestS:Int = 99;
+			var rest:String = txt;
+			while (re.match(rest)) {
+				var ref:String = re.matched(1);
+				rest = re.matchedRight();
+				var lr:String = ref.toLowerCase();
+				if (lr.indexOf("newgrounds") >= 0 || lr.indexOf("kickstarter") >= 0 || lr.indexOf(" ") >= 0 && lr.indexOf("/") < 0) continue;
+				if (lr.substr(lr.length - 4) == ".png") ref = ref.substr(0, ref.length - 4);
+				var pp:String = findFile(root, "images/" + ref + ".png");
+				if (pp == null) continue;
+				var sc:Int = logoScore(ref.substr(ref.lastIndexOf("/") + 1).toLowerCase() + ".png");
+				if (sc < bestS) { bestS = sc; best = pp; }
+			}
+			if (best != null) return best;
+		} catch (ex2:Dynamic) {}
+	}
+	return null;
+}
+
 function findLogoDeep(dir:String, depth:Int, needTitle:Bool, inT:Bool, maxDepth:Int):String {
 	if (depth > maxDepth) return null;
+	var bestF:String = null;
+	var bestSc:Int = 99;
 	var subs:Array<String> = [];
 	var subsT:Array<Bool> = [];
 	try {
@@ -637,7 +713,7 @@ function findLogoDeep(dir:String, depth:Int, needTitle:Bool, inT:Bool, maxDepth:
 		for (e in names) {
 			var low:String = e.toLowerCase();
 			var full:String = dir + e;
-			if (FileSystem.isDirectory(full)) { subs.push(full + "/"); subsT.push(inT || low.indexOf("title") >= 0); continue; }
+			if (FileSystem.isDirectory(full)) { if (LOGO_SKIP.indexOf(low) < 0) { subs.push(full + "/"); subsT.push(inT || low.indexOf("title") >= 0); } continue; }
 			if (needTitle && !inT) continue;
 			if (low.indexOf("logo") < 0 || low.substr(low.length - 4) != ".png") continue;
 			if (low.indexOf("newgrounds") >= 0 || low.indexOf("kickstarter") >= 0) continue;
@@ -645,8 +721,10 @@ function findLogoDeep(dir:String, depth:Int, needTitle:Bool, inT:Bool, maxDepth:
 			var hasSheet:Bool = false;
 			for (o in names) { var ol:String = o.toLowerCase(); if (ol == xml + ".xml" || ol == xml + ".txt" || ol == xml + ".json") hasSheet = true; }
 			if (hasSheet && !inT) continue; // en la carpeta Title se acepta el logo aunque tenga xml (se recorta el primer cuadro)
-			return full;
+			var scr:Int = logoScore(low);
+			if (scr < bestSc) { bestSc = scr; bestF = full; }
 		}
+		if (bestF != null) return bestF;
 	} catch (ex:Dynamic) {}
 	for (k in 0...subs.length) {
 		var r:String = findLogoDeep(subs[k], depth + 1, needTitle, subsT[k], maxDepth);
@@ -717,7 +795,8 @@ function loadCover(mod:String):BitmapData {
 			why = "no pude leer " + fp + " " + covErr;
 		}
 		if (bd == null) {
-			var lp:String = findLogoDeep(root + "images/", 0, true, false, 6);
+			var lp:String = scriptLogo(root);
+			if (lp == null) lp = findLogoDeep(root + "images/", 0, true, false, 6);
 			if (lp == null) lp = findLogoDeep(root, 0, true, false, 6);
 			if (lp == null) lp = findLogoDeep(root + "images/", 0, false, false, 1);
 			if (lp != null) {
@@ -1541,7 +1620,30 @@ function stageEditorRedirect() {
 	try { FlxG.switchState(Type.createInstance(Type.resolveClass("funkin.backend.scripting.ModState"), ["MiStageEditor", {stage: nm}])); } catch (ex:Dynamic) { stageRedirected = false; }
 }
 
+var wuList:Array<String> = null;
+var wuIdx:Int = 0;
+var wuFrame:Int = 0;
+function warmUp() {
+	if (pickerOn) return;
+	wuFrame++;
+	if (wuFrame < 240 || wuFrame % 20 != 0) return; // tras ~4 s de arrancar, un mod cada ~1/3 s
+	try {
+		if (wuList == null) {
+			wuList = [];
+			var mf = Type.resolveClass("funkin.backend.assets.ModsFolder");
+			var f = Reflect.field(mf, "getModsList");
+			var ml:Array<Dynamic> = f == null ? null : Reflect.callMethod(mf, f, []);
+			if (ml != null) for (m in ml) wuList.push(Std.string(m));
+		}
+		if (wuIdx >= wuList.length) return;
+		var nm:String = wuList[wuIdx++];
+		loadCover(nm);
+		modInfo(nm);
+	} catch (ex:Dynamic) { wuIdx = 99999; }
+}
+
 function onFrameInner() {
+	warmUp();
 	perfTick();
 	charEditorRedirect();
 	stageEditorRedirect();
@@ -2337,14 +2439,18 @@ function padDraw(b:Dynamic, pr:Bool) {
 	var g = b.s.graphics;
 	g.clear();
 	g.lineStyle(0, 0, 0);
-	g.beginFill(0x000000, 0.35);
-	g.drawRoundRect(0, 0, S, S, S * 0.22, S * 0.22);
+	// zona de toque un poco mas grande que el dibujo (mas facil acertar con el pulgar)
+	g.beginFill(0xFFFFFF, 0.004);
+	g.drawRect(-S * 0.06, -S * 0.06, S * 1.12, S * 1.12);
 	g.endFill();
-	g.beginFill(b.color, pr ? 0.85 : 0.4);
-	g.drawRoundRect(0, 0, S, S, S * 0.22, S * 0.22);
+	g.beginFill(0x000000, 0.4);
+	g.drawRoundRect(0, 0, S, S, S * 0.26, S * 0.26);
 	g.endFill();
-	g.lineStyle(3, b.color, 1);
-	g.drawRoundRect(0, 0, S, S, S * 0.22, S * 0.22);
+	g.beginFill(b.color, pr ? 0.9 : 0.45);
+	g.drawRoundRect(0, 0, S, S, S * 0.26, S * 0.26);
+	g.endFill();
+	g.lineStyle(pr ? 5 : 4, pr ? 0xFFFFFF : b.color, 1);
+	g.drawRoundRect(0, 0, S, S, S * 0.26, S * 0.26);
 	g.lineStyle(0, 0, 0);
 	var id:String = b.id;
 	if (isDir(id)) {
@@ -2456,16 +2562,16 @@ function buildPad() {
 	var yB:Float = scrH - m - S;
 	if (PAD_LR) {
 		// grupo 2x2: columna 1 = arriba/abajo, columna 2 = izquierda/derecha
-		addPad("U", 0x4CD137, m, yB - S - gp, S);
-		addPad("D", 0x3EE0C4, m, yB, S);
-		addPad("L", 0x4CD137, m + S + gp, yB - S - gp, S);
-		addPad("R", 0x4CD137, m + S + gp, yB, S);
+		addPad("U", 0x2AA5FF, m, yB - S - gp, S);
+		addPad("D", 0x2AA5FF, m, yB, S);
+		addPad("L", 0xFF2E40, m + S + gp, yB - S - gp, S);
+		addPad("R", 0xFF2E40, m + S + gp, yB, S);
 	} else {
-		addPad("U", 0x4CD137, m, yB - S - gp, S);
-		addPad("D", 0x3EE0C4, m, yB, S);
+		addPad("U", 0x2AA5FF, m, yB - S - gp, S);
+		addPad("D", 0x2AA5FF, m, yB, S);
 	}
 	var xr:Float = scrW - m - S;
-	addPad("A", 0xE5483A, xr, yB, S);
+	addPad("A", 0xFF2E40, xr, yB, S);
 	// en el pause: flechas arriba/abajo + A, todo a la derecha para no tapar el menu
 	for (pb in padBtns) {
 		if (pb.id == "U") { pb.px = xr - (S + gp); pb.py = yB - S - gp; }
