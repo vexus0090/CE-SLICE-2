@@ -284,6 +284,16 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 	{
 		// GLSL ES no permite valor inicial en uniforms ("uniform float x = 0.0;"): se quita para que el shader compile en Android
 		source = ~/(uniform\s+(?:lowp\s+|mediump\s+|highp\s+)?\w+\s+\w+(?:\[[^\]]*\])?)\s*=\s*[^;]+;/g.replace(source, "$1;");
+		if (!isVertex) {
+			// registro de costo del shader (para saber cuales pesan en Android)
+			try {
+				var cnt = (r:EReg) -> { var n = 0, str = source; while (r.match(str)) { n++; str = r.matchedRight(); } return n; };
+				var reads = cnt(~/texture(2D)?\s*\(/);
+				var loops = cnt(~/\b(for|while)\s*\(/);
+				var maths = cnt(~/\b(sin|cos|pow|exp|log|sqrt|atan)\s*\(/);
+				Logs.trace('[ShaderCost] ${source.length} chars | lecturas de textura: $reads | bucles: $loops | mates: $maths', VERBOSE);
+			} catch (e) {}
+		}
 		source = funkinParent.shaderPrefix + '\n' + (isVertex ? funkinParent.vertexPrefix : funkinParent.fragmentPrefix) + '\n' + source;
 		return super.__appendPrefix(source, versionNumber, versionProfile, extensions, isVertex, precisionHint);
 	}

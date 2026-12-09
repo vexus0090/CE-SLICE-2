@@ -93,7 +93,7 @@ var SORT_DEFAULT:String = "az";   // orden inicial: "az" (A-Z) | "recent" (usado
 
 // ---- SONIDOS Y VIBRACION ----
 var SOUNDS_ON:Bool = true;        // sonidos de menu (los del engine: menu/scroll, menu/confirm, menu/cancel)
-var AUTO_OPT:Bool = true;         // auto-optimizar: si los FPS caen en cancion, quita filtros/shaders y luego el suavizado
+var AUTO_OPT:Bool = false;        // auto-optimizar: si los FPS caen en cancion, quita filtros/shaders y luego el suavizado
 var HAPTICS_ON:Bool = true;       // vibracion corta (respeta la opcion de vibracion del engine)
 var SFX_VOLUME:Float = 0.8;
 
