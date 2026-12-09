@@ -1333,8 +1333,8 @@ function openGridInner(kind:String):Bool {
 // Solo se muestran los editores que tu version de Codename Engine realmente tiene.
 var EDITORS:Array<Dynamic> = [
 	{name: "Editor de charts",     cls: ["funkin.editors.charter.CharterSelection"]},
-	{name: "Editor de personajes", cls: ["funkin.editors.character.CharacterSelection"], mi: "MiCharacterEditor", miArgs: {character: ""}},
-	{name: "Editor de stages",     cls: ["funkin.editors.stage.StageSelection"], mi: "MiStageEditor", miArgs: {stage: ""}},
+	{name: "Editor de personajes", cls: ["funkin.editors.character.CharacterSelection"]},
+	{name: "Editor de stages",     cls: ["funkin.editors.stage.StageSelection"]},
 	{name: "Editor de modcharts",  cls: ["funkin.editors.modchart.ModchartSelection", "funkin.editors.ModchartEditor"]},
 	{name: "UI Debug",             cls: ["funkin.editors.ui.UIDebugState"]}
 ];

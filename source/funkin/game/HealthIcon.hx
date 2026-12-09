@@ -187,8 +187,10 @@ class HealthIcon extends FunkinSprite
 				// broken or unreadable icon, use the default one instead of crashing the whole menu
 				char = 'face';
 				curCharacter = char;
-				iconAsset = FlxG.bitmap.add(Paths.image('icons/face'));
+				try iconAsset = FlxG.bitmap.add(Paths.image('icons/face')) catch(e) {}
 			}
+			if (iconAsset == null) // ni siquiera 'face' carga: cuadro gris para no crashear
+				iconAsset = FlxG.bitmap.create(150, 150, 0xFF808080, false, "__healthicon_placeholder");
 			var assetW:Float = iconAsset.width;
 			var assetH:Float = iconAsset.height;
 

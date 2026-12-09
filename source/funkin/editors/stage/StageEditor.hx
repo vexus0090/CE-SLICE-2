@@ -81,6 +81,13 @@ class StageEditor extends UIState {
 	}
 
 	public override function create() {
+		#if mobile
+		// en movil se usa el editor tactil nuevo (script data/states/MiStageEditor.hx)
+		if (true) {
+			FlxG.switchState(new funkin.backend.scripting.ModState("MiStageEditor", {stage: __stage}));
+			return;
+		}
+		#end
 		super.create();
 
 		WindowUtils.suffix = " (" + TU.translate("editor.stage.name") + ")";

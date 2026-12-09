@@ -2059,5 +2059,10 @@ function exitEd(force:Bool) {
 		return;
 	}
 	fpsHide(false);
-	FlxG.switchState(new MainMenuState());
+	try {
+		var cs:Dynamic = Type.resolveClass("funkin.editors.character.CharacterSelection");
+		FlxG.switchState(Type.createInstance(cs, []));
+	} catch (ex:Dynamic) {
+		FlxG.switchState(new MainMenuState());
+	}
 }
