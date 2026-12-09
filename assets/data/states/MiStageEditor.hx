@@ -794,8 +794,21 @@ function makeObj(it:Dynamic) {
 			}
 		}
 	} catch (ex:Dynamic) {
+		trace("[MiStageEditor] sprite fallo: " + Std.string(ex) + " folder=" + parentFolder());
+		s = null;
+		try {
+			var im:String = parentFolder() + ns(n, "sprite", "");
+			var g:Dynamic = Paths.image(im);
+			if (g != null && Assets.exists(g)) {
+				s = new FlxSprite(0, 0);
+				s.loadGraphic(g);
+				try { var fx:Float = Std.parseFloat(ns(n, "x", "0")); var fy:Float = Std.parseFloat(ns(n, "y", "0")); s.x = fx; s.y = fy; } catch (e2:Dynamic) {}
+			}
+		} catch (e3:Dynamic) { s = null; }
+		if (s == null) {
 		s = new FlxSprite(0, 0).makeGraphic(120, 120, 0xFFFF00FF);
 		s.alpha = 0.5;
+		}
 		toast("no pude cargar " + ns(n, "sprite", ns(n, "name", "?")));
 	}
 	it.obj = s;
@@ -1726,12 +1739,7 @@ function exitEd(force:Bool) {
 		return;
 	}
 	fpsHide(false);
-	try {
-		var cs:Dynamic = Type.resolveClass("funkin.editors.stage.StageSelection");
-		FlxG.switchState(Type.createInstance(cs, []));
-	} catch (ex:Dynamic) {
-		FlxG.switchState(new MainMenuState());
-	}
+	FlxG.switchState(new MainMenuState());
 }
 
 // =====================================================================

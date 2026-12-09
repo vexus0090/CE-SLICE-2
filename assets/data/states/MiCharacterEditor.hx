@@ -474,13 +474,14 @@ function update(elapsed:Float) {
 // =====================================================================
 //  selector de personaje: el predeterminado del engine
 // =====================================================================
+var pickKeys:Array<String> = [];
 function openCharPicker() {
-	try {
-		var cs:Dynamic = Type.resolveClass("funkin.editors.character.CharacterSelection");
-		FlxG.switchState(Type.createInstance(cs, []));
-	} catch (ex:Dynamic) {
-		FlxG.switchState(new MainMenuState());
-	}
+	var l:Array<String> = [];
+	try l = Character.getList(false, false) catch (ex:Dynamic) {}
+	l.sort(function(a:String, b:String) return a < b ? -1 : (a > b ? 1 : 0));
+	pickKeys = l;
+	if (l.length == 0) toast("no hay personajes");
+	openChooser("Elige un personaje", l, function(i:Int) { openChar(pickKeys[i]); }, 3, "Salir", function() { exitEd(true); });
 }
 
 // ---- lista generica en ventana (paginada) ----
@@ -2058,10 +2059,5 @@ function exitEd(force:Bool) {
 		return;
 	}
 	fpsHide(false);
-	try {
-		var cs:Dynamic = Type.resolveClass("funkin.editors.character.CharacterSelection");
-		FlxG.switchState(Type.createInstance(cs, []));
-	} catch (ex:Dynamic) {
-		FlxG.switchState(new MainMenuState());
-	}
+	FlxG.switchState(new MainMenuState());
 }

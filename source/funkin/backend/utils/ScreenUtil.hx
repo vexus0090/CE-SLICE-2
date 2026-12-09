@@ -80,7 +80,10 @@ class ScreenUtil
 	static function onPreStateCreate(state:FlxState)
 	{
 		#if mobile
-		var want = funkin.options.Options.modMenusOriginal && (state is funkin.backend.scripting.ModState);
+		var isMs = (state is funkin.backend.scripting.ModState);
+		var ln = funkin.backend.scripting.ModState.lastName;
+		var isEd = isMs && ln != null && ln.indexOf("Mi") == 0 && ln.indexOf("Editor") > 0;
+		var want = (funkin.options.Options.modMenusOriginal && isMs) || isEd || Type.getClassName(Type.getClass(state)).indexOf("funkin.editors.") == 0;
 		if (funkin.backend.system.FunkinRatioScaleMode.forceOriginal != want)
 		{
 			funkin.backend.system.FunkinRatioScaleMode.forceOriginal = want;

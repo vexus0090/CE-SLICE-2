@@ -1049,6 +1049,14 @@ function mkSwitch(mod:Dynamic):Dynamic {
 function mkEd(c:Dynamic, a:Dynamic):Dynamic {
 	return function() { openEditor(c, a); };
 }
+function mkMi(n:String, a:Dynamic):Dynamic {
+	return function() {
+		try {
+			closePanel();
+			FlxG.switchState(Type.createInstance(Type.resolveClass("funkin.backend.scripting.ModState"), [n, a]));
+		} catch (e:Dynamic) { say("editor: " + Std.string(e)); }
+	};
+}
 function mkPicker():Dynamic {
 	return function() { openPicker(); };
 }
@@ -1136,7 +1144,7 @@ function openGridInner(kind:String):Bool {
 			if (c == null) continue;
 			var meta = edMeta(ed.name);
 			var eb:BitmapData = loadEdIcon(edIconFile(ed.name));
-			list.push({mod: null, bmp: eb, isIcon: eb != null, info: {name: ed.name, desc: meta.d}, glyph: meta.g, isCur: false, label: "Editor", sub: "Abrir editor", act: mkEd(c, ed.args == null ? [] : ed.args)});
+			list.push({mod: null, bmp: eb, isIcon: eb != null, info: {name: ed.name, desc: meta.d}, glyph: meta.g, isCur: false, label: "Editor", sub: "Abrir editor", act: ed.mi != null ? mkMi(ed.mi, ed.miArgs) : mkEd(c, ed.args == null ? [] : ed.args)});
 		}
 		if (list.length == 0)
 			list.push({mod: null, bmp: null, info: {name: "Sin editores", desc: "Tu version de Codename Engine no trae editores."}, glyph: "?", isCur: false, label: "Editor", sub: "", act: null});
@@ -1325,8 +1333,8 @@ function openGridInner(kind:String):Bool {
 // Solo se muestran los editores que tu version de Codename Engine realmente tiene.
 var EDITORS:Array<Dynamic> = [
 	{name: "Editor de charts",     cls: ["funkin.editors.charter.CharterSelection"]},
-	{name: "Editor de personajes", cls: ["funkin.editors.character.CharacterSelection"]},
-	{name: "Editor de stages",     cls: ["funkin.editors.stage.StageSelection"]},
+	{name: "Editor de personajes", cls: ["funkin.editors.character.CharacterSelection"], mi: "MiCharacterEditor", miArgs: {character: ""}},
+	{name: "Editor de stages",     cls: ["funkin.editors.stage.StageSelection"], mi: "MiStageEditor", miArgs: {stage: ""}},
 	{name: "Editor de modcharts",  cls: ["funkin.editors.modchart.ModchartSelection", "funkin.editors.ModchartEditor"]},
 	{name: "UI Debug",             cls: ["funkin.editors.ui.UIDebugState"]}
 ];
