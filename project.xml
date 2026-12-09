@@ -121,6 +121,11 @@
 	<icon path="assets/images/icon.png" size='768' unless="mobile"/>
 	<icon path="assets/images/icon.png" size='1024' unless="mobile"/>
 	<icon path="assets/images/icon64.png" if="mobile"/>
+	<!-- icono adaptativo (sin marco blanco en el icono ni en la pantalla de inicio de Android 12+) -->
+	<template path="building/android/ic_launcher.xml" rename="app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" if="android"/>
+	<template path="building/android/ic_launcher_round.xml" rename="app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml" if="android"/>
+	<template path="building/android/ic_launcher_foreground.png" rename="app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png" if="android"/>
+	<template path="building/android/ic_launcher_background.png" rename="app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png" if="android"/>
 
 	<!-- ____________________________ Window Settings ___________________________ -->
 
@@ -179,7 +184,7 @@
 	<set name="BUILD_DIR" value="export/tracy" if="TRACY"/>
 	<set name="BUILD_DIR" value="latest/" if="beta"/>
 
-	<app main="funkin.backend.system.Main" preloader="flixel.system.FlxPreloader"/>
+	<app main="funkin.backend.system.Main" preloader="funkin.backend.system.VFDPreloader"/>
 	<source name="source"/>
 
 	<!-- ____________________________ Assets Settings ___________________________ -->
