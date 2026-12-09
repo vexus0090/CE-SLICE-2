@@ -195,13 +195,16 @@ class HealthIcon extends FunkinSprite
 			var assetH:Float = iconAsset.height;
 
 			iconAmt = Math.round(assetW / assetH); // Just in case the icon is in a weird aspect ratio
+			// iconos de V-Slice: dos cuadros lado a lado que no son cuadrados (p. ej. 300x208 = 2 de 150x208)
+			var tallFrames:Bool = iconAmt < 2 && assetW >= assetH * 1.2;
+			if (tallFrames) iconAmt = 2;
 			iconSize = Math.floor(assetW / iconAmt);
 			if (iconSize * iconAmt > assetW) {
 				iconSize = Math.floor(assetW / iconAmt);
 				iconAmt = Math.floor(assetW / iconSize);
 			}
 
-			loadGraphic(iconAsset, true, Std.int(Math.min(iconSize, assetW)), Std.int(Math.min(iconSize, assetH)));
+			loadGraphic(iconAsset, true, Std.int(Math.min(iconSize, assetW)), tallFrames ? Std.int(assetH) : Std.int(Math.min(iconSize, assetH)));
 
 			animation.add(char, [for(i in 0...iconAmt) i], 0, false, isPlayer != iconIsPlayer);
 			animation.play(char);

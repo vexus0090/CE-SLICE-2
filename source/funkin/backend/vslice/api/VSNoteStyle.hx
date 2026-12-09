@@ -232,7 +232,8 @@ class VSNoteStyle {
 		addAnim(strum, "confirm", [prefixOf("noteStrumline", dir + "Confirm"), "confirm" + Dir, dir + " confirm"], 24, false);
 		if (!ok) return false;
 		var sc:Float = getStrumlineScale();
-		strum.scale.set(sc * strumScale * Flags.DEFAULT_NOTE_SCALE, sc * strumScale * Flags.DEFAULT_NOTE_SCALE);
+		// la escala del estilo de V-Slice es absoluta (igual que en las notas): no se multiplica por la de Codename (0.7)
+		strum.scale.set(sc * strumScale, sc * strumScale);
 		strum.antialiasing = prop(asset("noteStrumline"), "isPixel") != true;
 		return true;
 	}

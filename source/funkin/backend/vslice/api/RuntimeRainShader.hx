@@ -30,7 +30,7 @@ float rainLayer(vec2 uv, float cols, float speed, float tail, float seed, float 
 	float h = hash(vec2(cx, seed));
 	float on = step(h, density);
 	float width = 1.0 - smoothstep(0.0, 0.14, abs(fx - 0.5));
-	float y = fract(uv.y * (0.8 + h) + uTime * speed * (0.7 + h * 0.6) + h * 9.0);
+	float y = fract(uv.y * (0.8 + h) - uTime * speed * (0.7 + h * 0.6) + h * 9.0);
 	float streak = smoothstep(1.0 - tail, 1.0, y) * (1.0 - step(0.995, y));
 	return width * streak * on;
 }

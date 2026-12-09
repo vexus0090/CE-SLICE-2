@@ -11,6 +11,18 @@ class ScriptedCharacter extends Module {
 	public var characterId:String;
 	public var isDead:Bool = false;
 
+	/** Lo pone en true la version base de onNoteHit/onNoteMiss. Si el script la reemplaza sin llamar a `super`, el personaje no canta ni falla (ver VSliceScript.dispatchNote). */
+	public var noteHitSuper:Bool = false;
+	public var noteMissSuper:Bool = false;
+
+	override public function onNoteHit(event:ScriptEvent):Void {
+		noteHitSuper = true;
+	}
+
+	override public function onNoteMiss(event:ScriptEvent):Void {
+		noteMissSuper = true;
+	}
+
 	public function new(id:String) {
 		super('char:' + id);
 		characterId = id;

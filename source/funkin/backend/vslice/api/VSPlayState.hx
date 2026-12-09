@@ -96,7 +96,7 @@ class VSPlayState {
 	/** Los scripts de V-Slice leen `strumline.strumlineNotes` / `notes`: se exponen las flechas de Codename con esos nombres. */
 	static function wrapStrumline(sl:Dynamic):Dynamic {
 		if (sl == null) return null;
-		return {strumlineNotes: {members: sl.members.copy(), length: sl.members.length}, notes: sl.notes, noteStyle: {id: "funkin"}, strumlineScale: {x: 1.0, y: 1.0}, noteSplashes: {clear: function() {}}, noteHoldCovers: {clear: function() {}}, raw: sl, visible: sl.visible, alpha: sl.alpha};
+		return new VSStrumline(cast sl);
 	}
 
 	/** Escape hatch to reach anything not mirrored here. */
@@ -154,6 +154,27 @@ class VSStage {
 	public function getPlayer(i:Int):Character return i == 0 ? getBoyfriend() : (i == 1 ? getDad() : getGirlfriend());
 
 	var __missing:Map<String, FlxSprite> = [];
+
+	/** `stage.characters` de V-Slice (mapa id -> personaje). Los scripts lo recorren para teñir/mover a todos. */
+	public var characters(get, never):Map<String, Character>;
+	function get_characters():Map<String, Character> {
+		var m:Map<String, Character> = [];
+		var ps = PlayState.instance;
+		if (ps == null) return m;
+		if (ps.boyfriend != null) m.set("bf", ps.boyfriend);
+		if (ps.dad != null) m.set("dad", ps.dad);
+		if (ps.gf != null) m.set("gf", ps.gf);
+		try {
+			var i:Int = 0;
+			for (sl in ps.strumLines.members) for (c in sl.characters) {
+				if (c == null) continue;
+				var dup:Bool = false;
+				for (o in m) if (o == c) { dup = true; break; }
+				if (!dup) m.set("extra" + (i++), c);
+			}
+		} catch (e:Dynamic) {}
+		return m;
+	}
 
 	/** Props que agregan los scripts (`stage.namedProps.set(...)`). */
 	public var namedProps:Map<String, FlxSprite> = [];

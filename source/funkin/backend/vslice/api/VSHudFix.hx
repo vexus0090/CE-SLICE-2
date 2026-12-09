@@ -37,7 +37,8 @@ class VSHudFix {
 		try {
 			var ps:PlayState = PlayState.instance;
 			if (ps == null || ps.camHUD == null || !ps.camHUD.downscroll) return;
-			var cams:Array<Dynamic> = Reflect.field(o, "cameras");
+			// `cameras` es una propiedad con getter: Reflect.field no la devuelve en C++, hay que usar getProperty
+			var cams:Array<Dynamic> = Reflect.getProperty(o, "cameras");
 			if (cams == null || cams.indexOf(ps.camHUD) < 0) return;
 			if (ps.camHUD.noFlip == null) ps.camHUD.noFlip = [];
 			if (ps.camHUD.noFlip.indexOf(o) < 0) ps.camHUD.noFlip.push(o);

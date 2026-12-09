@@ -186,7 +186,28 @@ class VSliceScript extends Script {
 		var cn:Dynamic = e == null ? null : Reflect.field(e, "note");
 		if (cn != null && Reflect.field(cn, "isSustainNote") == true) return;
 		var ev = noteEvent(type, e);
+		// los scripts de personaje de V-Slice pueden anular el canto sin llamar a `super.onNoteHit` (p. ej. notas "GF Sing"): se detecta aqui
+		var charFlag:String = handler == "onNoteHit" ? "noteHitSuper" : (handler == "onNoteMiss" ? "noteMissSuper" : null);
+		var charMods:Array<Dynamic> = [];
+		if (charFlag != null) {
+			for (m in modules) {
+				if (fieldOf(m, "characterId") == null || fieldOf(m, "active") == false || !songMatches(m)) continue;
+				try { cast(m, IHScriptCustomClassBehaviour).hset(charFlag, false); charMods.push(m); } catch (ex) {}
+			}
+		}
 		broadcast(handler, ev);
+		if (charMods.length > 0) {
+			try {
+				var skip:Array<String> = [];
+				for (m in charMods) if (fieldOf(m, charFlag) == false) skip.push(Std.string(fieldOf(m, "characterId")));
+				var chars:Array<Dynamic> = skip.length == 0 ? null : Reflect.getProperty(e, "characters");
+				if (chars != null) {
+					// la lista de la strumline se comparte: se asigna una copia sin esos personajes
+					var keep:Array<Dynamic> = [for (c in chars) if (skip.indexOf(Std.string(Reflect.getProperty(c, "curCharacter"))) < 0) c];
+					if (keep.length != chars.length) Reflect.setProperty(e, "characters", keep);
+				}
+			} catch (ex) {}
+		}
 		var kind:String = ev.note == null ? null : ev.note.kind;
 		if (kind != null && noteKinds.exists(kind)) invoke(noteKinds.get(kind), handler, [ev]);
 		finish(ev, e);
