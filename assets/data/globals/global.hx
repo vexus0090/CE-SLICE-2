@@ -167,7 +167,8 @@ function setDefs():Array<Dynamic> {
 		{key: "dot", glyph: "PT", name: "Punto tactil", desc: "El punto morado que sigue tu dedo o tu mouse."},
 		{key: "tab", glyph: "TAB", name: "Pestana transparente", desc: "La pestana de mods se ve transparente si no la tocas."},
 		{key: "sfx", glyph: "SFX", name: "Sonidos del selector", desc: "Sonidos al mover y elegir en este selector."},
-		{key: "hap", glyph: "VIB", name: "Vibracion", desc: "Vibracion corta al tocar (solo celular)."}
+		{key: "hap", glyph: "VIB", name: "Vibracion", desc: "Vibracion corta al tocar (solo celular)."},
+		{key: "perf", glyph: "RND", name: "Modo rendimiento", desc: "Sin suavizado, sin shaders en cancion y menos memoria: mas FPS en celulares flojos. Puede cambiar el aspecto de algunos mods."}
 	];
 }
 
@@ -177,6 +178,7 @@ function setGet(k:String):Bool {
 	if (k == "dot") return dotUser;
 	if (k == "tab") return TAB_AUTOHIDE;
 	if (k == "sfx") return SOUNDS_ON;
+	if (k == "perf") return perfOn();
 	return HAPTICS_ON;
 }
 
@@ -186,8 +188,45 @@ function setPut(k:String, v:Bool) {
 	else if (k == "dot") { dotUser = v; try { if (dot != null) dot.visible = v; } catch (ex:Dynamic) {} }
 	else if (k == "tab") { TAB_AUTOHIDE = v; }
 	else if (k == "sfx") { SOUNDS_ON = v; }
+	else if (k == "perf") { perfPut(v); }
 	else { HAPTICS_ON = v; }
 	saveSettings();
+}
+
+function perfCls():Dynamic { return Type.resolveClass("funkin.options.Options"); }
+function perfOn():Bool {
+	try { return Reflect.field(perfCls(), "quality") == 0; } catch (ex:Dynamic) {}
+	return false;
+}
+function perfPut(v:Bool) {
+	try {
+		var o:Dynamic = perfCls();
+		Reflect.setField(o, "quality", v ? 0 : 1);
+		Reflect.callMethod(o, Reflect.field(o, "applyQuality"), []);
+		Reflect.callMethod(o, Reflect.field(o, "save"), []);
+	} catch (ex:Dynamic) { say("rendimiento: " + Std.string(ex)); }
+}
+
+// registro de rendimiento: cada 5 s deja en el log FPS medios, peor cuadro y estado actual
+var pfLast:Int = 0;
+var pfFrames:Int = 0;
+var pfWorst:Int = 0;
+var pfPrevT:Int = 0;
+function perfTick() {
+	var t:Int = Lib.getTimer();
+	if (pfPrevT > 0) { var d:Int = t - pfPrevT; if (d > pfWorst) pfWorst = d; }
+	pfPrevT = t;
+	pfFrames++;
+	if (pfLast == 0) { pfLast = t; return; }
+	if (t - pfLast >= 5000) {
+		var st:String = "?";
+		try st = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+		var mem:Int = 0;
+		try mem = Std.int(openfl.system.System.totalMemory / 1048576) catch (ex:Dynamic) {}
+		var fps:Float = Math.round(pfFrames * 10000 / (t - pfLast)) / 10;
+		trace("[Perf] " + fps + " fps | peor cuadro " + pfWorst + " ms | " + mem + " MB | " + st);
+		pfLast = t; pfFrames = 0; pfWorst = 0;
+	}
 }
 
 function mkSetAct(k:String):Dynamic {
@@ -1428,6 +1467,7 @@ function stageEditorRedirect() {
 }
 
 function onFrameInner() {
+	perfTick();
 	charEditorRedirect();
 	stageEditorRedirect();
 	if (btn == null) return;
