@@ -220,6 +220,9 @@ class Note extends FlxSprite
 		}
 	}
 
+	/** Pixeles extra que se alarga cada pieza de hold para que no se vea separada del end. */
+	public static var JOIN_PX:Float = 2;
+
 	public var lastScrollSpeed:Null<Float> = null;
 	public var gapFix:SingleOrFloat = 0;
 	public var useAntialiasingFix(get, set):Bool;
@@ -329,8 +332,14 @@ class Note extends FlxSprite
 			if (nextSustain != null) {
 				scale.y = (sustainLength * 0.45 * Math.abs(scrollSpeed)) / frameHeight;
 				updateHitbox();
-				scale.y += gapFix / frameHeight;
+				// JOIN_PX: se alarga un poco la pieza para que quede pegada a la siguiente (sin rayita entre el hold y el end)
+				scale.y += gapFix / frameHeight + JOIN_PX / frameHeight;
 			}
+		}
+		// la punta (end) siempre proporcional: si el ancho cambio (flechas chicas del oponente) el alto se ajusta igual
+		if (nextSustain == null && isSustainNote && scale.y != scale.x) {
+			scale.y = scale.x;
+			updateHitbox();
 		}
 
 		updateSustainClip();

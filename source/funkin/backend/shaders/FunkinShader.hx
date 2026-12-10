@@ -294,6 +294,7 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 				Logs.trace('[ShaderCost] ${source.length} chars | lecturas de textura: $reads | bucles: $loops | mates: $maths', VERBOSE);
 			} catch (e) {}
 		}
+		if (!isVertex) source = ShaderLite.apply(source);
 		source = funkinParent.shaderPrefix + '\n' + (isVertex ? funkinParent.vertexPrefix : funkinParent.fragmentPrefix) + '\n' + source;
 		return super.__appendPrefix(source, versionNumber, versionProfile, extensions, isVertex, precisionHint);
 	}
