@@ -954,7 +954,9 @@ function makeArrow(dir:Int):Sprite {
 }
 
 function tileShown(i:Int):Bool {
-	return i >= sel && i - sel <= VISIBLE_RIGHT;
+	var d:Int = i - sel;
+	if (d < 0) d = -d;
+	return d <= VISIBLE_RIGHT;
 }
 
 var pXS:Float = 0;
@@ -963,14 +965,15 @@ var pXS:Float = 0;
 function layoutTargets() {
 	var T:Float = pT;
 	var N:Int = VISIBLE_RIGHT;
-	var gap:Float = TILE_GAP * pU * 0.5;
+	var gap:Float = TILE_GAP * pU * 0.6;
 	var selW:Float = T * SEL_SCALE;
-	var zoneW:Float = pW * 0.46 - pX0;
+	var cx:Float = pW / 2;
 	var sideW:Float = 0;
 	for (k in 1...N + 1) sideW += T * Math.max(0.4, 1 - 0.14 * k) + gap;
+	var zoneW:Float = pW / 2 - selW / 2 - 30 * pU;
 	var f:Float = 1;
-	if (selW + sideW > zoneW) f = Math.max(0.35, (zoneW - selW) / sideW);
-	pXS = pX0;
+	if (sideW > zoneW) f = Math.max(0.35, zoneW / sideW);
+	pXS = cx - selW / 2;
 	var selH:Float = T * SEL_SCALE;
 	for (i in 0...tiles.length) {
 		var t = tiles[i];
@@ -984,8 +987,8 @@ function layoutTargets() {
 			var w:Float = T * Math.max(0.4, 1 - 0.14 * kk);
 			t.ts = w / T;
 			if (d > 0) t.tx = pXS + selW + gap * f + off;
-			else t.tx = pX0 - w - 40 * pU; // a la izquierda no se ve nada
-			t.ty = pY0 + (selH - w) / 2 + kk * T * 0.2;
+			else t.tx = pXS - gap * f - off - w;
+			t.ty = pY0 + (selH - w) / 2;
 		}
 		if (t.first) { t.x = t.tx; t.y = t.ty; t.sc = t.ts; t.first = false; }
 	}
@@ -996,7 +999,7 @@ function layoutTargets() {
 		order.sort(function(p:Int, q:Int):Int { return Std.int(Math.abs(q - sel) - Math.abs(p - sel)); });
 		for (i in order) { if (tiles[i].s.parent == panel) panel.addChild(tiles[i].s); }
 	} catch (ex:Dynamic) {}
-	if (lblTf != null) lblTf.x = pXS;
+	if (lblTf != null) { lblTf.x = pXS - 60 * pU; lblTf.width = selW + 120 * pU; }
 }
 
 function drawHeroIcon(it:Dynamic, f:Int) {
@@ -1008,13 +1011,13 @@ function drawHeroIcon(it:Dynamic, f:Int) {
 	var nf:Int = itFrames(it);
 	var fw:Float = bd.width / nf;
 	var small:Bool = it.mod != null;
-	var bw:Float = pW * (small ? 0.38 : 0.5);
-	var bh:Float = pV * (small ? 0.55 : 0.9);
-	var hk:Float = Math.min(small ? 2.5 : 4, Math.min(bw / fw, bh / bd.height));
+	var bw:Float = pW * 0.3;
+	var bh:Float = pV * 0.17;
+	var hk:Float = Math.min(small ? 2.5 : 3, Math.min(bw / fw, bh / bd.height));
 	var hw:Float = fw * hk;
 	var hh:Float = bd.height * hk;
-	var hx:Float = pW * (small ? 0.54 : 0.48) + (bw - hw) / 2;
-	var hy:Float = pOff + pV * (small ? 0.12 : 0.06) + (bh - hh) / 2;
+	var hx:Float = (pW - hw) / 2;
+	var hy:Float = pOff + pV * 0.19 + (bh - hh) / 2;
 	var hm = new Matrix();
 	hm.scale(hk, hk);
 	hm.translate(hx - f * fw * hk, hy);
@@ -1061,6 +1064,13 @@ function refreshHero() {
 		g.drawRect(0, pH * 0.35 + j * pH * 0.065, pW, pHx);
 		g.endFill();
 	}
+	// franja oscura detras del carrusel
+	g.beginFill(0x000000, 0.38);
+	g.drawRect(0, pY0 - 26 * pU, pW, pT * SEL_SCALE + 92 * pU);
+	g.endFill();
+	g.beginFill(0x7FD6FF, 0.55);
+	g.drawRect(0, pY0 - 26 * pU, pW, 3 * pU);
+	g.endFill();
 	drawHeroIcon(it, 0);
 	animIdx = 0;
 	animStart = Lib.getTimer();
@@ -1209,9 +1219,9 @@ function pickFrameInner() {
 		subTf.alpha = te;
 		dscTf.alpha = te;
 		var dx:Float = (1 - te) * 36 * pU;
-		ttlTf.x = pX0 + dx;
-		subTf.x = pX0 + dx * 1.3;
-		dscTf.x = pX0 + dx * 1.6;
+		ttlTf.x = pW * 0.12 + dx;
+		subTf.x = pW * 0.12 + dx * 1.3;
+		dscTf.x = pW * 0.12 + dx * 1.6;
 	}
 	if (heroA < 1) {
 		heroA = Math.min(1, heroA + 0.07);
@@ -1420,7 +1430,7 @@ function openGridInner(kind:String):Bool {
 
 	pT = TILE_SIZE > 0 ? TILE_SIZE * pU : pV * 0.17;
 	pX0 = pW * 0.07;
-	pY0 = pOff + pV * 0.2;
+	pY0 = pOff + pV * 0.64;
 
 	// barra de arriba: "Mods" | "Editores" (la activa va en blanco y subrayada)
 	var tabY:Float = pOff + pV * 0.11;
@@ -1499,30 +1509,30 @@ function openGridInner(kind:String):Bool {
 	panel.addChild(arrL);
 	tiles = [];
 
-	lblTf = makeTf("", fs(22), 0xDDE3F2, false, pT * SEL_SCALE + 120 * pU, false);
+	lblTf = makeTf("", fs(22), 0xDDE3F2, false, pT * SEL_SCALE + 120 * pU, true);
 	lblTf.x = pX0;
 	lblTf.y = pY0 + pT * SEL_SCALE + 10 * pU;
 	panel.addChild(lblTf);
 
-	ttlTf = makeTf("", fs(48), 0xFFFFFF, false, pW * 0.6, false);
-	ttlTf.x = pX0;
-	ttlTf.y = (pOff + pV * 0.55);
+	ttlTf = makeTf("", fs(44), 0xFFFFFF, true, pW * 0.76, true);
+	ttlTf.x = pW * 0.12;
+	ttlTf.y = (pOff + pV * 0.37);
 	panel.addChild(ttlTf);
-	subTf = makeTf("", fs(22), 0x9FB0D6, false, pW * 0.6, false);
-	subTf.x = pX0;
-	subTf.y = (pOff + pV * 0.55) + 66 * pU;
+	subTf = makeTf("", fs(22), 0x7FD6FF, false, pW * 0.76, true);
+	subTf.x = pW * 0.12;
+	subTf.y = (pOff + pV * 0.37) + 62 * pU;
 	panel.addChild(subTf);
-	dscTf = makeTf("", fs(22), 0xC9D2E8, false, pW * 0.5, false);
+	dscTf = makeTf("", fs(21), 0xC9D2E8, false, pW * 0.76, true);
 	dscTf.height = 70 * pU;
-	dscTf.x = pX0;
-	dscTf.y = (pOff + pV * 0.55) + 100 * pU;
+	dscTf.x = pW * 0.12;
+	dscTf.y = (pOff + pV * 0.37) + 94 * pU;
 	panel.addChild(dscTf);
 
 	// ayuda
 	var hw:Float = Math.min(pW * 0.7, 760 * pU);
-	var hint = makeTf("Toca para abrir   |   desliza para mover   |   toca la pestana para cerrar", fs(18), 0x7C88A6, false, hw, true);
+	var hint = makeTf("Toca para abrir   |   desliza para mover   |   toca la pestana para cerrar", fs(16), 0x7C88A6, false, hw, true);
 	hint.x = (pW - hw) / 2;
-	hint.y = pV - 44 * pU;
+	hint.y = pV - 30 * pU;
 	panel.addChild(hint);
 
 	rebuildTiles();
@@ -2613,7 +2623,6 @@ function buildPad() {
 	gestInstall();
 }
 
-// los botones solo salen en menus y freeplay (no en editores, opciones, titulo ni dentro de una cancion)
 function openGB() {
 	try { closePanel(); } catch (ex:Dynamic) {}
 	try {
@@ -2622,6 +2631,7 @@ function openGB() {
 	} catch (ex:Dynamic) { trace("[GB] no se pudo abrir GBBrowser: " + Std.string(ex)); }
 }
 
+// los botones solo salen en menus y freeplay (no en editores, opciones, titulo ni dentro de una cancion)
 function padStateOk():Bool {
 	var cn:String = "";
 	try cn = Type.getClassName(Type.getClass(FlxG.state)).toLowerCase() catch (ex:Dynamic) {}
@@ -2631,7 +2641,10 @@ function padStateOk():Bool {
 		if (ms != null && Std.isOfType(FlxG.state, ms)) ln = Std.string(Reflect.getProperty(ms, "lastName")).toLowerCase();
 	} catch (ex:Dynamic) {}
 	var all:String = cn + "|" + ln;
-	for (bad in ["editor", "option", "playstate", "title", "chart", "ajuste", "setting", "gbbrowser"]) { if (all.indexOf(bad) >= 0) return false; }
+	for (bad in ["editor", "option", "title", "chart", "ajuste", "setting", "gbbrowser"]) { if (all.indexOf(bad) >= 0) return false; }
+	// PlayState de verdad (la cancion), pero NO "FreeplayState" ni otros menus que terminan en "playstate"
+	if (cn == "funkin.game.playstate" || ln == "playstate" || ln == "vsplaystate" || cn.indexOf("funkin.game.playstate") == 0) return false;
+	if (cn.length >= 9 && cn.substr(cn.length - 9) == "playstate" && cn.indexOf("freeplay") < 0) return false;
 	for (ok in ["menu", "freeplay", "story", "credits", "mods"]) { if (all.indexOf(ok) >= 0) return true; }
 	return isCustomState();
 }
