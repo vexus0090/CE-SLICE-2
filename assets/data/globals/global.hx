@@ -456,6 +456,7 @@ var clkTf:TextField = null;
 var tabModsTf:TextField = null;
 var tabEdTf:TextField = null;
 var tabSetTf:TextField = null;
+var tabDlTf:TextField = null;
 var pW:Float = 0;
 var pH:Float = 0;
 var pT:Float = 0;
@@ -1113,9 +1114,10 @@ function pickKey(e:Dynamic) {
 function tapAt(x:Float, y:Float) {
 	if (searchPop != null) { popTap(x, y); return; }
 	if (y < pY0 - 10 * pU) {
-		if (tabSetTf != null && x >= tabSetTf.x - 10 && x <= tabSetTf.x + 170 * pU) { if (gridKind != "settings") { sfx(0); openGrid("settings"); } return; }
-		if (tabEdTf != null && x >= tabEdTf.x - 10 && x <= tabEdTf.x + 190 * pU) { if (gridKind != "editors") { sfx(0); openEditors(); } return; }
-		if (tabModsTf != null && x >= tabModsTf.x - 10 && x <= tabModsTf.x + 130 * pU) { if (gridKind != "mods") { sfx(0); openList(); } return; }
+		if (tabDlTf != null && x >= tabDlTf.x - 10 && x <= tabDlTf.x + 190 * pU) { sfx(0); openGB(); return; }
+		if (tabSetTf != null && x >= tabSetTf.x - 10 && x <= tabSetTf.x + 150 * pU) { if (gridKind != "settings") { sfx(0); openGrid("settings"); } return; }
+		if (tabEdTf != null && x >= tabEdTf.x - 10 && x <= tabEdTf.x + 130 * pU) { if (gridKind != "editors") { sfx(0); openEditors(); } return; }
+		if (tabModsTf != null && x >= tabModsTf.x - 10 && x <= tabModsTf.x + 110 * pU) { if (gridKind != "mods") { sfx(0); openList(); } return; }
 		if (gridKind == "mods") {
 			if (inRect(x, y, sortRect)) { cycleSort(); return; }
 			if (inRect(x, y, searchRect)) {
@@ -1430,21 +1432,26 @@ function openGridInner(kind:String):Bool {
 	var onEd:Bool = kind == "editors";
 	var onSet:Bool = kind == "settings";
 	tabEdTf = makeTf("Editores", fs(30), onEd ? 0xFFFFFF : 0x8A93A8, onEd, 200 * pU, false);
-	tabEdTf.x = pX0 + 150 * pU;
+	tabEdTf.x = pX0 + 120 * pU;
 	tabEdTf.y = tabY;
 	panel.addChild(tabEdTf);
 	tabSetTf = makeTf("Ajustes", fs(30), onSet ? 0xFFFFFF : 0x8A93A8, onSet, 170 * pU, false);
-	tabSetTf.x = pX0 + 360 * pU;
+	tabSetTf.x = pX0 + 270 * pU;
 	tabSetTf.y = tabY;
 	panel.addChild(tabSetTf);
+	tabDlTf = makeTf("Descargar", fs(30), 0x7FD6FF, false, 200 * pU, false);
+	tabDlTf.x = pX0 + 410 * pU;
+	tabDlTf.y = tabY;
+	panel.addChild(tabDlTf);
 	panel.graphics.beginFill(0xFFFFFF, 1);
 	if (onMods) panel.graphics.drawRect(pX0 + 2, tabY + 44 * pU, 76 * pU, 4 * pU);
-	else if (onEd) panel.graphics.drawRect(pX0 + 150 * pU + 2, tabY + 44 * pU, 110 * pU, 4 * pU);
-	else panel.graphics.drawRect(pX0 + 360 * pU + 2, tabY + 44 * pU, 100 * pU, 4 * pU);
+	else if (onEd) panel.graphics.drawRect(pX0 + 120 * pU + 2, tabY + 44 * pU, 110 * pU, 4 * pU);
+	else panel.graphics.drawRect(pX0 + 270 * pU + 2, tabY + 44 * pU, 100 * pU, 4 * pU);
 	panel.graphics.endFill();
-	tabRect(pX0 - 20 * pU, tabY - 20 * pU, 160 * pU, function() { if (gridKind != "mods") { sfx(0); openList(); } });
-	tabRect(pX0 + 140 * pU, tabY - 20 * pU, 210 * pU, function() { if (gridKind != "editors") { sfx(0); openEditors(); } });
-	tabRect(pX0 + 350 * pU, tabY - 20 * pU, 210 * pU, function() { if (gridKind != "settings") { sfx(0); openGrid("settings"); } });
+	tabRect(pX0 - 20 * pU, tabY - 20 * pU, 130 * pU, function() { if (gridKind != "mods") { sfx(0); openList(); } });
+	tabRect(pX0 + 110 * pU, tabY - 20 * pU, 150 * pU, function() { if (gridKind != "editors") { sfx(0); openEditors(); } });
+	tabRect(pX0 + 260 * pU, tabY - 20 * pU, 140 * pU, function() { if (gridKind != "settings") { sfx(0); openGrid("settings"); } });
+	tabRect(pX0 + 400 * pU, tabY - 20 * pU, 210 * pU, function() { sfx(0); openGB(); });
 	if (SHOW_CLOCK) {
 		clkTf = makeTf("", fs(30), 0xFFFFFF, false, 130 * pU, false);
 		clkTf.x = pW - pW * 0.06 - 90 * pU;
@@ -1458,8 +1465,8 @@ function openGridInner(kind:String):Bool {
 	sortRect = null;
 	searchRect = null;
 	if (onMods) {
-		var cw1:Float = 210 * pU;
-		var cw2:Float = 230 * pU;
+		var cw1:Float = 160 * pU;
+		var cw2:Float = 190 * pU;
 		var chh:Float = 44 * pU;
 		var cxr:Float = pW - pW * 0.06 - 90 * pU;
 		var x2:Float = cxr - 24 * pU - cw2;
@@ -1696,7 +1703,7 @@ function onFrameInner() {
 		// en Mi Stage Editor el boton taparia la barra de arriba
 		try {
 			var ms = Type.resolveClass("funkin.backend.scripting.ModState");
-			if (ms != null && Std.isOfType(FlxG.state, ms) && (Reflect.getProperty(ms, "lastName") == "MiStageEditor" || Reflect.getProperty(ms, "lastName") == "MiStageEditor2" || Reflect.getProperty(ms, "lastName") == "MiCharacterEditor")) show = false;
+			if (ms != null && Std.isOfType(FlxG.state, ms) && (Reflect.getProperty(ms, "lastName") == "MiStageEditor" || Reflect.getProperty(ms, "lastName") == "MiStageEditor2" || Reflect.getProperty(ms, "lastName") == "MiCharacterEditor" || Reflect.getProperty(ms, "lastName") == "GBBrowser")) show = false;
 		} catch (ex:Dynamic) {}
 		showBase = show;
 	}
@@ -2607,6 +2614,14 @@ function buildPad() {
 }
 
 // los botones solo salen en menus y freeplay (no en editores, opciones, titulo ni dentro de una cancion)
+function openGB() {
+	try { closePanel(); } catch (ex:Dynamic) {}
+	try {
+		var ms:Dynamic = Type.resolveClass("funkin.backend.scripting.ModState");
+		FlxG.switchState(Type.createInstance(ms, ["GBBrowser"]));
+	} catch (ex:Dynamic) { trace("[GB] no se pudo abrir GBBrowser: " + Std.string(ex)); }
+}
+
 function padStateOk():Bool {
 	var cn:String = "";
 	try cn = Type.getClassName(Type.getClass(FlxG.state)).toLowerCase() catch (ex:Dynamic) {}
@@ -2616,7 +2631,7 @@ function padStateOk():Bool {
 		if (ms != null && Std.isOfType(FlxG.state, ms)) ln = Std.string(Reflect.getProperty(ms, "lastName")).toLowerCase();
 	} catch (ex:Dynamic) {}
 	var all:String = cn + "|" + ln;
-	for (bad in ["editor", "option", "playstate", "title", "chart", "ajuste", "setting"]) { if (all.indexOf(bad) >= 0) return false; }
+	for (bad in ["editor", "option", "playstate", "title", "chart", "ajuste", "setting", "gbbrowser"]) { if (all.indexOf(bad) >= 0) return false; }
 	for (ok in ["menu", "freeplay", "story", "credits", "mods"]) { if (all.indexOf(ok) >= 0) return true; }
 	return isCustomState();
 }
