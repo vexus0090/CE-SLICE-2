@@ -288,7 +288,138 @@ function autoOptTick() {
 
 var padDiag:String = "";
 
+
+// =====================================================================
+//  Volumen estilo V-Slice (MultiSlice): se muestra cuando cambia el volumen del telefono (botones fisicos)
+// =====================================================================
+var volAm:Dynamic = null;
+var volGet:Dynamic = null;
+var volMaxF:Dynamic = null;
+var volInitTried:Bool = false;
+var volMax:Int = 15;
+var volLast:Int = -1;
+var volAcc:Float = 0;
+var volLastT:Int = 0;
+var volSpr:Sprite = null;
+var volBars:Bitmap = null;
+var volBox:Bitmap = null;
+var volBarsBd:Array<Dynamic> = [];
+var volShowT:Float = 0;
+var volY:Float = -400;
+var volBoxW:Float = 260;
+var volBoxH:Float = 146;
+
+function volInit() {
+	if (volInitTried) return;
+	volInitTried = true;
+	try {
+		var J:Dynamic = Type.resolveClass("lime.system.JNI");
+		if (J == null) return;
+		var csm:Dynamic = Reflect.field(J, "createStaticMethod");
+		var cmm:Dynamic = Reflect.field(J, "createMemberMethod");
+		var ctx:Dynamic = null;
+		for (cn in ["org/libsdl/app/SDLActivity", "org/haxe/lime/GameActivity"]) {
+			if (ctx != null) break;
+			try {
+				var gc:Dynamic = Reflect.callMethod(J, csm, [cn, "getContext", "()Landroid/content/Context;", false, true]);
+				if (gc != null) ctx = Reflect.callMethod(null, gc, []);
+			} catch (ex:Dynamic) {}
+		}
+		if (ctx == null) { trace("[Volumen] sin contexto de Android (no se puede leer el volumen)"); return; }
+		var gss:Dynamic = Reflect.callMethod(J, cmm, ["android/content/Context", "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", false, true]);
+		volAm = Reflect.callMethod(null, gss, [ctx, "audio"]);
+		volGet = Reflect.callMethod(J, cmm, ["android/media/AudioManager", "getStreamVolume", "(I)I", false, true]);
+		volMaxF = Reflect.callMethod(J, cmm, ["android/media/AudioManager", "getStreamMaxVolume", "(I)I", false, true]);
+		if (volAm == null || volGet == null || volMaxF == null) { volAm = null; trace("[Volumen] AudioManager no disponible"); return; }
+		volMax = Std.int(Reflect.callMethod(null, volMaxF, [volAm, 3]));
+		if (volMax < 1) volMax = 15;
+		volLast = Std.int(Reflect.callMethod(null, volGet, [volAm, 3]));
+		trace("[Volumen] listo: " + volLast + "/" + volMax);
+	} catch (ex:Dynamic) { volAm = null; trace("[Volumen] no se pudo iniciar: " + Std.string(ex)); }
+}
+
+function volBuild() {
+	if (volSpr != null) return;
+	try {
+		var bx:BitmapData = Assets.getBitmapData(Paths.image("soundtray/volume-box"));
+		for (i in 1...11) {
+			var n:String = i < 10 ? "0" + i : "" + i;
+			volBarsBd.push(Assets.getBitmapData(Paths.image("soundtray/bars-" + n)));
+		}
+		volSpr = new Sprite();
+		volSpr.mouseEnabled = false;
+		volSpr.mouseChildren = false;
+		volBoxW = bx.width;
+		volBoxH = bx.height;
+		volBox = new Bitmap(bx);
+		volBox.smoothing = true;
+		volSpr.addChild(volBox);
+		volBars = new Bitmap(volBarsBd[0]);
+		volBars.smoothing = true;
+		volBars.x = (volBoxW - volBarsBd[0].width) / 2;
+		volBars.y = volBoxH - volBarsBd[0].height - 2;
+		volSpr.addChild(volBars);
+		volSpr.visible = false;
+		FlxG.stage.addChild(volSpr);
+	} catch (ex:Dynamic) { volSpr = null; volInitTried = true; volAm = null; trace("[Volumen] faltan imagenes del volumen: " + Std.string(ex)); }
+}
+
+function volShow(v:Int, up:Bool) {
+	volBuild();
+	if (volSpr == null) return;
+	var lvl:Int = Math.round(v * 10 / volMax);
+	if (v > 0 && lvl < 1) lvl = 1;
+	volBars.visible = lvl > 0;
+	if (lvl > 0) volBars.bitmapData = volBarsBd[lvl - 1];
+	volBars.x = (volBoxW - volBarsBd[0].width) / 2;
+	volShowT = 1.6;
+	volSpr.visible = true;
+	try {
+		var snd:String = v >= volMax ? "soundtray/volume-max" : (up ? "soundtray/volume-up" : "soundtray/volume-down");
+		FlxG.sound.play(Paths.sound(snd), 0.7);
+	} catch (ex:Dynamic) {}
+}
+
+function volLayout() {
+	if (volSpr == null) return;
+	var sh:Float = FlxG.stage.stageHeight;
+	var k:Float = sh / 720 * 0.75;
+	volSpr.scaleX = volSpr.scaleY = k;
+	volSpr.x = (FlxG.stage.stageWidth - volBoxW * k) / 2;
+}
+
+function volTick() {
+	var t:Int = Lib.getTimer();
+	var dt:Float = volLastT == 0 ? 0 : (t - volLastT) / 1000;
+	volLastT = t;
+	if (dt > 0.5) dt = 0.5;
+	volInit();
+	if (volSpr != null) {
+		volLayout();
+		var target:Float = volShowT > 0 ? 8 : -(volBoxH * volSpr.scaleY) - 20;
+		volY += (target - volY) * Math.min(1, dt * 14);
+		volSpr.y = volY;
+		if (volShowT > 0) { volShowT -= dt; if (volShowT <= 0) volShowT = 0; }
+		else if (volY < -(volBoxH * volSpr.scaleY)) volSpr.visible = false;
+		// siempre por encima del resto
+		if (FlxG.stage.getChildIndex(volSpr) != FlxG.stage.numChildren - 1) FlxG.stage.setChildIndex(volSpr, FlxG.stage.numChildren - 1);
+	}
+	if (volAm == null) return;
+	volAcc += dt;
+	if (volAcc < 0.1) return;
+	volAcc = 0;
+	var v:Int = volLast;
+	try v = Std.int(Reflect.callMethod(null, volGet, [volAm, 3])) catch (ex:Dynamic) { volAm = null; return; }
+	if (v != volLast) {
+		var up:Bool = v > volLast;
+		volLast = v;
+		volShow(v, up);
+	}
+}
+
+
 function perfTick() {
+	try volTick() catch (ex:Dynamic) {}
 	try autoOptTick() catch (ex:Dynamic) {}
 	var t:Int = Lib.getTimer();
 	if (pfPrevT > 0) { var d:Int = t - pfPrevT; if (d > pfWorst) pfWorst = d; }
