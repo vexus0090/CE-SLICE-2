@@ -218,11 +218,28 @@ class StrumLine extends FlxTypedGroup<Strum> {
 	**/
 	public inline function updateNotes() {
 		__updateNote_songPos = Conductor.songPosition;
+		updateLagGrace();
 		if(__updateNote_event == null) {
 			if (PlayState.instance != null) __updateNote_event = PlayState.instance.__updateNote_event;
 			else __updateNote_event = EventManager.get(NoteUpdateEvent);
 		}
 		notes.forEach(updateNote);
+	}
+
+	/**
+	 * Perdon de lag: si el juego se congela un instante (un pico de lag), las notas que pasaron justo en ese
+	 * momento siguen pudiendose golpear unos milisegundos mas, en vez de contar como falladas.
+	 */
+	public static var LAG_FORGIVE:Bool = true;
+	public static var lagGrace:Float = 0;
+	static var __lagTick:Int = -1;
+	static inline function updateLagGrace():Void {
+		var tk:Int = FlxG.game.ticks;
+		if (tk == __lagTick) return; // una vez por cuadro
+		var dt:Int = __lagTick < 0 ? 0 : tk - __lagTick;
+		__lagTick = tk;
+		if (dt > 70 && dt < 3000) lagGrace = Math.min(dt, 450);
+		else lagGrace = Math.max(0, lagGrace - dt);
 	}
 
 	var __updateNote_strum:Strum;
@@ -243,10 +260,11 @@ class StrumLine extends FlxTypedGroup<Strum> {
 		if (__updateNote_event.__updateHitWindow) {
 			// uses a getter so its best to cache it
 			var __hitWindow = hitWindow;
-			daNote.canBeHit = (daNote.strumTime > __updateNote_songPos - (__hitWindow * daNote.latePressWindow)
+			var __grace:Float = (LAG_FORGIVE && !cpu) ? lagGrace : 0;
+			daNote.canBeHit = (daNote.strumTime > __updateNote_songPos - (__hitWindow * daNote.latePressWindow) - __grace
 				&& daNote.strumTime < __updateNote_songPos + (__hitWindow * daNote.earlyPressWindow));
 
-			if (daNote.strumTime < __updateNote_songPos - __hitWindow && !daNote.wasGoodHit)
+			if (daNote.strumTime < __updateNote_songPos - __hitWindow - __grace && !daNote.wasGoodHit)
 				daNote.tooLate = true;
 		}
 
