@@ -3,6 +3,14 @@ set -e
 
 LIME_PATH="${1:-$(haxelib libpath lime)}"
 BINDINGS="$LIME_PATH/project/src/graphics/opengl/OpenGLBindings.cpp"
+# versiones nuevas de cne-lime movieron el archivo a project/src/bindings/opengl/
+if [ ! -f "$BINDINGS" ] && [ -f "$LIME_PATH/project/src/bindings/opengl/OpenGLBindings.cpp" ]; then
+	BINDINGS="$LIME_PATH/project/src/bindings/opengl/OpenGLBindings.cpp"
+fi
+if [ ! -f "$BINDINGS" ]; then
+	FOUND="$(find "$LIME_PATH/project" -name OpenGLBindings.cpp 2>/dev/null | head -n 1)"
+	if [ -n "$FOUND" ]; then BINDINGS="$FOUND"; fi
+fi
 BUILD_XML="$LIME_PATH/project/Build.xml"
 SDL_SYSTEM="$LIME_PATH/project/src/backend/sdl/SDLSystem.cpp"
 JNI_SOURCE="$LIME_PATH/project/src/system/JNI.cpp"
@@ -17,7 +25,10 @@ done
 if grep -q "LIME_MOBILE_CLEAR_DEPTH_PATCH" "$BINDINGS"; then
 	echo "OpenGLBindings.cpp is already patched."
 else
+	# formato viejo: "glClearDepth (depth);" suelto
 	perl -0pi -e 's/([ \t]*)glClearDepth \(depth\);/$1#ifdef LIME_OPENGL_GL\n$1glClearDepth (depth);\n$1#else\n$1glClearDepthf (depth);\n$1#endif/g' "$BINDINGS"
+	# formato nuevo: "glClearDepth(depth);" dentro de lime_gl_clear_depth / hl_gl_clear_depth (las versiones "depthf" ya vienen protegidas)
+	perl -0pi -e 's/((?:lime_gl_clear_depth|HL_NAME\(hl_gl_clear_depth\))\(float depth\)\s*\{\s*)glClearDepth\s*\(depth\);/$1#ifdef LIME_OPENGL_GL\nglClearDepth(depth);\n#else\nglClearDepthf(depth);\n#endif/g' "$BINDINGS"
 	printf '\n#define LIME_MOBILE_CLEAR_DEPTH_PATCH\n' >> "$BINDINGS"
 	echo "Patched OpenGLBindings.cpp for OpenGL ES."
 fi
