@@ -12,6 +12,10 @@ class ShaderLite {
 	public static function apply(src:String):String {
 		if (!enabled || src == null) return src;
 		var out:String = src;
+		// 0) GLSL ES estricto (Mali/Adreno): no deja mezclar float con int. Pasa en el bloom de bikini-horrors
+		//    ("Type mismatch ... 'float' and 'int'") y deja la camara en negro. Aqui se vuelven compatibles sin cambiar el resultado.
+		if (has(out, "#define TWO_PI (PI*2)")) out = StringTools.replace(out, "#define TWO_PI (PI*2)", "#define TWO_PI (PI*2.0)");
+		if (has(out, "uniform int quality;")) out = StringTools.replace(out, " / quality", " / float(quality)");
 		// 1) drop shadow del mod (mindlessNight): "AA_STAGES" sin valor hacia correr 64 vueltas por pixel para nada
 		if (has(out, "float AA_STAGES;") && has(out, "MAX_AA * MAX_AA"))
 			out = StringTools.replace(out, "float AA_STAGES;", "const float AA_STAGES = 0.0;");
