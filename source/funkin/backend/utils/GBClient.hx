@@ -64,7 +64,7 @@ class GBClient {
 	}
 
 	/** Descarga un .zip de mod y lo descomprime en la carpeta de mods (en su propio hilo, sin pasar por la cola). */
-	public static function install(id:String, url:String, modName:String):Void {
+	public static function install(id:String, url:String, modName:String, replace:String):Void {
 		status.set(id, "Descargando...");
 		Thread.create(function() {
 			try {
@@ -79,6 +79,7 @@ class GBClient {
 				status.set(id, "Guardando " + Std.int(bytes.length / 1048576) + " MB...");
 				File.saveBytes(tmp, bytes);
 				bytes = null;
+				if (replace != null && replace != "") deleteMod(replace);
 				var mod = extract(id, tmp, modName);
 				try FileSystem.deleteFile(tmp) catch (e:Dynamic) {}
 				status.set(id, "Listo");
@@ -88,6 +89,25 @@ class GBClient {
 				push({id: id, kind: "install", error: Std.string(e)});
 			}
 		});
+	}
+
+	/** Borra la carpeta de un mod instalado (solo un nombre simple dentro de la carpeta de mods). */
+	public static function deleteMod(name:String):Bool {
+		if (name == null || name == "" || name.indexOf("/") >= 0 || name.indexOf("\\") >= 0 || name.indexOf("..") >= 0) return false;
+		var base = ModsFolder.modsPath;
+		if (!base.endsWith("/")) base += "/";
+		var path = base + name;
+		if (!FileSystem.exists(path) || !FileSystem.isDirectory(path)) return true;
+		try { rmrf(path); return true; } catch (e:Dynamic) { trace("[GB] no se pudo borrar " + path + ": " + e); }
+		return false;
+	}
+
+	static function rmrf(p:String) {
+		for (f in FileSystem.readDirectory(p)) {
+			var fp = p + "/" + f;
+			if (FileSystem.isDirectory(fp)) rmrf(fp); else FileSystem.deleteFile(fp);
+		}
+		FileSystem.deleteDirectory(p);
 	}
 
 	static function run(j:Dynamic) {
@@ -168,6 +188,7 @@ class GBClient {
 	public static function poll():Array<Dynamic> return [];
 	public static function fetchText(id:String, url:String):Void {}
 	public static function fetchBytes(id:String, url:String):Void {}
-	public static function install(id:String, url:String, modName:String):Void {}
+	public static function install(id:String, url:String, modName:String, replace:String):Void {}
+	public static function deleteMod(name:String):Bool return false;
 	#end
 }
