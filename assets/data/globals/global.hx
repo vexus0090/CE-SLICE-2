@@ -286,6 +286,8 @@ function autoOptTick() {
 	}
 }
 
+var padDiag:String = "";
+
 function perfTick() {
 	try autoOptTick() catch (ex:Dynamic) {}
 	var t:Int = Lib.getTimer();
@@ -299,7 +301,7 @@ function perfTick() {
 		var mem:Int = 0;
 		try mem = Std.int(openfl.system.System.totalMemory / 1048576) catch (ex:Dynamic) {}
 		var fps:Float = Math.round(pfFrames * 10000 / (t - pfLast)) / 10;
-		trace("[Perf] " + fps + " fps | peor cuadro " + pfWorst + " ms | " + mem + " MB | " + st);
+		trace("[Perf] " + fps + " fps | peor cuadro " + pfWorst + " ms | " + mem + " MB | " + st + " | pad: " + padDiag);
 		pfLast = t; pfFrames = 0; pfWorst = 0;
 	}
 }
@@ -1748,7 +1750,9 @@ if (padExplicit && padUser) {
 		dbgInfo = dcn + " | base=" + showBase + " tr=" + tr + " pm=" + pm + " pick=" + pickerOn + " tab=" + tabShow;
 		dbgShow();
 	}
-	padFrame(tr ? false : ((padHere && padStateOk()) || pm), pm);
+	var padWant:Bool = tr ? false : ((padHere && padStateOk()) || pm);
+	try padDiag = "want=" + padWant + " here=" + padHere + " ok=" + padStateOk() + " base=" + showBase + " tr=" + tr + " pm=" + pm + " expl=" + padExplicit + "/" + padUser + " pad=" + (pad != null) + " vis=" + (pad != null && pad.visible) catch (ex:Dynamic) { padDiag = "err " + Std.string(ex); }
+	padFrame(padWant, pm);
 }
 
 // ---------- FPS LIMPIO ----------
