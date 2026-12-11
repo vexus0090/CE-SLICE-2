@@ -234,7 +234,7 @@ class StrumLine extends FlxTypedGroup<Strum> {
 	public static var lagGrace:Float = 0;
 	static var __lagTick:Int = -1;
 	static inline function updateLagGrace():Void {
-		var tk:Int = FlxG.game.ticks;
+		var tk:Int = Std.int(FlxG.game.ticks);
 		if (tk == __lagTick) return; // una vez por cuadro
 		var dt:Int = __lagTick < 0 ? 0 : tk - __lagTick;
 		__lagTick = tk;
