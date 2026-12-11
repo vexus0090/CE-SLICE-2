@@ -33,7 +33,7 @@ final class HttpUtil
 			redirected = isRedirect(status);
 			if (redirected)
 			{
-				var loc = h.responseHeaders.get("Location");
+				var loc = redirectTarget(h, url);
 				if (loc != null)
 					result = requestText(loc);
 				else
@@ -76,7 +76,7 @@ final class HttpUtil
 			redirected = isRedirect(status);
 			if (redirected)
 			{
-				var loc = h.responseHeaders.get("Location");
+				var loc = redirectTarget(h, url);
 				if (loc != null)
 					result = requestBytes(loc);
 				else
@@ -121,6 +121,29 @@ final class HttpUtil
 	 * @param status The HTTP status code to check.
 	 * @return `true` if the status is a redirect code.
 	 */
+	/** Busca "Location" sin importar mayusculas (muchos servidores lo mandan en minusculas) y resuelve rutas relativas. */
+	private static function redirectTarget(h:Http, url:String):String
+	{
+		var loc:String = null;
+		for (k in h.responseHeaders.keys())
+		{
+			if (k.toLowerCase() == "location") { loc = h.responseHeaders.get(k); break; }
+		}
+		if (loc == null) return null;
+		if (loc.indexOf("://") < 0)
+		{
+			var i = url.indexOf("://");
+			var origin = url;
+			if (i >= 0)
+			{
+				var j = url.indexOf("/", i + 3);
+				origin = j >= 0 ? url.substr(0, j) : url;
+			}
+			loc = StringTools.startsWith(loc, "/") ? origin + loc : origin + "/" + loc;
+		}
+		return loc;
+	}
+
 	private static function isRedirect(status:Int):Bool
 	{
 		switch (status)

@@ -73,7 +73,7 @@ var contentH:Float = 0;
 var moreBtn:Dynamic = null;
 var selIdx:Int = -1;
 var selBar:Dynamic = null;
-var thumbOf:Map<String, Dynamic> = [];
+var thumbOf:Dynamic = {};
 
 // pantalla
 var hdrObjs:Array<Dynamic> = [];
@@ -90,14 +90,14 @@ var toastBg:Dynamic = null;
 var toastT:Float = 0;
 
 // detalle
-var detCache:Map<String, Dynamic> = [];
+var detCache:Dynamic = {};
 var detId:String = "";
 var detRec:Dynamic = null;
 var detJson:Dynamic = null;
 var detImgs:Array<String> = [];
 var imgIdx:Int = 0;
 var imgSpr:Dynamic = null;
-var imgBytes:Map<String, Dynamic> = [];
+var imgBytes:Dynamic = {};
 var fileIdx:Int = 0;
 var zipFiles:Array<Dynamic> = [];
 var dlId:String = "";
@@ -105,11 +105,11 @@ var dlName:String = "";
 var dlModId:String = "";
 var dlTs:Dynamic = null;
 var dlQueue:Array<Dynamic> = [];
-var noZip:Map<String, Bool> = [];
+var noZip:Dynamic = {};
 var onlyZip:Bool = false;
 var delArm:String = "";
 var needRefilter:Float = 0;
-var preAsked:Map<String, Bool> = [];
+var preAsked:Dynamic = {};
 
 // cuenta
 var acct:Dynamic = null;
@@ -134,6 +134,11 @@ var vel:Float = 0;
 var mobTick:Int = 0;
 
 // ---------------------------------------------------------------------
+// "mapas" simples (objeto dinamico): los Map<> escritos como [] fallan en hscript
+function mget(o:Dynamic, k:String):Dynamic { return Reflect.field(o, k); }
+function mset(o:Dynamic, k:String, v:Dynamic) { Reflect.setField(o, k, v); }
+function mhas(o:Dynamic, k:String):Bool { return Reflect.hasField(o, k); }
+
 function fpsHide(hide:Bool) {
 	try {
 		var fc:Dynamic = Type.resolveClass("funkin.backend.system.framerate.Framerate");
@@ -426,7 +431,7 @@ function buildHeader() {
 		add(lg);
 		hdrObjs.push(lg);
 	} catch (ex:Dynamic) {}
-	label(M + 108, 16, 300, "GameBanana", 26, "left", uiCam, hdrObjs, 0xFFFFFFFF);
+	label(M + 108, 20, 300, "Descargador", 24, "left", uiCam, hdrObjs, 0xFFFFFFFF);
 	label(M + 108, 52, 300, "Friday Night Funkin'", 13, "left", uiCam, hdrObjs, C_DIM);
 
 	accW = 190;
@@ -533,7 +538,7 @@ function applyFilter() {
 		for (e in installedList()) shown.push({_idRow: e.id, _sName: e.name, _aSubmitter: {_sName: "Instalado como " + e.mod}, installed: true});
 	} else {
 		for (r in allMods) {
-			if (onlyZip && noZip.get(Std.string(r._idRow)) == true) continue;
+			if (onlyZip && mget(noZip, Std.string(r._idRow)) == true) continue;
 			if (cat == 0) { shown.push(r); continue; }
 			var tx:String = catText(r);
 			var ok:Bool = false;
@@ -551,7 +556,7 @@ function clearList() {
 	for (o in listObjs) { try { remove(o, true); o.destroy(); } catch (ex:Dynamic) {} }
 	listObjs = [];
 	cards = [];
-	thumbOf = [];
+	thumbOf = {};
 	moreBtn = null;
 	selBar = null;
 	selIdx = -1;
@@ -564,6 +569,13 @@ var RH:Float = 84;
 function addCards(mods:Array<Dynamic>) {
 	if (moreBtn != null) { for (o in moreBtn[7]) { try { remove(o, true); o.destroy(); } catch (ex:Dynamic) {} } moreBtn = null; }
 	for (r in mods) {
+		try addCard(r) catch (ex:Dynamic) { trace("[GB] fila fallo: " + Std.string(ex)); }
+	}
+	addCardsTail();
+}
+
+function addCard(r:Dynamic) {
+	{
 		var i:Int = cards.length;
 		var y:Float = 8 + i * (RH + 8);
 		var objs:Array<Dynamic> = [];
@@ -577,7 +589,7 @@ function addCards(mods:Array<Dynamic>) {
 		var lk:Dynamic = r._nLikeCount;
 		var info:String = r.installed == true ? "" : "Likes: " + (lk == null ? "-" : Std.string(lk));
 		var rid:String = Std.string(r._idRow);
-		if (noZip.get(rid) == true) info += "   (7z/rar: no instalable)";
+		if (mget(noZip, rid) == true) info += "   (7z/rar: no instalable)";
 		var infoT = label(96, y + 58, leftW - 170, info, 12, "left", listCam, objs, C_DIM);
 		// icono de descarga
 		var inst:Bool = isInstalled(Std.string(r._idRow));
@@ -586,16 +598,19 @@ function addCards(mods:Array<Dynamic>) {
 		var c:Dynamic = {y: y, id: Std.string(r._idRow), name: Std.string(r._sName), thumb: th, rec: r, info: infoT};
 		cards.push(c);
 		for (o in objs) listObjs.push(o);
-		if (r.installed != true && !detCache.exists(c.id) && preAsked.get(c.id) != true) {
-			preAsked.set(c.id, true);
+		if (r.installed != true && !mhas(detCache, c.id) && mget(preAsked, c.id) != true) {
+			mset(preAsked, c.id, true);
 			GBClient.fetchText("pre:" + c.id, API + "Mod/" + c.id + "/ProfilePage");
 		}
 		var turl:String = thumbUrl(r);
 		if (turl != null) {
-			thumbOf.set("th:" + c.id, c);
+			mset(thumbOf, "th:" + c.id, c);
 			GBClient.fetchBytes("th:" + c.id, turl);
 		}
 	}
+}
+
+function addCardsTail() {
 	contentH = 8 + cards.length * (RH + 8);
 	if (hasMore && cat != 5) {
 		var objs2:Array<Dynamic> = [];
@@ -636,7 +651,7 @@ function thumbUrl(r:Dynamic):String {
 }
 
 function onThumb(res:Dynamic) {
-	var c:Dynamic = thumbOf.get(res.id);
+	var c:Dynamic = mget(thumbOf, res.id);
 	if (c == null) return;
 	if (res.error != null || res.bytes == null) { trace("[GB] miniatura sin datos " + res.id + " " + Std.string(res.error)); return; }
 	try {
@@ -736,7 +751,7 @@ function selectCard(i:Int) {
 	var c:Dynamic = cards[i];
 	detId = c.id;
 	detRec = c.rec;
-	detJson = detCache.get(c.id);
+	detJson = mget(detCache, c.id);
 	imgIdx = 0;
 	fileIdx = 0;
 	detImgs = [];
@@ -765,10 +780,10 @@ function onPre(res:Dynamic) {
 	if (res.error != null) return;
 	try {
 		var j:Dynamic = Json.parse(res.text);
-		detCache.set(id, j);
+		mset(detCache, id, j);
 		var nz:Bool = zipsOf(j).length == 0;
 		if (nz) {
-			noZip.set(id, true);
+			mset(noZip, id, true);
 			for (c in cards) { if (c.id == id) { try c.info.text = Std.string(c.info.text) + "   (7z/rar: no instalable)" catch (ex:Dynamic) {} } }
 			if (onlyZip) needRefilter = 0.8;
 		}
@@ -781,7 +796,7 @@ function onDetail(res:Dynamic) {
 	if (res.error != null) { trace("[GB] detalle error " + Std.string(res.error)); if (id == detId) toast("No se pudo cargar el mod"); return; }
 	var j:Dynamic = null;
 	try j = Json.parse(res.text) catch (ex:Dynamic) { trace("[GB] detalle JSON invalido"); return; }
-	detCache.set(id, j);
+	mset(detCache, id, j);
 	if (id == detId) { detJson = j; prepareDetail(); }
 }
 
@@ -813,7 +828,7 @@ function prepareDetail() {
 function loadCarouselImage() {
 	if (detImgs.length == 0 || imgIdx >= detImgs.length) return;
 	var u:String = detImgs[imgIdx];
-	var b:Dynamic = imgBytes.get(u);
+	var b:Dynamic = mget(imgBytes, u);
 	if (b != null) { showCarousel(b); return; }
 	GBClient.fetchBytes("img:" + detId + ":" + imgIdx, u);
 }
@@ -822,7 +837,7 @@ function onImg(res:Dynamic) {
 	var p:Array<String> = Std.string(res.id).split(":");
 	if (p[1] != detId || Std.parseInt(p[2]) != imgIdx) return;
 	if (res.error != null || res.bytes == null) { trace("[GB] imagen sin datos " + Std.string(res.error)); return; }
-	imgBytes.set(detImgs[imgIdx], res.bytes);
+	mset(imgBytes, detImgs[imgIdx], res.bytes);
 	showCarousel(res.bytes);
 }
 

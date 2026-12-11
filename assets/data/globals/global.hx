@@ -2645,7 +2645,7 @@ function padStateOk():Bool {
 		if (ms != null && Std.isOfType(FlxG.state, ms)) ln = Std.string(Reflect.getProperty(ms, "lastName")).toLowerCase();
 	} catch (ex:Dynamic) {}
 	var all:String = cn + "|" + ln;
-	for (bad in ["editor", "option", "title", "chart", "ajuste", "setting", "gbbrowser"]) { if (all.indexOf(bad) >= 0) return false; }
+	for (bad in ["editor", "option", "chart", "ajuste", "setting", "gbbrowser"]) { if (all.indexOf(bad) >= 0) return false; }
 	// PlayState de verdad (la cancion), pero NO "FreeplayState" ni otros menus que terminan en "playstate"
 	if (cn == "funkin.game.playstate" || ln == "playstate" || ln == "vsplaystate" || cn.indexOf("funkin.game.playstate") == 0) return false;
 	if (cn.length >= 9 && cn.substr(cn.length - 9) == "playstate" && cn.indexOf("freeplay") < 0) return false;
