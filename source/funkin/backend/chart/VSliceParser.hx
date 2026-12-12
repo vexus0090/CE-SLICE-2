@@ -129,11 +129,14 @@ class VSliceParser {
 						}
 					}
 					if (isPosOnly || ((values.x != null && values.x != 0) || (values.y != null && values.y != 0))) {
+						var inst = arr.length == 2 && arr[1] == false;
 						var useNull = arr.length <= 2;
 						result.events.push({
 							time: event.t,
 							name: "Camera Position",
-							params: [values.x, values.y, useNull ? null : arr[1], useNull ? null : arr[2], useNull ? null : arr[3], useNull ? null : arr[4], true]
+							// char -1 = posicion ABSOLUTA del escenario (antes se sumaba a la posicion actual de la camara y se iba hacia abajo/derecha);
+							// con char 0/1/2 + x,y es un desplazamiento
+							params: [values.x, values.y, inst ? false : (useNull ? null : arr[1]), useNull ? null : arr[2], useNull ? null : arr[3], useNull ? null : arr[4], !isPosOnly]
 						});
 					}
 					if (!isPosOnly) result.events.push({

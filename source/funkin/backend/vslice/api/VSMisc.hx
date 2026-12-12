@@ -130,6 +130,7 @@ class SaveData {
 	public var options:Dynamic = {};
 	public function new() {}
 	public function hasBeenInTrial(?_):Bool return false;
+	public function flush():Void {}
 }
 
 /** Estilos de notas de V-Slice: no existen en Codename; solo se listan los de fabrica para que los eventos no revienten. */
