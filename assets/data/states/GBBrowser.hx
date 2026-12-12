@@ -414,8 +414,39 @@ function exitState() {
 // =====================================================================
 //  cabecera
 // =====================================================================
+var backSpr:Dynamic = null;
+var backIdle:Dynamic = null;
+var backDown:Dynamic = null;
+var backRect:Array<Dynamic> = null;
+var backPressed:Bool = false;
 var accX:Float = 0;
 var accW:Float = 190;
+
+function backBuild() {
+	if (backIdle != null) return;
+	try {
+		var at:Dynamic = Assets.getBitmapData(Paths.image("gamebanana/backButton"));
+		// [x, y, ancho, alto, frameX, frameY] del atlas (backButton.xml): reposo = back0000, presionado = back0005
+		var fr:Array<Array<Int>> = [[0, 0, 227, 207, -35, -31], [232, 0, 255, 232, -21, -19]];
+		var outs:Array<Dynamic> = [];
+		for (f in fr) {
+			var bd = new BitmapData(297, 270, true, 0x00000000);
+			bd.copyPixels(at, new openfl.geom.Rectangle(f[0], f[1], f[2], f[3]), new Point(-f[4], -f[5]));
+			outs.push(FlxG.bitmap.add(bd, false, "gbback_" + f[0]));
+		}
+		backIdle = outs[0];
+		backDown = outs[1];
+	} catch (ex:Dynamic) {
+		trace("[GB] no se pudo cargar backButton: " + Std.string(ex));
+		var sh = new Shape();
+		sh.graphics.beginFill(0xFFFFFF, 1);
+		sh.graphics.drawRoundRect(0, 0, 297, 270, 60, 60);
+		var bd2 = new BitmapData(297, 270, true, 0x00000000);
+		bd2.draw(sh);
+		backIdle = FlxG.bitmap.add(bd2, false, "gbback_fallback");
+		backDown = backIdle;
+	}
+}
 
 function buildHeader() {
 	clearObjs(hdrObjs);
@@ -440,7 +471,7 @@ function buildHeader() {
 	label(M + 108, 52, 300, "Friday Night Funkin'", 13, "left", uiCam, hdrObjs, C_DIM);
 
 	accW = 190;
-	var salirW:Float = 56;
+	var salirW:Float = 66;
 	accX = W - M - salirW - 14 - accW;
 	var searchW:Float = 230;
 	var startX:Float = M + 380;
@@ -471,26 +502,21 @@ function buildHeader() {
 	var dot = rr(accX + 36, 52, 10, 10, 5, online ? 0xFF3DDC84 : 0xFF777B88, uiCam, hdrObjs);
 	hdrBtns.push([accX, 18, accW, 48, function() { openAccount(); }, null, null]);
 
-	// boton de regreso (circulo con flecha, como el de los menus)
-	var bs:Int = 56;
+	// boton de regreso con el sprite del atlas backButton (reposo / presionado)
+	var bs:Int = 66;
 	var bx:Float = W - M - bs;
-	var bsh = new Shape();
-	bsh.graphics.beginFill(0x000000, 0.55);
-	bsh.graphics.drawCircle(bs / 2, bs / 2, bs / 2);
-	bsh.graphics.endFill();
-	bsh.graphics.lineStyle(5, 0xFFFFFF, 1);
-	bsh.graphics.moveTo(bs * 0.58, bs * 0.28);
-	bsh.graphics.lineTo(bs * 0.38, bs * 0.5);
-	bsh.graphics.lineTo(bs * 0.58, bs * 0.72);
-	var bbd = new BitmapData(bs, bs, true, 0x00000000);
-	bbd.draw(bsh);
-	var bsp = new FlxSprite(bx, 14);
-	bsp.loadGraphic(FlxG.bitmap.add(bbd, false, "gbback_" + bs));
-	bsp.cameras = [uiCam];
-	bsp.scrollFactor.set(0, 0);
-	add(bsp);
-	hdrObjs.push(bsp);
-	hdrBtns.push([bx - 6, 8, bs + 12, bs + 12, function() { exitState(); }, null, null]);
+	backBuild();
+	backSpr = new FlxSprite(bx, 9);
+	backSpr.loadGraphic(backIdle);
+	backSpr.setGraphicSize(bs, Std.int(bs * 270 / 297));
+	backSpr.updateHitbox();
+	backSpr.setPosition(bx, 9);
+	backSpr.cameras = [uiCam];
+	backSpr.scrollFactor.set(0, 0);
+	add(backSpr);
+	hdrObjs.push(backSpr);
+	backRect = [bx - 8, 4, bs + 16, bs + 12];
+	hdrBtns.push([bx - 8, 4, bs + 16, bs + 12, function() { exitState(); }, null, null]);
 }
 
 // =====================================================================
@@ -1079,6 +1105,7 @@ function beginDl(j:Dynamic) {
 	dlName = j.name;
 	dlModId = j.modId;
 	dlTs = j.ts;
+	try { if (FlxG.save.data.gbNames == null) FlxG.save.data.gbNames = {}; Reflect.setField(FlxG.save.data.gbNames, dlId, j.name); } catch (ex:Dynamic) {}
 	trace("[GB] instalando " + j.url + (j.replace != null ? " (reemplaza " + j.replace + ")" : ""));
 	GBClient.install(dlId, j.url, j.name, j.replace);
 }
@@ -1332,6 +1359,10 @@ function update(elapsed:Float) {
 	var edge:Bool = down && !wasDown;
 	var rel:Bool = !down && wasDown;
 	wasDown = down;
+	if (backSpr != null && backRect != null && backDown != null) {
+		var pr:Bool = down && modalKind == "" && inRect(pt[0], pt[1], backRect[0], backRect[1], backRect[2], backRect[3]);
+		if (pr != backPressed) { backPressed = pr; try { backSpr.loadGraphic(pr ? backDown : backIdle); backSpr.setGraphicSize(66, Std.int(66 * 270 / 297)); backSpr.updateHitbox(); backSpr.setPosition(backRect[0] + 8, 9); } catch (ex:Dynamic) {} }
+	}
 	if (edge) {
 		dStartX = pt[0];
 		dStartY = pt[1];

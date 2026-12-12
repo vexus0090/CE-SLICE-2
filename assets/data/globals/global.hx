@@ -418,8 +418,120 @@ function volTick() {
 }
 
 
+
+// =====================================================================
+//  Aviso estilo logro de Minecraft: "Mod instalado" (sale en cualquier pantalla, incluso jugando)
+// =====================================================================
+var acSpr:Sprite = null;
+var acT1:TextField = null;
+var acT2:TextField = null;
+var acQueue:Array<String> = [];
+var acDone:Dynamic = {};
+var acShowT:Float = 0;
+var acY:Float = -300;
+var acW:Float = 736;
+var acH:Float = 139;
+var acAcc:Float = 0;
+var acLastT:Int = 0;
+var acBuilt:Bool = false;
+var acFont:String = "_sans";
+
+function acBuild() {
+	if (acBuilt) return;
+	acBuilt = true;
+	try {
+		var bg:BitmapData = Assets.getBitmapData(Paths.image("gamebanana/toast_bg"));
+		acW = bg.width;
+		acH = bg.height;
+		acSpr = new Sprite();
+		acSpr.mouseEnabled = false;
+		acSpr.mouseChildren = false;
+		var bb:Bitmap = new Bitmap(bg);
+		bb.smoothing = true;
+		acSpr.addChild(bb);
+		try {
+			var lg:BitmapData = Assets.getBitmapData(Paths.image("gamebanana/logo"));
+			var ib:Bitmap = new Bitmap(lg);
+			ib.smoothing = true;
+			var ik:Float = (acH * 0.66) / lg.height;
+			ib.scaleX = ib.scaleY = ik;
+			ib.x = 20;
+			ib.y = (acH - lg.height * ik) / 2;
+			acSpr.addChild(ib);
+		} catch (ex:Dynamic) {}
+		try { var fnt:Dynamic = Assets.getFont(Paths.font("FridayNight.ttf")); if (fnt != null && fnt.fontName != null) acFont = fnt.fontName; } catch (ex:Dynamic) {}
+		var tx:Float = acH * 0.66 + 38;
+		acT1 = new TextField();
+		acT1.defaultTextFormat = new TextFormat(acFont, 26, 0xFFFF55, true);
+		acT1.selectable = false;
+		acT1.mouseEnabled = false;
+		acT1.x = tx; acT1.y = 22; acT1.width = acW - tx - 20; acT1.height = 40;
+		acT1.text = "MOD INSTALADO!";
+		acSpr.addChild(acT1);
+		acT2 = new TextField();
+		acT2.defaultTextFormat = new TextFormat(acFont, 24, 0xFFFFFF, true);
+		acT2.selectable = false;
+		acT2.mouseEnabled = false;
+		acT2.x = tx; acT2.y = 70; acT2.width = acW - tx - 20; acT2.height = 40;
+		acSpr.addChild(acT2);
+		acSpr.visible = false;
+		FlxG.stage.addChild(acSpr);
+	} catch (ex:Dynamic) { acSpr = null; trace("[Logro] no se pudo crear el aviso: " + Std.string(ex)); }
+}
+
+function acNotify(name:String) {
+	acQueue.push(name);
+}
+
+function acScan() {
+	// descargas de GameBanana que terminaron ("Listo"), aunque el descargador ya se haya cerrado
+	try {
+		var gc:Dynamic = Type.resolveClass("funkin.backend.utils.GBClient");
+		if (gc == null) return;
+		var st:Dynamic = Reflect.field(gc, "status");
+		if (st == null) return;
+		for (k in st.keys()) {
+			var key:String = Std.string(k);
+			if (key.indexOf("dl") != 0) continue;
+			if (Std.string(st.get(k)) != "Listo") continue;
+			if (Reflect.hasField(acDone, key)) continue;
+			Reflect.setField(acDone, key, true);
+			var nm:String = "Mod";
+			try { var nn:Dynamic = Reflect.field(FlxG.save.data.gbNames, key); if (nn != null) nm = Std.string(nn); } catch (ex:Dynamic) {}
+			acNotify(nm);
+		}
+	} catch (ex:Dynamic) {}
+}
+
+function acTick() {
+	var t:Int = Lib.getTimer();
+	var dt:Float = acLastT == 0 ? 0 : (t - acLastT) / 1000;
+	acLastT = t;
+	if (dt > 0.5) dt = 0.5;
+	acAcc += dt;
+	if (acAcc >= 0.5) { acAcc = 0; acScan(); }
+	if (acSpr == null && acQueue.length > 0) acBuild();
+	if (acSpr == null) return;
+	var k:Float = FlxG.stage.stageHeight / 720 * 0.55;
+	acSpr.scaleX = acSpr.scaleY = k;
+	acSpr.x = FlxG.stage.stageWidth - acW * k - 24;
+	if (acShowT <= 0 && acQueue.length > 0) {
+		var nm:String = acQueue.shift();
+		acT2.text = nm.length > 24 ? nm.substr(0, 23) + "..." : nm;
+		acShowT = 4.5;
+		acSpr.visible = true;
+	}
+	var target:Float = acShowT > 0 ? 14 : -(acH * k) - 20;
+	acY += (target - acY) * Math.min(1, dt * 10);
+	acSpr.y = acY;
+	if (acShowT > 0) { acShowT -= dt; if (acShowT < 0) acShowT = 0; }
+	else if (acY < -(acH * k)) acSpr.visible = false;
+	if (acSpr.visible && FlxG.stage.getChildIndex(acSpr) != FlxG.stage.numChildren - 1) FlxG.stage.setChildIndex(acSpr, FlxG.stage.numChildren - 1);
+}
+
 function perfTick() {
 	try volTick() catch (ex:Dynamic) {}
+	try acTick() catch (ex:Dynamic) {}
 	try autoOptTick() catch (ex:Dynamic) {}
 	var t:Int = Lib.getTimer();
 	if (pfPrevT > 0) { var d:Int = t - pfPrevT; if (d > pfWorst) pfWorst = d; }
