@@ -47,6 +47,11 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	public function getCurrentAnimation():String return getAnimName();
 	/** Compatibilidad con scripts de V-Slice (`char.zIndex`). No afecta al dibujado. */
 	public var zIndex:Int = 0;
+	/** Compatibilidad V-Slice: `char.isSinging()`. */
+	public function isSinging():Bool {
+		var n:String = getAnimName();
+		return n != null && StringTools.startsWith(n, "sing");
+	}
 	public var characterId(get, never):String;
 	inline function get_characterId():String return curCharacter;
 	public var _data(get, never):Dynamic;

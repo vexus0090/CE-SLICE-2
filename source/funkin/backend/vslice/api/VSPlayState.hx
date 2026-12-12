@@ -27,6 +27,7 @@ class VSPlayState {
 	public var currentStage(get, never):VSStage;
 	var __stage:VSStage;
 	function get_currentStage():VSStage {
+		if (VSStage.active != null) return VSStage.active;
 		if (__stage == null) __stage = new VSStage(PlayState.SONG.stage);
 		return __stage;
 	}
@@ -36,7 +37,34 @@ class VSPlayState {
 	public var camCutscene(get, never):FlxCamera;
 	function get_camGame():FlxCamera return PlayState.instance.camGame;
 	function get_camHUD():FlxCamera return PlayState.instance.camHUD;
-	function get_camCutscene():FlxCamera return PlayState.instance.camHUD;
+	/** camara de arriba (V-Slice): se crea una sola vez por PlayState, transparente, por encima del HUD. */
+	public var camOther(get, never):FlxCamera;
+	static var __cut:FlxCamera;
+	static var __cutOwner:PlayState;
+	function get_camCutscene():FlxCamera {
+		var ps = PlayState.instance;
+		if (ps == null) return null;
+		if (__cut == null || __cutOwner != ps) {
+			__cut = new FlxCamera();
+			__cut.bgColor = 0;
+			flixel.FlxG.cameras.add(__cut, false);
+			__cutOwner = ps;
+		}
+		return __cut;
+	}
+	function get_camOther():FlxCamera return get_camCutscene();
+
+	/** Punto al que mira la camara (`camFollow` en Codename). */
+	public var cameraFollowPoint(get, never):Dynamic;
+	function get_cameraFollowPoint():Dynamic return PlayState.instance.camFollow;
+	public var currentStep(get, never):Int;
+	function get_currentStep():Int return funkin.backend.system.Conductor.curStep;
+	public var isGamePaused(get, never):Bool;
+	function get_isGamePaused():Bool return PlayState.instance.paused;
+	/** En Codename no hay forma simple de bloquear el teclado: se guarda el valor para que los scripts no fallen. */
+	public var disableKeys:Bool = false;
+	public function refresh():Void {}
+	public function startCountdown():Void PlayState.instance.startCountdown();
 
 	public var health(get, set):Float;
 	function get_health():Float return PlayState.instance.health;
@@ -135,6 +163,48 @@ class VSPlayState {
  */
 class VSStage {
 	public var stageId:String;
+	/** Instancia del script del stage activo (la que crea el .hxc con `class X extends Stage`). */
+	public static var active:VSStage = null;
+
+	// `stage.scriptCall("metodo", [args])` desde otros scripts
+	public function scriptGet(name:String):Dynamic {
+		var d:Dynamic = this;
+		try { return d.hget(name); } catch (e:Dynamic) {}
+		try { return Reflect.getProperty(this, name); } catch (e:Dynamic) {}
+		return null;
+	}
+	public function scriptSet(name:String, value:Dynamic):Dynamic {
+		var d:Dynamic = this;
+		try { return d.hset(name, value); } catch (e:Dynamic) {}
+		try { Reflect.setProperty(this, name, value); } catch (e:Dynamic) {}
+		return value;
+	}
+	public function scriptCall(name:String, ?args:Array<Dynamic>):Dynamic {
+		var f:Dynamic = scriptGet(name);
+		if (f == null || !Reflect.isFunction(f)) return null;
+		return Reflect.callMethod(null, f, args == null ? [] : args);
+	}
+
+	/** `getCharacter("bf" | "dad" | "gf")` de V-Slice. */
+	public function getCharacter(id:String):Character {
+		switch (id) {
+			case "bf", "boyfriend", "player": return getBoyfriend();
+			case "dad", "opponent": return getDad();
+			case "gf", "girlfriend": return getGirlfriend();
+		}
+		return null;
+	}
+
+	/** `addProp(prop, nombre)`: lo registra con nombre y lo pone en el juego. */
+	public function addProp(prop:FlxSprite, ?name:String):Void {
+		if (prop == null) return;
+		if (name != null) {
+			try Reflect.setProperty(prop, "propName", name) catch (e:Dynamic) {}
+			try Reflect.setProperty(prop, "name", name) catch (e:Dynamic) {}
+			namedProps.set(name, prop);
+		}
+		add(prop);
+	}
 
 	public var stage(get, never):funkin.game.Stage;
 	function get_stage():funkin.game.Stage return PlayState.instance == null ? null : PlayState.instance.stage;

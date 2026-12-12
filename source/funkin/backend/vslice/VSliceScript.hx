@@ -5,6 +5,7 @@ import funkin.backend.scripting.Script;
 import funkin.backend.scripting.events.CancellableEvent;
 import funkin.backend.vslice.api.*;
 import funkin.backend.vslice.api.VSMisc;
+import funkin.backend.vslice.api.VSPlayState.VSStage;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.game.PlayState;
 import haxe.Json;
@@ -218,6 +219,8 @@ class VSliceScript extends Script {
 		switch (func) {
 			case "create":
 				__seen = [];
+				VSStage.active = null;
+				for (st in stages) if (stageActive(st)) { VSStage.active = cast st; break; }
 				broadcast("onCreate", new ScriptEvent("CREATE"));
 			case "postCreate":
 				VSHudFix.apply();
@@ -264,11 +267,19 @@ class VSliceScript extends Script {
 				finish(ev, arg);
 			case "onStartCountdown":
 				logCameras();
-				broadcast("onCountdownStart", new ScriptEvent("COUNTDOWN_START"));
+				var cev = new ScriptEvent("COUNTDOWN_START");
+				broadcast("onCountdownStart", cev);
+				finish(cev, arg); // los .hxc pueden cancelar la cuenta (p. ej. para poner un video antes)
 			case "onCountdown":
 				var ev = new ScriptEvent("COUNTDOWN_STEP");
 				ev.raw = arg;
 				broadcast("onCountdownStep", ev);
+			case "onGamePause":
+				broadcast("onPause", new ScriptEvent("PAUSE"));
+			case "onFocus":
+				broadcast("onFocusGained", new ScriptEvent("FOCUS_GAINED"));
+			case "onFocusLost":
+				broadcast("onFocusLost", new ScriptEvent("FOCUS_LOST"));
 			case "onGameOver":
 				broadcast("onGameOver", new ScriptEvent("GAME_OVER"));
 			case "onPlayerHit" | "onDadHit":
@@ -417,6 +428,7 @@ class VSliceScript extends Script {
 	}
 
 	override function destroy() {
+		VSStage.active = null;
 		VSliceEvents.clear();
 		for (f in files) f.destroy();
 		super.destroy();

@@ -6,7 +6,16 @@ import flixel.math.FlxMath;
 /** Gives `.hxc` scripts access to the loaded V-Slice modules (`ModuleHandler.getModule("id")`). */
 class ModuleHandler {
 	public static var modules:Array<Dynamic> = [];
+	static var __warnedMissing:Map<String, Bool> = [];
 	public static function getModule(id:String):Dynamic {
+		var r:Dynamic = __find(id);
+		if (r == null && !__warnedMissing.exists(id)) {
+			__warnedMissing.set(id, true);
+			Logs.warn('[V-Slice] modulo "$id" no encontrado (falta su .hxc)');
+		}
+		return r;
+	}
+	static function __find(id:String):Dynamic {
 		// el cambio de estilo de notas no existe en Codename: se devuelve un modulo que no hace nada
 		if (id == "SwappingNotestyles") return {scriptCall: function(?n:String, ?a:Array<Dynamic>):Dynamic {
 			var sid:String = a != null && a.length > 0 ? Std.string(a[0]) : "funkin";
@@ -85,6 +94,16 @@ class Preferences {
 	public static var debugDisplay:Bool = false;
 	public static var zoomCamera:Bool = true;
 	public static var ghostTapping:Bool = true;
+
+	// los .hxc llaman a los getters directamente (`Preferences.get_downscroll()`)
+	public static function get_downscroll():Bool return downscroll;
+	public static function get_flashingLights():Bool return flashingLights;
+	public static function get_naughtyness():Bool return naughtyness;
+	public static function get_cameraZoomOnBeat():Bool return cameraZoomOnBeat;
+	public static function get_autoPause():Bool return autoPause;
+	public static function get_debugDisplay():Bool return debugDisplay;
+	public static function get_zoomCamera():Bool return zoomCamera;
+	public static function get_ghostTapping():Bool return ghostTapping;
 
 	/** Copia las opciones reales de Codename a las de V-Slice (los scripts .hxc las leen como Preferences.downscroll, etc.). */
 	public static function sync(?state:funkin.game.PlayState):Void {
@@ -305,13 +324,40 @@ class FunkinMemory {
 class PolymodErrorHandler {
 	public static function error(msg:String) Logs.error('[V-Slice] $msg');
 	public static function warning(msg:String) Logs.warn('[V-Slice] $msg');
+	public static function showAlert(title:String, msg:String) Logs.error('[V-Slice] $title: $msg');
 }
 
 /** Placeholders so imports resolve; real behaviour is covered by Codename's own classes. */
 class BaseCharacter {}
 class OptionsState {}
 class SongEventRegistry {}
-class StageProp {}
+/** `new StageProp()` de V-Slice: sprite de stage con nombre (los scripts crean reflejos y luego `addProp`). */
+class StageProp extends VSFunkinSprite {
+	public var propName:String;
+	public function new(?x:Float = 0, ?y:Float = 0) super(x, y);
+}
+
+/** funkin.play.PlayStatePlaylist */
+class PlayStatePlaylist {
+	public static var isStoryMode(get, set):Bool;
+	static function get_isStoryMode():Bool return funkin.game.PlayState.isStoryMode;
+	static function set_isStoryMode(v:Bool):Bool return funkin.game.PlayState.isStoryMode = v;
+	public static var campaignScore:Int = 0;
+	public static var campaignTitle:String = "";
+	public static var campaignDifficulty:String = "normal";
+	public static var playlistSongIds:Array<String> = [];
+	public static var currentSongIndex:Int = 0;
+}
+
+/** thx.Objects (solo lo que usan los .hxc). */
+class Objects {
+	public static function shallowCombine(a:Dynamic, b:Dynamic):Dynamic {
+		var o:Dynamic = {};
+		if (a != null) for (f in Reflect.fields(a)) Reflect.setField(o, f, Reflect.field(a, f));
+		if (b != null) for (f in Reflect.fields(b)) Reflect.setField(o, f, Reflect.field(b, f));
+		return o;
+	}
+}
 
 /** Tipo principal del modulo: importar VSMisc importa todas las clases de este archivo. */
 class VSMisc {}

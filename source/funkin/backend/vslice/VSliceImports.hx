@@ -2,6 +2,7 @@ package funkin.backend.vslice;
 
 import funkin.backend.vslice.api.*;
 import funkin.backend.vslice.api.VSMisc;
+import funkin.backend.vslice.api.VSVideo;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.backend.vslice.api.VSPlayState.VSStage;
 import hscript.Interp;
@@ -105,6 +106,19 @@ class VSliceImports {
 		"funkin.play.GameOverSubState" => funkin.game.GameOverSubstate,
 		"funkin.ui.MusicBeatState" => funkin.backend.MusicBeatState,
 		"funkin.ui.MusicBeatSubState" => funkin.backend.MusicBeatSubstate,
+		"funkin.play.PlayStatePlaylist" => PlayStatePlaylist,
+		"funkin.play.cutscene.VideoCutscene" => VSVideoCutscene,
+		"funkin.graphics.video.FunkinVideoSprite" => VSVideoSprite,
+		"funkin.ui.AtlasText" => VSAtlasText,
+		"thx.Objects" => Objects,
+		"funkin.Assets" => openfl.utils.Assets,
+		"funkin.modding.events.SongRetryEvent" => ScriptEvent,
+		"funkin.modding.events.PauseScriptEvent" => ScriptEvent,
+		"funkin.modding.events.FocusScriptEvent" => ScriptEvent,
+		"funkin.Highscore" => VSStub,
+		"funkin.play.components.PopUpStuff" => VSStub,
+		"funkin.play.notes.NoteSplash" => VSStub,
+		"funkin.play.notes.NoteHoldCover" => VSStub,
 		"funkin.util.HapticUtil" => VSStub,
 		"funkin.input.PreciseInputManager" => VSStub,
 		"funkin.ui.transition.LoadingState" => VSStub,
@@ -118,6 +132,9 @@ class VSliceImports {
 		if (code == null) return code;
 		code = ~/([A-Za-z_][\w\.]*)\.animOffsets\[([01])\]/g.replace(code, "$1.__vsAnimOffset($2)");
 		code = ~/[A-Za-z_][\w\.]*\.globalOffsets\[[01]\]/g.replace(code, "0");
+		// V-Slice: Paths.videos("x") ; hxvlc no tiene volumeAdjust (0..1) sino volume (0..100)
+		code = code.replace("Paths.videos(", "Paths.video(");
+		code = ~/\.bitmap\.volumeAdjust\s*=\s*([^;]+);/g.replace(code, ".bitmap.volume = ($1) * 100;");
 		return code;
 	}
 

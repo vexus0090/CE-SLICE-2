@@ -23,6 +23,9 @@ class VSStrumline implements IHScriptCustomBehaviour {
 			case "strumlineScale": return {x: 1.0, y: 1.0};
 			case "noteSplashes", "noteHoldCovers": return {clear: function() {}};
 			case "holdNotes": return null;
+			// V-Slice: los miembros son grupos (flechas, notas, fondo...). Aqui son las propias flechas: se devuelve vacio para que
+			// los scripts que ocultan "todo menos las flechas" no oculten las flechas.
+			case "members": return [];
 		}
 		return Reflect.getProperty(raw, name);
 	}
