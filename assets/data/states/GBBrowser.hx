@@ -74,6 +74,8 @@ var moreBtn:Dynamic = null;
 var selIdx:Int = -1;
 var selBar:Dynamic = null;
 var thumbOf:Dynamic = {};
+var thumbTried:Dynamic = {};
+var imgTried:Dynamic = {};
 
 // pantalla
 var hdrObjs:Array<Dynamic> = [];
@@ -183,7 +185,7 @@ function buildModes() {
 	MODES = [
 		{name: "Populares", urls: [idx + "&_sSort=Generic_MostDownloaded", sub + "&_sSort=default&_csvModelInclusions=Mod", sub + "&_sSort=default"]},
 		{name: "Nuevos", urls: [idx + "&_sSort=Generic_Newest", sub + "&_sSort=new&_csvModelInclusions=Mod", sub + "&_sSort=new"]},
-		{name: "Mejor valorados", urls: [idx + "&_sSort=Generic_MostLiked", idx + "&_sSort=Generic_MostViewed", sub + "&_sSort=default&_csvModelInclusions=Mod"]}
+		{name: "Top likes", urls: [idx + "&_sSort=Generic_MostLiked", idx + "&_sSort=Generic_MostViewed", sub + "&_sSort=default&_csvModelInclusions=Mod"]}
 	];
 }
 
@@ -258,7 +260,10 @@ function clip(s:String, n:Int):String {
 // boton con fondo redondeado: [x, y, w, h, cb, fondo, texto]
 function mkBtn(x:Float, y:Float, w:Float, h:Float, text:String, cb:Dynamic, color:Int, btns:Array<Dynamic>, store:Array<Dynamic>, size:Int, cam:Dynamic):Array<Dynamic> {
 	var bg = rr(x, y, w, h, Std.int(Math.min(h / 2, 14)), color, cam, store);
-	var t = label(x, y + (h - size * 1.25) / 2, w, text, size, "center", cam, store, 0xFFFFFFFF);
+	// el texto se achica para caber en una sola linea dentro del boton
+	var fs:Int = size;
+	while (fs > 9 && text.length * fs * 0.86 > w - 14) fs--;
+	var t = label(x, y + (h - fs * 1.25) / 2, w, text, fs, "center", cam, store, 0xFFFFFFFF);
 	var b:Array<Dynamic> = [x, y, w, h, cb, bg, t];
 	if (btns != null) btns.push(b);
 	return b;
@@ -603,6 +608,7 @@ function addCard(r:Dynamic) {
 			GBClient.fetchText("pre:" + c.id, API + "Mod/" + c.id + "/ProfilePage");
 		}
 		var turl:String = thumbUrl(r);
+		c.turl = turl;
 		if (turl != null) {
 			mset(thumbOf, "th:" + c.id, c);
 			GBClient.fetchBytes("th:" + c.id, turl);
@@ -635,6 +641,19 @@ function highlight() {
 	listObjs.push(sb);
 }
 
+// Lime no decodifica .webp: se pide convertido a jpg por wsrv.nl (proxy de imagenes gratuito)
+function proxyUrl(u:String, w:Int):String {
+	return "https://wsrv.nl/?output=jpg&q=85&w=" + w + "&url=" + enc(u);
+}
+
+function decodeBmp(bytes:Dynamic):Dynamic {
+	try {
+		var b:Dynamic = BitmapData.fromBytes(bytes);
+		if (b != null && b.width > 1 && b.height > 1) return b;
+	} catch (ex:Dynamic) {}
+	return null;
+}
+
 function thumbUrl(r:Dynamic):String {
 	try {
 		var im:Dynamic = r._aPreviewMedia._aImages[0];
@@ -654,9 +673,17 @@ function onThumb(res:Dynamic) {
 	var c:Dynamic = mget(thumbOf, res.id);
 	if (c == null) return;
 	if (res.error != null || res.bytes == null) { trace("[GB] miniatura sin datos " + res.id + " " + Std.string(res.error)); return; }
+	var src:Dynamic = decodeBmp(res.bytes);
+	if (src == null) {
+		if (mget(thumbTried, c.id) != true) {
+			mset(thumbTried, c.id, true);
+			trace("[GB] miniatura no decodifica (webp?), pidiendo version jpg: " + c.id);
+			GBClient.fetchBytes("th:" + c.id, proxyUrl(c.turl, 128));
+		}
+		return;
+	}
 	try {
-		var src:Dynamic = BitmapData.fromBytes(res.bytes);
-		var bd:Dynamic = fitBmp(src, 64, 64, 10, false, 0);
+		var bd:Dynamic = fitBmp(src, 64, 64, 0, false, 0);
 		var th:Dynamic = c.thumb;
 		th.loadGraphic(bd);
 		th.color = 0xFFFFFFFF;
@@ -837,7 +864,16 @@ function onImg(res:Dynamic) {
 	var p:Array<String> = Std.string(res.id).split(":");
 	if (p[1] != detId || Std.parseInt(p[2]) != imgIdx) return;
 	if (res.error != null || res.bytes == null) { trace("[GB] imagen sin datos " + Std.string(res.error)); return; }
-	mset(imgBytes, detImgs[imgIdx], res.bytes);
+	var u:String = detImgs[imgIdx];
+	if (decodeBmp(res.bytes) == null) {
+		if (mget(imgTried, u) != true) {
+			mset(imgTried, u, true);
+			trace("[GB] imagen no decodifica (webp?), pidiendo version jpg");
+			GBClient.fetchBytes("img:" + detId + ":" + imgIdx, proxyUrl(u, 900));
+		}
+		return;
+	}
+	mset(imgBytes, u, res.bytes);
 	showCarousel(res.bytes);
 }
 
@@ -847,8 +883,9 @@ var IMG_H:Float = 250;
 function showCarousel(bytes:Dynamic) {
 	if (imgSpr == null) return;
 	try {
-		var src:Dynamic = BitmapData.fromBytes(bytes);
-		var bd:Dynamic = fitBmp(src, Std.int(IMG_W), Std.int(IMG_H), 12, true, 0xFF0B0D13);
+		var src:Dynamic = decodeBmp(bytes);
+		if (src == null) return;
+		var bd:Dynamic = fitBmp(src, Std.int(IMG_W), Std.int(IMG_H), 0, true, 0xFF0B0D13);
 		imgSpr.loadGraphic(bd);
 		imgSpr.color = 0xFFFFFFFF;
 		imgSpr.updateHitbox();
@@ -966,8 +1003,10 @@ function buildDetail() {
 	try { if (d._sText != null) desc = stripHtml(Std.string(d._sText)); } catch (ex:Dynamic) {}
 	if (desc == "") { try desc = Std.string(d._sDescription) catch (ex:Dynamic) {} }
 	if (desc == "null") desc = "";
-	var maxc:Int = Std.int(Math.max(60, dh / 20 * (pw / 11)));
-	var dt2 = label(px + 14, dy + 30, pw - 28, clip(StringTools.replace(desc, "\n", " "), maxc), 15, "left", uiCam, detObjs, 0xFFFFFFFF);
+	var dsz:Int = 14;
+	var cpl:Int = Std.int((pw - 28) / (dsz * 0.9));
+	var nl:Int = Std.int(Math.max(1, Math.floor((dh - 44) / (dsz * 1.45))));
+	var dt2 = label(px + 14, dy + 30, pw - 28, clip(StringTools.replace(desc, "\n", " "), Std.int(Math.max(30, cpl * nl - 6))), dsz, "left", uiCam, detObjs, 0xFFFFFFFF);
 
 	// botones de abajo
 	var by2:Float = bodyY + bodyH - 62;
@@ -977,7 +1016,7 @@ function buildDetail() {
 	var upd:Bool = hasUpdate();
 	var queued:Bool = false;
 	for (q in dlQueue) { if (q.modId == detId) queued = true; }
-	var btxt:String = (busy && dlModId == detId) ? "Descargando..." : (queued ? "En cola" : (!haveZip ? (detJson == null ? "Cargando..." : "Sin .zip (7z/rar no soportado)") : (upd ? "ACTUALIZAR" : (inst ? "REINSTALAR" : "DESCARGAR"))));
+	var btxt:String = (busy && dlModId == detId) ? "Descargando..." : (queued ? "En cola" : (!haveZip ? (detJson == null ? "Cargando..." : "Sin .zip (7z/rar)") : (upd ? "ACTUALIZAR" : (inst ? "REINSTALAR" : "DESCARGAR"))));
 	var bw:Float = Math.min(300, pw * 0.4);
 	var bcol:Int = (!haveZip || queued || (busy && dlModId == detId)) ? 0xFF3A3F50 : (upd ? 0xFFC98A12 : (inst ? C_OK : C_ACC));
 	mkBtn(px, by2, bw, 52, btxt, function() { startDownload(); }, bcol, detBtns, detObjs, 16, uiCam);
@@ -1168,7 +1207,7 @@ function onAvatar(res:Dynamic) {
 	if (res.error != null || res.bytes == null) return;
 	try {
 		var src:Dynamic = BitmapData.fromBytes(res.bytes);
-		acctBmp = fitBmp(src, 40, 40, 20, false, 0);
+		acctBmp = fitBmp(src, 40, 40, 0, false, 0);
 		buildHeader();
 	} catch (ex:Dynamic) { trace("[GB] avatar no se pudo decodificar: " + Std.string(ex)); }
 }
@@ -1277,6 +1316,7 @@ function update(elapsed:Float) {
 	mobTick++;
 	if (mobTick % 30 == 0) hideMobile();
 	pollNet();
+	if (listCam != null && (listCam.height != Std.int(listH) || listCam.width != Std.int(leftW))) { listCam.setSize(Std.int(leftW), Std.int(listH)); }
 	if (needRefilter > 0) { needRefilter -= elapsed; if (needRefilter <= 0) applyFilterKeepScroll(); }
 	if (toastT > 0) {
 		toastT -= elapsed;

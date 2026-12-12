@@ -57,3 +57,15 @@ if [ -f "$SDL_SYSTEM" ] && [ -f "$JNI_SOURCE" ] && grep -q "JNI::GetEnv ()" "$JN
 		echo "Removed the duplicated JNI::GetEnv from SDLSystem.cpp on Android."
 	fi
 fi
+
+# --- Volumen propio: la app consume las teclas de volumen y cambia el volumen SIN mostrar la barra del sistema
+# (el juego dibuja su propia barra estilo V-Slice en global.hx leyendo el volumen del telefono)
+SDL_ACTIVITY="$LIME_PATH/templates/android/template/app/src/main/java/org/libsdl/app/SDLActivity.java"
+if [ -f "$SDL_ACTIVITY" ]; then
+	if ! grep -q "CE_SLICE_VOLUME" "$SDL_ACTIVITY"; then
+		perl -0pi -e 's|(\s*)// Ignore certain special keys so they\x27re handled by Android|$1// CE_SLICE_VOLUME\n$1if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN \|\| keyCode == KeyEvent.KEYCODE_VOLUME_UP) {\n$1    if (event.getAction() == KeyEvent.ACTION_DOWN) {\n$1        try {\n$1            android.media.AudioManager ceAm = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);\n$1            ceAm.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, keyCode == KeyEvent.KEYCODE_VOLUME_UP ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, 0);\n$1        } catch (Exception ceEx) {}\n$1    }\n$1    return true;\n$1}\n$1// Ignore certain special keys so they\x27re handled by Android|' "$SDL_ACTIVITY"
+		if grep -q "CE_SLICE_VOLUME" "$SDL_ACTIVITY"; then echo "Patched SDLActivity.java (volume keys)."; else echo "WARNING: could not patch SDLActivity.java for volume keys."; fi
+	fi
+else
+	echo "WARNING: SDLActivity.java not found, volume keys keep the system panel."
+fi
