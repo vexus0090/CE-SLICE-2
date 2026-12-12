@@ -9,6 +9,7 @@ import hscript.IHScriptCustomBehaviour;
  */
 class VSStrumline implements IHScriptCustomBehaviour {
 	public var raw:StrumLine;
+	var __alpha:Float = 1;
 
 	public function new(sl:StrumLine) {
 		raw = sl;
@@ -16,6 +17,7 @@ class VSStrumline implements IHScriptCustomBehaviour {
 
 	public function hget(name:String):Dynamic {
 		switch (name) {
+			case "alpha": return __alpha;
 			case "raw", "codename": return raw;
 			case "strumlineNotes": return {members: raw.members.copy(), length: raw.members.length};
 			case "notes": return raw.notes;
@@ -32,6 +34,10 @@ class VSStrumline implements IHScriptCustomBehaviour {
 
 	public function hset(name:String, val:Dynamic):Dynamic {
 		switch (name) {
+			case "alpha":
+				__alpha = Std.parseFloat(Std.string(val));
+				for (m in raw.members) m.alpha = __alpha;
+				return val;
 			case "noteStyle", "strumlineScale", "raw", "codename", "strumlineNotes", "notes", "holdNotes": return val;
 		}
 		Reflect.setProperty(raw, name, val);

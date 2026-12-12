@@ -106,6 +106,8 @@ class VSliceRemap {
 					switch (kind) {
 						case "characters": r.addGenerated('data/characters/$id.xml', VSliceConverters.characterToXml(read(f), id));
 						case "stages": r.addGenerated('data/stages/$id.xml', VSliceConverters.stageToXml(read(f), id));
+							// un .hx vacio evita que el stage herede el script del stage base de Codename con el mismo id (p. ej. "school")
+							if (!real.exists('data/stages/$id.hx'.toLowerCase())) r.addGenerated('data/stages/$id.hx', "");
 						case "levels": levels.push({id: id, path: f});
 						default:
 					}

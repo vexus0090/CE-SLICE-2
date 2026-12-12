@@ -361,3 +361,23 @@ class Objects {
 
 /** Tipo principal del modulo: importar VSMisc importa todas las clases de este archivo. */
 class VSMisc {}
+
+
+/** `obj.zIndex` de V-Slice: los sprites nativos de Codename (props del stage) no tienen ese campo, asi que se guarda aparte. */
+class VSZ {
+	static var map:haxe.ds.ObjectMap<{}, Float> = new haxe.ds.ObjectMap();
+
+	public static function get(o:Dynamic):Dynamic {
+		if (o == null) return 0;
+		if (Std.isOfType(o, VSFunkinSprite)) return Reflect.getProperty(o, "zIndex");
+		var v = map.get(cast o);
+		return v == null ? 0 : v;
+	}
+
+	public static function set(o:Dynamic, v:Dynamic):Dynamic {
+		if (o == null) return v;
+		if (Std.isOfType(o, VSFunkinSprite)) { Reflect.setProperty(o, "zIndex", v); return v; }
+		map.set(cast o, Std.parseFloat(Std.string(v)));
+		return v;
+	}
+}

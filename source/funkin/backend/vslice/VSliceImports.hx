@@ -135,6 +135,29 @@ class VSliceImports {
 		// V-Slice: Paths.videos("x") ; hxvlc no tiene volumeAdjust (0..1) sino volume (0..100)
 		code = code.replace("Paths.videos(", "Paths.video(");
 		code = ~/\.bitmap\.volumeAdjust\s*=\s*([^;]+);/g.replace(code, ".bitmap.volume = ($1) * 100;");
+		code = stripTypedefs(code);
+		// zIndex: los sprites nativos no lo tienen -> VSZ
+		code = ~/([A-Za-z_][\w\.]*)\.zIndex\s*=(?!=)\s*([^;]+);/g.replace(code, "VSZ.set($1, $2);");
+		code = ~/([A-Za-z_][\w\.]*)\.zIndex\b(?!\s*=(?!=))/g.replace(code, "VSZ.get($1)");
+		return code;
+	}
+
+	/** hscript no parsea los `typedef X = { ... }` de V-Slice (solo son tipos): se quitan. */
+	static function stripTypedefs(code:String):String {
+		var re = ~/(^|\n)[ \t]*typedef\s+\w+\s*(<[^>]*>)?\s*=\s*\{/;
+		var guard = 0;
+		while (re.match(code) && guard++ < 50) {
+			var start = re.matchedPos();
+			var i = start.pos + start.len; // justo despues de la "{"
+			var depth = 1;
+			while (i < code.length && depth > 0) {
+				var c = code.charAt(i);
+				if (c == "{") depth++; else if (c == "}") depth--;
+				i++;
+			}
+			while (i < code.length && (code.charAt(i) == " " || code.charAt(i) == ";")) i++;
+			code = code.substr(0, start.pos) + "\n" + code.substr(i);
+		}
 		return code;
 	}
 
@@ -159,6 +182,7 @@ class VSliceImports {
 	 * asi que los .hxc veian el PlayState de Codename y no el de V-Slice. Se quitan solo los nombres que el script importa.
 	 */
 	public static function releasePresets(code:String, interp:Interp):Void {
+		interp.variables.set("VSZ", VSZ);
 		var re = ~/import\s+([\w\.]+)(?:\s+as\s+(\w+))?\s*;/;
 		var rest = code;
 		while (re.match(rest)) {
