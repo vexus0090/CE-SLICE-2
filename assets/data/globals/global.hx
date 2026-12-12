@@ -359,7 +359,7 @@ function volBuild() {
 		volBars = new Bitmap(volBarsBd[0]);
 		volBars.smoothing = true;
 		volBars.x = (volBoxW - volBarsBd[0].width) / 2;
-		volBars.y = volBoxH - volBarsBd[0].height - 2;
+		volBars.y = 17;
 		volSpr.addChild(volBars);
 		volSpr.visible = false;
 		FlxG.stage.addChild(volSpr);

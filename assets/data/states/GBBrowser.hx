@@ -89,6 +89,9 @@ var footObjs:Array<Dynamic> = [];
 var footBtns:Array<Dynamic> = [];
 var footTxt:Dynamic = null;
 var footDl:Dynamic = null;
+var footBar:Dynamic = null;
+var BAR_X:Float = 0;
+var BAR_W:Float = 470;
 var toastTxt:Dynamic = null;
 var toastBg:Dynamic = null;
 var toastT:Float = 0;
@@ -427,7 +430,8 @@ var accX:Float = 0;
 var accW:Float = 190;
 
 function backBuild() {
-	if (backIdle != null) return;
+	if (backIdle != null && backIdle.bitmap != null) return;
+	backIdle = null;
 	try {
 		var at:Dynamic = Assets.getBitmapData(Paths.image("gamebanana/backButton"));
 		// [x, y, ancho, alto, frameX, frameY] del atlas (backButton.xml): reposo = back0000, presionado = back0005
@@ -436,7 +440,10 @@ function backBuild() {
 		for (f in fr) {
 			var bd = new BitmapData(297, 270, true, 0x00000000);
 			bd.copyPixels(at, new openfl.geom.Rectangle(f[0], f[1], f[2], f[3]), new Point(-f[4], -f[5]));
-			outs.push(FlxG.bitmap.add(bd, false, "gbback_" + f[0]));
+			var gg:Dynamic = FlxG.bitmap.add(bd, false, "gbback_" + f[0]);
+			gg.persist = true;
+			gg.destroyOnNoUse = false;
+			outs.push(gg);
 		}
 		backIdle = outs[0];
 		backDown = outs[1];
@@ -448,6 +455,8 @@ function backBuild() {
 		var bd2 = new BitmapData(297, 270, true, 0x00000000);
 		bd2.draw(sh);
 		backIdle = FlxG.bitmap.add(bd2, false, "gbback_fallback");
+		backIdle.persist = true;
+		backIdle.destroyOnNoUse = false;
 		backDown = backIdle;
 	}
 }
@@ -676,10 +685,21 @@ function proxyUrl(u:String, w:Int):String {
 }
 
 function decodeBmp(bytes:Dynamic):Dynamic {
+	// OpenFL pide un ByteArray; los bytes de la red son haxe.io.Bytes (por eso antes fallaba aunque el jpg estuviera bien)
 	try {
-		var b:Dynamic = BitmapData.fromBytes(bytes);
+		var BA:Dynamic = Type.resolveClass("openfl.utils.ByteArray");
+		var ba:Dynamic = Reflect.callMethod(BA, Reflect.field(BA, "fromBytes"), [bytes]);
+		var b:Dynamic = BitmapData.fromBytes(ba);
 		if (b != null && b.width > 1 && b.height > 1) return b;
-	} catch (ex:Dynamic) {}
+	} catch (ex:Dynamic) { trace("[GB] decode openfl: " + Std.string(ex)); }
+	try {
+		var IM:Dynamic = Type.resolveClass("lime.graphics.Image");
+		var im:Dynamic = Reflect.callMethod(IM, Reflect.field(IM, "fromBytes"), [bytes]);
+		if (im != null) {
+			var b2:Dynamic = BitmapData.fromImage(im);
+			if (b2 != null && b2.width > 1 && b2.height > 1) return b2;
+		}
+	} catch (ex:Dynamic) { trace("[GB] decode lime: " + Std.string(ex)); }
 	return null;
 }
 
@@ -754,11 +774,15 @@ function loadList(reset:Bool) {
 }
 
 function goPage(p:Int) {
-	if (loading || p < 1 || cat == INST) return;
+	if (p < 1 || cat == INST) return;
+	GBClient.clearPending();
+	preAsked = {};
 	page = p;
 	hasMore = true;
 	allMods = [];
 	clearList();
+	GBClient.clearPending();
+	preAsked = {};
 	gen++;
 	tryIdx = 0;
 	bestMods = [];
@@ -1209,7 +1233,14 @@ function buildFooter() {
 	footTxt = label(M + (cat != INST ? 200 : 0), H - FOOT + 13, W * 0.5, txt, 14, "left", uiCam, footObjs, C_DIM);
 	var ds:String = dlId != "" ? "1 descarga activa (" + clip(Std.string(GBClient.status.get(dlId)), 24) + " - " + clip(dlName, 22) + ")" + (dlQueue.length > 0 ? " +" + dlQueue.length + " en cola" : "") : "Sin descargas";
 	rr(W - M - 470, H - FOOT + 7, 470, 30, 15, 0xFF171A26, uiCam, footObjs);
-	footDl = label(W - M - 470, H - FOOT + 13, 470, ds, 13, "center", uiCam, footObjs, dlId != "" ? C_ACC : C_DIM);
+	footDl = label(W - M - 470, H - FOOT + 11, 470, ds, 13, "center", uiCam, footObjs, dlId != "" ? C_ACC : C_DIM);
+	BAR_X = W - M - 470 + 16;
+	BAR_W = 470 - 32;
+	footBar = null;
+	if (dlId != "") {
+		box(BAR_X, H - FOOT + 31, BAR_W, 4, 0xFF2A3350, uiCam, footObjs);
+		footBar = box(BAR_X, H - FOOT + 31, 1, 4, 0xFF18B4F0, uiCam, footObjs);
+	}
 }
 
 // =====================================================================
@@ -1376,7 +1407,15 @@ function pollNet() {
 	}
 	if (dlId != "" && footDl != null) {
 		var s:String = GBClient.status.get(dlId);
-		if (s != null) footDl.text = "1 descarga activa (" + clip(s, 24) + " - " + clip(dlName, 22) + ")" + (dlQueue.length > 0 ? " +" + dlQueue.length + " en cola" : "");
+		if (s != null) footDl.text = clip(s, 30) + " - " + clip(dlName, 18) + (dlQueue.length > 0 ? " +" + dlQueue.length : "");
+		if (footBar != null) {
+			var pg:Dynamic = GBClient.progress.get(dlId);
+			var f:Float = pg == null ? 0 : pg;
+			if (f < 0) f = (Math.sin(openfl.Lib.getTimer() / 400) + 1) / 2 * 0.3 + 0.1;
+			footBar.scale.x = Math.max(1, BAR_W * Math.min(1, f));
+			footBar.updateHitbox();
+			footBar.setPosition(BAR_X, H - FOOT + 31);
+		}
 	}
 }
 

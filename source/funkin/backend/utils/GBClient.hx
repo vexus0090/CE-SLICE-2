@@ -21,8 +21,25 @@ using StringTools;
  *
  * poll() devuelve objetos: {id, kind:"text"|"bytes"|"install", text?, bytes?, mod?, error?}
  */
+#if sys
+/** Salida que cuenta los bytes recibidos para mostrar el progreso de descarga. */
+class GBProgOut extends haxe.io.BytesOutput {
+	public var onProg:Int->Void;
+	public var count:Int = 0;
+	public function new() { super(); }
+	override public function writeBytes(b:Bytes, pos:Int, len:Int):Int {
+		var r = super.writeBytes(b, pos, len);
+		count += r;
+		if (onProg != null) onProg(count);
+		return r;
+	}
+}
+#end
+
 class GBClient {
 	public static var status:Map<String, String> = new Map();
+	/** Progreso 0..1 por id de descarga (-1 = tamano desconocido). */
+	public static var progress:Map<String, Float> = new Map();
 
 	#if sys
 	static var mutex:Mutex = new Mutex();
@@ -33,12 +50,53 @@ class GBClient {
 	static function start() {
 		if (started) return;
 		started = true;
-		for (i in 0...3) Thread.create(function() {
+		for (i in 0...6) Thread.create(function() {
 			while (true) {
 				var j:Dynamic = q.pop(true);
 				run(j);
 			}
 		});
+	}
+
+	/** Descarta lo que sigue en cola (miniaturas / listas viejas) para que una pagina nueva no espere detras de ellas. */
+	public static function clearPending():Void {
+		start();
+		while (q.pop(false) != null) {}
+	}
+
+	static function download(id:String, url:String, depth:Int = 0):Bytes {
+		var h = new haxe.Http(url);
+		h.setHeader("User-Agent", HttpUtil.userAgent);
+		var out = new GBProgOut();
+		var status = 0;
+		var err:String = null;
+		var lastT:Float = 0;
+		out.onProg = function(n:Int) {
+			var now = haxe.Timer.stamp();
+			if (now - lastT < 0.25) return;
+			lastT = now;
+			var total = 0;
+			if (h.responseHeaders != null) for (k in h.responseHeaders.keys()) if (k.toLowerCase() == "content-length") total = Std.parseInt(h.responseHeaders.get(k));
+			var mb = Std.int(n / 104857.6) / 10;
+			if (total > 0) { progress.set(id, n / total); GBClient.status.set(id, "Descargando " + Std.int(n * 100 / total) + "% (" + mb + "/" + (Std.int(total / 104857.6) / 10) + " MB)"); }
+			else { progress.set(id, -1); GBClient.status.set(id, "Descargando " + mb + " MB"); }
+		};
+		h.onStatus = function(st:Int) status = st;
+		h.onError = function(m:String) err = m;
+		h.customRequest(false, out);
+		if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+			var loc:String = null;
+			if (h.responseHeaders != null) for (k in h.responseHeaders.keys()) if (k.toLowerCase() == "location") loc = h.responseHeaders.get(k);
+			if (loc == null || depth > 8) throw "Redireccion invalida";
+			if (loc.startsWith("/")) {
+				var i = url.indexOf("://");
+				var e = url.indexOf("/", i + 3);
+				loc = (e < 0 ? url : url.substr(0, e)) + loc;
+			}
+			return download(id, loc, depth + 1);
+		}
+		if (err != null) throw err;
+		return out.getBytes();
 	}
 
 	static function push(o:Dynamic) {
@@ -71,7 +129,8 @@ class GBClient {
 		status.set(id, "Descargando...");
 		Thread.create(function() {
 			try {
-				var bytes:Bytes = HttpUtil.requestBytes(url);
+				progress.set(id, 0);
+				var bytes:Bytes = download(id, url);
 				var isZip = bytes.length > 3 && bytes.get(0) == 0x50 && bytes.get(1) == 0x4B;
 				var is7z = bytes.length > 3 && bytes.get(0) == 0x37 && bytes.get(1) == 0x7A && bytes.get(2) == 0xBC && bytes.get(3) == 0xAF;
 				var isRar = bytes.length > 3 && bytes.get(0) == 0x52 && bytes.get(1) == 0x61 && bytes.get(2) == 0x72 && bytes.get(3) == 0x21;
@@ -79,6 +138,7 @@ class GBClient {
 				var tmpDir = "./.temp/";
 				if (!FileSystem.exists(tmpDir)) FileSystem.createDirectory(tmpDir);
 				var tmp = tmpDir + "gb_" + id + (isZip ? ".zip" : (is7z ? ".7z" : ".rar"));
+				progress.set(id, 1);
 				status.set(id, "Guardando " + Std.int(bytes.length / 1048576) + " MB...");
 				File.saveBytes(tmp, bytes);
 				bytes = null;
@@ -275,6 +335,7 @@ class GBClient {
 	public static function fetchBytes(id:String, url:String):Void {}
 	public static function install(id:String, url:String, modName:String, replace:String):Void {}
 	public static function prepareArchive():Void {}
+	public static function clearPending():Void {}
 	public static function deleteMod(name:String):Bool return false;
 	#end
 }
