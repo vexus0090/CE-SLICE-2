@@ -302,7 +302,7 @@ class VSliceScript extends Script {
 							changeCharacter(Std.string(Reflect.field(vv, "character")), Std.string(Reflect.field(vv, "newchar")),
 								Std.parseFloat(Std.string(Reflect.field(vv, "offsetX"))), Std.parseFloat(Std.string(Reflect.field(vv, "offsetY"))),
 								Reflect.field(vv, "flipX") == true);
-							var cdata = new SongEventData(chartEvent.time, "ChangeCharacterEvent", vv);
+							var cdata = new SongEventData(chartEvent.time, kind == "ChangeCharacter" ? "ChangeCharacter" : "ChangeCharacterEvent", vv); // el stage de Child's Play reacciona a "ChangeCharacter"
 							var cev = new ScriptEvent("SONG_EVENT");
 							cev.data = cdata; cev.eventData = cdata; cev.event = cdata;
 							broadcast("onSongEvent", cev);

@@ -38,6 +38,8 @@ class HealthIcon extends FunkinSprite
 
 	/** Compatibilidad con HUDs de V-Slice (`icon.bopEvery = 0`). Codename ya controla el rebote por su cuenta. */
 	public var bopEvery:Int = 1;
+	/** Compatibilidad V-Slice (`icon.autoUpdate = false`): sin efecto. */
+	public var autoUpdate:Bool = true;
 
 	/** V-Slice usa vida 0-2 (0 = pierde, 2 = gana); Codename usa 0-1. */
 	public function updateHealthIcon(vsHealth:Float):Void {

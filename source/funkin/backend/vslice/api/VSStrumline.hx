@@ -22,7 +22,7 @@ class VSStrumline implements IHScriptCustomBehaviour {
 			case "noteStyle": return {id: "funkin"};
 			case "strumlineScale": return {x: 1.0, y: 1.0};
 			case "noteSplashes", "noteHoldCovers": return {clear: function() {}};
-			case "holdNotes": return null;
+			case "holdNotes": return {members: []}; // Codename ya mantiene el canto durante los sustains
 			// V-Slice: los miembros son grupos (flechas, notas, fondo...). Aqui son las propias flechas: se devuelve vacio para que
 			// los scripts que ocultan "todo menos las flechas" no oculten las flechas.
 			case "members": return [];

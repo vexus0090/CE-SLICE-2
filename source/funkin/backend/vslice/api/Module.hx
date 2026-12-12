@@ -34,7 +34,9 @@ class Module {
 	public function scriptCall(name:String, ?args:Array<Dynamic>):Dynamic {
 		var f:Dynamic = scriptGet(name);
 		if (f == null || !Reflect.isFunction(f)) return null;
-		try { return Reflect.callMethod(null, f, args == null ? [] : args); } catch (e:Dynamic) {}
+		try { return Reflect.callMethod(null, f, args == null ? [] : args); } catch (e:Dynamic) {
+			Logs.error('[V-Slice] scriptCall "$name" en "$moduleId": ${Std.string(e)}');
+		}
 		return null;
 	}
 
