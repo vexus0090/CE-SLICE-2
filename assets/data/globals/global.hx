@@ -295,6 +295,8 @@ var padDiag:String = "";
 var volAm:Dynamic = null;
 var volGet:Dynamic = null;
 var volMaxF:Dynamic = null;
+var volFileStamp:String = "";
+var volFileInit:Bool = false;
 var volInitTried:Bool = false;
 var volMax:Int = 15;
 var volLast:Int = -1;
@@ -314,7 +316,7 @@ function volInit() {
 	volInitTried = true;
 	try {
 		var J:Dynamic = Type.resolveClass("lime.system.JNI");
-		if (J == null) return;
+		if (J == null) { trace("[Volumen] lime.system.JNI no existe en este build"); return; }
 		var csm:Dynamic = Reflect.field(J, "createStaticMethod");
 		var cmm:Dynamic = Reflect.field(J, "createMemberMethod");
 		var ctx:Dynamic = null;
@@ -323,7 +325,7 @@ function volInit() {
 			try {
 				var gc:Dynamic = Reflect.callMethod(J, csm, [cn, "getContext", "()Landroid/content/Context;", false, true]);
 				if (gc != null) ctx = Reflect.callMethod(null, gc, []);
-			} catch (ex:Dynamic) {}
+			} catch (ex:Dynamic) { trace("[Volumen] getContext " + cn + " fallo: " + Std.string(ex)); }
 		}
 		if (ctx == null) { trace("[Volumen] sin contexto de Android (no se puede leer el volumen)"); return; }
 		var gss:Dynamic = Reflect.callMethod(J, cmm, ["android/content/Context", "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", false, true]);
@@ -393,7 +395,6 @@ function volTick() {
 	var dt:Float = volLastT == 0 ? 0 : (t - volLastT) / 1000;
 	volLastT = t;
 	if (dt > 0.5) dt = 0.5;
-	volInit();
 	if (volSpr != null) {
 		volLayout();
 		var target:Float = volShowT > 0 ? 8 : -(volBoxH * volSpr.scaleY) - 20;
@@ -404,17 +405,30 @@ function volTick() {
 		// siempre por encima del resto
 		if (FlxG.stage.getChildIndex(volSpr) != FlxG.stage.numChildren - 1) FlxG.stage.setChildIndex(volSpr, FlxG.stage.numChildren - 1);
 	}
-	if (volAm == null) return;
 	volAcc += dt;
 	if (volAcc < 0.1) return;
 	volAcc = 0;
-	var v:Int = volLast;
-	try v = Std.int(Reflect.callMethod(null, volGet, [volAm, 3])) catch (ex:Dynamic) { volAm = null; return; }
-	if (v != volLast) {
-		var up:Bool = v > volLast;
-		volLast = v;
-		volShow(v, up);
-	}
+	// el parche de SDLActivity escribe "volumen max sube(1/0) marca" en .CE-SLICE/.vol cada vez que se pulsa una tecla de volumen
+	try {
+		var F:Dynamic = Type.resolveClass("sys.io.File");
+		var FS:Dynamic = Type.resolveClass("sys.FileSystem");
+		var path:String = null;
+		for (pp in ["/storage/emulated/0/.CE-SLICE/.vol", "./.vol"]) {
+			if (Reflect.callMethod(FS, Reflect.field(FS, "exists"), [pp]) == true) { path = pp; break; }
+		}
+		if (path == null) return;
+		var txt:String = Reflect.callMethod(F, Reflect.field(F, "getContent"), [path]);
+		if (txt == volFileStamp) return;
+		var first:Bool = !volFileInit;
+		volFileInit = true;
+		volFileStamp = txt;
+		if (first) return; // el archivo viejo de otra sesion
+		var p:Array<String> = txt.split(" ");
+		if (p.length < 4) return;
+		volMax = Std.parseInt(p[1]);
+		if (volMax < 1) volMax = 15;
+		volShow(Std.parseInt(p[0]), p[2] == "1");
+	} catch (ex:Dynamic) {}
 }
 
 
