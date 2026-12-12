@@ -383,6 +383,7 @@ function create() {
 
 	try { var sv:Dynamic = FlxG.save.data.gbUser; if (sv != null && sv.id != null) acct = sv; } catch (ex:Dynamic) {}
 
+	try GBClient.prepareArchive() catch (ex:Dynamic) {}
 	buildModes();
 	buildHeader();
 	buildLeftPanel();
@@ -535,9 +536,9 @@ function buildLeftPanel() {
 		mkBtn(x, cy, w, 36, CATS[i], function() { cat = k; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == i ? 0xFF1E3A5C : C_CHIP, leftBtns, leftObjs, 14, uiCam);
 		x += w + 8;
 	}
-	var tw:Float = 170;
+	var tw:Float = 250;
 	if (x + tw > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
-	mkBtn(x, cy, tw, 36, onlyZip ? "Solo .zip: SI" : "Solo .zip: NO", function() { onlyZip = !onlyZip; buildLeftPanel(); applyFilter(); }, onlyZip ? 0xFF1E5C3A : C_CHIP, leftBtns, leftObjs, 14, uiCam);
+	mkBtn(x, cy, tw, 36, onlyZip ? "Solo instalables: SI" : "Solo instalables: NO", function() { onlyZip = !onlyZip; buildLeftPanel(); applyFilter(); }, onlyZip ? 0xFF1E5C3A : C_CHIP, leftBtns, leftObjs, 14, uiCam);
 }
 
 function installedList():Array<Dynamic> {
@@ -620,7 +621,7 @@ function addCard(r:Dynamic) {
 		var lk:Dynamic = r._nLikeCount;
 		var info:String = r.installed == true ? "" : "Likes: " + (lk == null ? "-" : Std.string(lk));
 		var rid:String = Std.string(r._idRow);
-		if (mget(noZip, rid) == true) info += "   (7z/rar: no instalable)";
+		if (mget(noZip, rid) == true) info += "   (sin archivo instalable)";
 		var infoT = label(96, y + 58, leftW - 170, info, 12, "left", listCam, objs, C_DIM);
 		// icono de descarga
 		var inst:Bool = isInstalled(Std.string(r._idRow));
@@ -823,7 +824,7 @@ function zipsOf(j:Dynamic):Array<Dynamic> {
 		var all:Array<Dynamic> = [];
 		if (fs != null && Std.isOfType(fs, Array)) { for (x in cast(fs, Array<Dynamic>)) all.push(x); }
 		else if (fs != null) { for (k in Reflect.fields(fs)) all.push(Reflect.field(fs, k)); }
-		for (x in all) { if (Std.string(x._sFile).toLowerCase().indexOf(".zip") >= 0) out.push(x); }
+		for (x in all) { var fl:String = Std.string(x._sFile).toLowerCase(); if (fl.indexOf(".zip") >= 0 || fl.indexOf(".7z") >= 0 || fl.indexOf(".rar") >= 0) out.push(x); }
 	} catch (ex:Dynamic) {}
 	return out;
 }
@@ -837,7 +838,7 @@ function onPre(res:Dynamic) {
 		var nz:Bool = zipsOf(j).length == 0;
 		if (nz) {
 			mset(noZip, id, true);
-			for (c in cards) { if (c.id == id) { try c.info.text = Std.string(c.info.text) + "   (7z/rar: no instalable)" catch (ex:Dynamic) {} } }
+			for (c in cards) { if (c.id == id) { try c.info.text = Std.string(c.info.text) + "   (sin archivo instalable)" catch (ex:Dynamic) {} } }
 			if (onlyZip) needRefilter = 0.8;
 		}
 		if (id == detId && detJson == null) { detJson = j; prepareDetail(); }
@@ -871,7 +872,7 @@ function prepareDetail() {
 		var all:Array<Dynamic> = [];
 		if (fs != null && Std.isOfType(fs, Array)) { for (x in cast(fs, Array<Dynamic>)) all.push(x); }
 		else if (fs != null) { for (k in Reflect.fields(fs)) all.push(Reflect.field(fs, k)); }
-		for (x in all) { if (Std.string(x._sFile).toLowerCase().indexOf(".zip") >= 0) zipFiles.push(x); }
+		for (x in all) { var fl2:String = Std.string(x._sFile).toLowerCase(); if (fl2.indexOf(".zip") >= 0 || fl2.indexOf(".7z") >= 0 || fl2.indexOf(".rar") >= 0) zipFiles.push(x); }
 		trace("[GB] mod " + detId + ": " + all.length + " archivo(s), " + zipFiles.length + " zip");
 	} catch (ex:Dynamic) {}
 	buildDetail();
@@ -1042,7 +1043,7 @@ function buildDetail() {
 	var upd:Bool = hasUpdate();
 	var queued:Bool = false;
 	for (q in dlQueue) { if (q.modId == detId) queued = true; }
-	var btxt:String = (busy && dlModId == detId) ? "Descargando..." : (queued ? "En cola" : (!haveZip ? (detJson == null ? "Cargando..." : "Sin .zip (7z/rar)") : (upd ? "ACTUALIZAR" : (inst ? "REINSTALAR" : "DESCARGAR"))));
+	var btxt:String = (busy && dlModId == detId) ? "Descargando..." : (queued ? "En cola" : (!haveZip ? (detJson == null ? "Cargando..." : "Sin archivo instalable") : (upd ? "ACTUALIZAR" : (inst ? "REINSTALAR" : "DESCARGAR"))));
 	var bw:Float = Math.min(300, pw * 0.4);
 	var bcol:Int = (!haveZip || queued || (busy && dlModId == detId)) ? 0xFF3A3F50 : (upd ? 0xFFC98A12 : (inst ? C_OK : C_ACC));
 	mkBtn(px, by2, bw, 52, btxt, function() { startDownload(); }, bcol, detBtns, detObjs, 16, uiCam);
@@ -1111,7 +1112,7 @@ function beginDl(j:Dynamic) {
 }
 
 function startDownload() {
-	if (zipFiles.length == 0) { toast(detJson == null ? "Espera a que cargue" : "Este mod no trae .zip (7z/rar no se pueden instalar)"); return; }
+	if (zipFiles.length == 0) { toast(detJson == null ? "Espera a que cargue" : "Este mod no trae archivo .zip, .7z ni .rar"); return; }
 	var fl:Dynamic = zipFiles[Std.int(Math.min(fileIdx, zipFiles.length - 1))];
 	var fid:String = Std.string(fl._idRow);
 	var url:String = fl._sDownloadUrl != null ? Std.string(fl._sDownloadUrl) : "https://gamebanana.com/dl/" + fid;
