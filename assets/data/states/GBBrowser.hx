@@ -54,8 +54,9 @@ var uiScaled:Bool = false;
 var MODES:Array<Dynamic> = [];
 var mode:Int = 0;
 var cat:Int = 0;
-var CATS:Array<String> = ["Todos", "Semanas completas", "Personajes", "Canciones", "Motores", "Descargados"];
-var CAT_KEYS:Array<Array<String>> = [[], ["week", "semana", "full"], ["character", "skin", "playable", "personaje"], ["song", "cancion", "chart"], ["engine", "port", "source", "motor"], []];
+var CATS:Array<String> = ["Todos", "V-Slice", "Codename Engine", "Skins"];
+var CAT_Q:Array<String> = ["", "V-Slice", "Codename Engine", "Skin"];
+var INST:Int = 4; // cat == INST -> vista de instalados
 var query:String = "";
 var page:Int = 1;
 var gen:Int = 0;
@@ -85,6 +86,7 @@ var leftBtns:Array<Dynamic> = [];
 var detObjs:Array<Dynamic> = [];
 var detBtns:Array<Dynamic> = [];
 var footObjs:Array<Dynamic> = [];
+var footBtns:Array<Dynamic> = [];
 var footTxt:Dynamic = null;
 var footDl:Dynamic = null;
 var toastTxt:Dynamic = null;
@@ -190,8 +192,9 @@ function buildModes() {
 }
 
 function urlsFor():Array<String> {
-	if (query != "") {
-		var q:String = enc(query);
+	var qq:String = query != "" ? query : CAT_Q[cat];
+	if (qq != "") {
+		var q:String = enc(qq);
 		return [
 			API + "Util/Search/Results?_sSearchString=" + q + "&_idGameRow=" + GAME + "&_sModelName=Mod&_nPage=%P%&_nPerpage=" + PER,
 			API + "Mod/Index?_nPage=%P%&_nPerpage=" + PER + "&_aFilters%5BGeneric_Game%5D=" + GAME + "&_aFilters%5BGeneric_Name%5D=contains," + q
@@ -482,9 +485,9 @@ function buildHeader() {
 	rr(startX, 18, groupW, 48, 24, 0xFF171A26, uiCam, hdrObjs);
 	for (i in 0...MODES.length) {
 		var k:Int = i;
-		var on:Bool = query == "" && mode == i && cat != 5;
+		var on:Bool = query == "" && mode == i && cat != INST;
 		var px:Float = startX + 6 + i * tabW;
-		var b = mkBtn(px, 23, tabW, 38, clip(MODES[i].name, 16), function() { query = ""; mode = k; if (cat == 5) cat = 0; buildHeader(); buildLeftPanel(); loadList(true); }, on ? 0xFF1E2B44 : 0xFF171A26, hdrBtns, hdrObjs, 15, uiCam);
+		var b = mkBtn(px, 23, tabW, 38, clip(MODES[i].name, 16), function() { query = ""; mode = k; if (cat == INST) cat = 0; buildHeader(); buildLeftPanel(); loadList(true); }, on ? 0xFF1E2B44 : 0xFF171A26, hdrBtns, hdrObjs, 15, uiCam);
 		if (on) b[5].color = 0xFF1E3A5C;
 	}
 	var sx:Float = startX + groupW + 16;
@@ -533,9 +536,12 @@ function buildLeftPanel() {
 		var k:Int = i;
 		var w:Float = CATS[i].length * 12 + 28;
 		if (x + w > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
-		mkBtn(x, cy, w, 36, CATS[i], function() { cat = k; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == i ? 0xFF1E3A5C : C_CHIP, leftBtns, leftObjs, 14, uiCam);
+		mkBtn(x, cy, w, 36, CATS[i], function() { cat = k; query = ""; buildLeftPanel(); buildHeader(); loadList(true); }, cat == i ? 0xFF1E3A5C : C_CHIP, leftBtns, leftObjs, 14, uiCam);
 		x += w + 8;
 	}
+	if (x + 150 > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
+	mkBtn(x, cy, 140, 36, "Descargados", function() { cat = INST; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == INST ? 0xFF1E3A5C : C_CHIP, leftBtns, leftObjs, 14, uiCam);
+	x += 148;
 	var tw:Float = 250;
 	if (x + tw > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
 	mkBtn(x, cy, tw, 36, onlyZip ? "Solo instalables: SI" : "Solo instalables: NO", function() { onlyZip = !onlyZip; buildLeftPanel(); applyFilter(); }, onlyZip ? 0xFF1E5C3A : C_CHIP, leftBtns, leftObjs, 14, uiCam);
@@ -566,16 +572,12 @@ function catText(r:Dynamic):String {
 function applyFilter() {
 	clearList();
 	var shown:Array<Dynamic> = [];
-	if (cat == 5) {
+	if (cat == INST) {
 		for (e in installedList()) shown.push({_idRow: e.id, _sName: e.name, _aSubmitter: {_sName: "Instalado como " + e.mod}, installed: true});
 	} else {
 		for (r in allMods) {
 			if (onlyZip && mget(noZip, Std.string(r._idRow)) == true) continue;
-			if (cat == 0) { shown.push(r); continue; }
-			var tx:String = catText(r);
-			var ok:Bool = false;
-			for (kw in CAT_KEYS[cat]) { if (tx.indexOf(kw) >= 0) { ok = true; break; } }
-			if (ok) shown.push(r);
+			shown.push(r);
 		}
 	}
 	addCards(shown);
@@ -645,7 +647,7 @@ function addCard(r:Dynamic) {
 
 function addCardsTail() {
 	contentH = 8 + cards.length * (RH + 8);
-	if (hasMore && cat != 5) {
+	if (hasMore && cat != INST) {
 		var objs2:Array<Dynamic> = [];
 		var bg = rr(leftW / 2 - 110, contentH + 4, 220, 48, 24, C_CHIP, listCam, objs2);
 		var tt = label(leftW / 2 - 110, contentH + 16, 220, "Cargar mas", 17, "center", listCam, objs2, 0xFFFFFFFF);
@@ -699,7 +701,12 @@ function thumbUrl(r:Dynamic):String {
 function onThumb(res:Dynamic) {
 	var c:Dynamic = mget(thumbOf, res.id);
 	if (c == null) return;
-	if (res.error != null || res.bytes == null) { trace("[GB] miniatura sin datos " + res.id + " " + Std.string(res.error)); return; }
+	trace("[GB] miniatura recibida " + res.id + " bytes=" + (res.bytes == null ? -1 : res.bytes.length) + " err=" + Std.string(res.error));
+	if (res.error != null || res.bytes == null) {
+		trace("[GB] miniatura sin datos " + res.id + " " + Std.string(res.error));
+		if (c.turl != null && mget(thumbTried, c.id) != true) { mset(thumbTried, c.id, true); GBClient.fetchBytes("th:" + c.id, proxyUrl(c.turl, 128)); }
+		return;
+	}
 	var src:Dynamic = decodeBmp(res.bytes);
 	if (src == null) {
 		if (mget(thumbTried, c.id) != true) {
@@ -710,12 +717,19 @@ function onThumb(res:Dynamic) {
 		return;
 	}
 	try {
-		var bd:Dynamic = fitBmp(src, 64, 64, 0, false, 0);
+		var bd:Dynamic = null;
+		bd = null;
+		if (bd == null) bd = src;
 		var th:Dynamic = c.thumb;
-		th.loadGraphic(bd);
+		th.loadGraphic(bd, false, 0, 0, true);
 		th.color = 0xFFFFFFFF;
+		th.alpha = 1;
+		th.visible = true;
+		var tk:Float = Math.min(64 / src.width, 64 / src.height);
+		th.setGraphicSize(Std.int(src.width * tk), Std.int(src.height * tk));
 		th.updateHitbox();
-		th.setPosition(20, c.y + 10);
+		th.setPosition(20 + (64 - th.width) / 2, c.y + 10 + (64 - th.height) / 2);
+		trace("[GB] miniatura ok " + c.id + " " + src.width + "x" + src.height);
 	} catch (ex:Dynamic) { trace("[GB] miniatura no se pudo decodificar (webp?) " + res.id + ": " + Std.string(ex)); }
 }
 
@@ -723,13 +737,28 @@ function onThumb(res:Dynamic) {
 //  lista desde la API
 // =====================================================================
 function loadList(reset:Bool) {
-	if (cat == 5) { applyFilter(); return; }
+	if (cat == INST) { applyFilter(); return; }
 	if (reset) {
 		page = 1;
 		hasMore = true;
 		allMods = [];
 		clearList();
 	}
+	gen++;
+	tryIdx = 0;
+	bestMods = [];
+	loading = true;
+	msg = "Cargando...";
+	buildFooter();
+	requestList();
+}
+
+function goPage(p:Int) {
+	if (loading || p < 1 || cat == INST) return;
+	page = p;
+	hasMore = true;
+	allMods = [];
+	clearList();
 	gen++;
 	tryIdx = 0;
 	bestMods = [];
@@ -890,7 +919,12 @@ function loadCarouselImage() {
 function onImg(res:Dynamic) {
 	var p:Array<String> = Std.string(res.id).split(":");
 	if (p[1] != detId || Std.parseInt(p[2]) != imgIdx) return;
-	if (res.error != null || res.bytes == null) { trace("[GB] imagen sin datos " + Std.string(res.error)); return; }
+	if (res.error != null || res.bytes == null) {
+		trace("[GB] imagen sin datos " + Std.string(res.error));
+		var u0:String = detImgs[imgIdx];
+		if (mget(imgTried, u0) != true) { mset(imgTried, u0, true); GBClient.fetchBytes("img:" + detId + ":" + imgIdx, proxyUrl(u0, 900)); }
+		return;
+	}
 	var u:String = detImgs[imgIdx];
 	if (decodeBmp(res.bytes) == null) {
 		if (mget(imgTried, u) != true) {
@@ -912,11 +946,18 @@ function showCarousel(bytes:Dynamic) {
 	try {
 		var src:Dynamic = decodeBmp(bytes);
 		if (src == null) return;
-		var bd:Dynamic = fitBmp(src, Std.int(IMG_W), Std.int(IMG_H), 0, true, 0xFF0B0D13);
-		imgSpr.loadGraphic(bd);
+		var bd:Dynamic = null;
+		bd = null;
+		if (bd == null) bd = src;
+		imgSpr.loadGraphic(bd, false, 0, 0, true);
 		imgSpr.color = 0xFFFFFFFF;
+		imgSpr.alpha = 1;
+		imgSpr.visible = true;
+		var ik:Float = Math.min(IMG_W / src.width, IMG_H / src.height);
+		imgSpr.setGraphicSize(Std.int(src.width * ik), Std.int(src.height * ik));
+		trace("[GB] imagen ok " + src.width + "x" + src.height);
 		imgSpr.updateHitbox();
-		imgSpr.setPosition(imgX, imgY);
+		imgSpr.setPosition(imgX + (IMG_W - imgSpr.width) / 2, imgY + (IMG_H - imgSpr.height) / 2);
 	} catch (ex:Dynamic) { trace("[GB] imagen no se pudo decodificar (webp?): " + Std.string(ex)); }
 }
 
@@ -1156,11 +1197,16 @@ function deleteInstalled() {
 // =====================================================================
 function buildFooter() {
 	clearObjs(footObjs);
+	footBtns = [];
 	box(0, H - FOOT, W, FOOT, C_HDR, uiCam, footObjs);
 	box(0, H - FOOT, W, 1, 0xFF1E2230, uiCam, footObjs);
-	var tot:String = cat == 5 ? (installedList().length + " instalados") : (allMods.length + " mods cargados" + (totalCount > 0 ? " de " + totalCount : ""));
+	var tot:String = cat == INST ? (installedList().length + " instalados") : (allMods.length + " mods cargados" + (totalCount > 0 ? " de " + totalCount : ""));
 	var txt:String = msg != "" ? msg : "Pagina " + page + "  -  " + tot;
-	footTxt = label(M, H - FOOT + 13, W * 0.5, txt, 14, "left", uiCam, footObjs, C_DIM);
+	if (cat != INST) {
+		mkBtn(M, H - FOOT + 5, 90, 34, "< Ant.", function() { goPage(page - 1); }, page > 1 ? C_CHIP : 0xFF12141C, footBtns, footObjs, 14, uiCam);
+		mkBtn(M + 98, H - FOOT + 5, 90, 34, "Sig. >", function() { goPage(page + 1); }, hasMore ? C_CHIP : 0xFF12141C, footBtns, footObjs, 14, uiCam);
+	}
+	footTxt = label(M + (cat != INST ? 200 : 0), H - FOOT + 13, W * 0.5, txt, 14, "left", uiCam, footObjs, C_DIM);
 	var ds:String = dlId != "" ? "1 descarga activa (" + clip(Std.string(GBClient.status.get(dlId)), 24) + " - " + clip(dlName, 22) + ")" + (dlQueue.length > 0 ? " +" + dlQueue.length + " en cola" : "") : "Sin descargas";
 	rr(W - M - 470, H - FOOT + 7, 470, 30, 15, 0xFF171A26, uiCam, footObjs);
 	footDl = label(W - M - 470, H - FOOT + 13, 470, ds, 13, "center", uiCam, footObjs, dlId != "" ? C_ACC : C_DIM);
@@ -1408,14 +1454,14 @@ function tryBtns(arr:Array<Dynamic>, x:Float, y:Float):Bool {
 function tap(x:Float, y:Float) {
 	if (modalKind != "") { tryBtns(modalBtns, x, y); return; }
 	if (tryBtns(hdrBtns, x, y)) return;
+	if (y >= H - FOOT && tryBtns(footBtns, x, y)) return;
 	if (tryBtns(leftBtns, x, y)) return;
 	if (tryBtns(detBtns, x, y)) return;
 	if (inRect(x, y, leftX, listY, leftW, listH)) {
 		var lx:Float = x - leftX;
 		var ly:Float = y - listY + listCam.scroll.y;
 		if (moreBtn != null && !loading && inRect(lx, ly, moreBtn[0], moreBtn[1], moreBtn[2], moreBtn[3])) {
-			page++;
-			loadList(false);
+			goPage(page + 1);
 			return;
 		}
 		for (i in 0...cards.length) {
