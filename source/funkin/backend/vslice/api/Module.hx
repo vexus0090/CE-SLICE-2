@@ -70,6 +70,8 @@ class Module {
 	public function onSubStateCloseEnd(event:ScriptEvent):Void {}
 	public function onFocusGained(event:ScriptEvent):Void {}
 	public function onFocusLost(event:ScriptEvent):Void {}
+	public function showCountdownGraphic(index:Dynamic):Void {}
+	public function onCountdownGraphic(event:ScriptEvent):Void {}
 
 	public function toString():String
 		return 'Module($moduleId)';

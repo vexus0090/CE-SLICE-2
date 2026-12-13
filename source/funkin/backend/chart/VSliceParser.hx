@@ -124,7 +124,7 @@ class VSliceParser {
 					if (values.ease != "CLASSIC" && values.ease != null) {
 						if (values.ease == "INSTANT") arr = arr.concat([false]);
 						else {
-							var cneEase = parseEase(values.ease);
+							var cneEase = easeOf(values);
 							arr = arr.concat([true, values.duration == null ? 4 : values.duration, cneEase[0], cneEase[1]]);
 						}
 					}
@@ -155,7 +155,7 @@ class VSliceParser {
 						}, values.anim, values.force == null ? false : values.force]
 					});
 				case "ScrollSpeed":
-					var cneEase = values.ease == null || values.ease == "INSTANT" ? ["linear", null] : parseEase(values.ease);
+					var cneEase = easeOf(values);
 					result.events.push({
 						time: event.t,
 						name: "Scroll Speed Change",  // we dont support the strumline value and also i will put the whole ease name into a single parameter since it works anyways  - Nex
@@ -168,7 +168,7 @@ class VSliceParser {
 						params: [values.rate == null ? 4 : values.rate, values.intensity == null ? 1 : values.intensity]
 					});
 				case "ZoomCamera":
-					var cneEase = values.ease == null || values.ease == "INSTANT" ? ["linear", null] : parseEase(values.ease);
+					var cneEase = easeOf(values);
 					result.events.push({
 						time: event.t,
 						name: "Camera Zoom",  // we dont support the direct mode since welp, its kind of useless here  - Nex
@@ -266,6 +266,15 @@ class VSliceParser {
 	public static function encodeChart(chart:ChartData):NewSwagSong {
 		// TO DO
 		return null;
+	}
+
+	/** Ease de un evento V-Slice: acepta "sineInOut" (viejo) y "sine" + easeDir "InOut" (nuevo, FNF 0.8+). */
+	public static function easeOf(values:Dynamic):Array<String> {
+		var e:String = values.ease;
+		if (e == null || e == "INSTANT") return ["linear", null];
+		var dir:String = values.easeDir;
+		if (dir != null && dir != "" && e != "linear" && e != "CLASSIC") return [e, dir];
+		return parseEase(e);
 	}
 
 	public static function parseEase(vsliceEase:String):Array<String> {

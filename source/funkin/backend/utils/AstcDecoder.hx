@@ -747,8 +747,9 @@ class AstcDecoder {
 		}
 	}
 
+	/** Misma formula que astcenc (verificada bit a bit contra su decodificador de referencia). */
 	static inline function selectColor(v0:Int, v1:Int, weight:Int):Int
-		return Std.int(((((((v0 << 8) | v0) * (64 - weight) + ((v1 << 8) | v1) * weight + 32) >> 6) * 255) + 32768) / 65536) & 0xFF;
+		return (((((v0 << 8) | v0) * (64 - weight) + ((v1 << 8) | v1) * weight + 32) >> 6) >> 8) & 0xFF;
 
 	function applyColor(px:Array<Int>):Void {
 		var ps0 = 0;

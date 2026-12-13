@@ -78,17 +78,33 @@ def smooth_factor(img, ref_scale):
     return 1
 
 
+QUALITY = "high"   # high | balanced | small  (se cambia con --quality)
+
+
 def choose(arr):
     h, w = arr.shape[:2]
     a = arr[..., 3]
     visible = int((a > 0).sum())
+    T, M = A.ASTCQualityPreset.THOROUGH, A.ASTCQualityPreset.MEDIUM
+    # high: bloques pequenos, sin "pixeles" visibles (el modo por defecto)
+    # balanced: el comportamiento anterior (6x6 sprites / 8x8 fondos)
+    # small: archivos mas chicos, se nota la compresion en dibujos con bordes duros
     if int((a < 255).sum()) == 0:
-        return (8, 8, A.ASTCQualityPreset.MEDIUM, "opaca") if min(w, h) >= MIN_SIDE_BIG else (6, 6, A.ASTCQualityPreset.MEDIUM, "opaca pequena")
+        big = min(w, h) >= MIN_SIDE_BIG
+        if QUALITY == "high":
+            return (5, 5, M, "opaca") if big else (4, 4, M, "opaca pequena")
+        if QUALITY == "small":
+            return (10, 10, M, "opaca") if big else (8, 8, M, "opaca pequena")
+        return (8, 8, M, "opaca") if big else (6, 6, M, "opaca pequena")
     soft = int(((a > 0) & (a < 255)).sum())
     ratio = soft / max(1, visible)
     if ratio >= SOFT_RATIO_GLOW:
-        return 4, 4, A.ASTCQualityPreset.THOROUGH, f"alfa suave {ratio:.0%}"
-    return 6, 6, A.ASTCQualityPreset.MEDIUM, f"sprite {ratio:.0%}"
+        return 4, 4, T, f"alfa suave {ratio:.0%}"
+    if QUALITY == "high":
+        return 4, 4, T, f"sprite {ratio:.0%}"
+    if QUALITY == "small":
+        return 8, 8, M, f"sprite {ratio:.0%}"
+    return 6, 6, M, f"sprite {ratio:.0%}"
 
 
 def encode(arr, bx, by, quality):
@@ -131,7 +147,10 @@ def main():
     ap.add_argument("--keep-png-if-smaller", action="store_true")
     ap.add_argument("--downscale-single", action="store_true", help="tambien reducir imagenes sin atlas (el motor las dibuja bien por loadSprite, pero no por FlxBackdrop/loadGraphic)")
     ap.add_argument("--no-downscale", action="store_true", help="no reducir imagenes grandes y suaves")
+    ap.add_argument("--quality", choices=["high", "balanced", "small"], default="high", help="high = bloques 4x4/5x5 (sin pixeles, por defecto); balanced = 6x6/8x8; small = 8x8/10x10")
     o = ap.parse_args()
+    global QUALITY
+    QUALITY = o.quality
     tot_png = tot_out = 0
     for root, _, files in os.walk(o.src):
         for f in files:

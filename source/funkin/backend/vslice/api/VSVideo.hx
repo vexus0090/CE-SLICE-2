@@ -7,6 +7,45 @@ import funkin.game.PlayState;
 /** `FunkinVideoSprite` de V-Slice (hxvlc). Anade `zIndex`, que los scripts leen/escriben. */
 class VSVideoSprite extends hxvlc.flixel.FlxVideoSprite {
 	public var zIndex:Int = 0;
+	var __fmt:Bool = false;
+	var __err:Bool = false;
+	var __t:Float = 0;
+	var __watch:Bool = false;
+
+	// Los scripts llaman new FunkinVideoSprite(0, 0): sin este ctor el 0 caia en `instance`.
+	public function new(?x:Float = 0, ?y:Float = 0) {
+		super(null, x, y);
+		bitmap.onOpening.add(function() Logs.trace('[V-Slice] video: abriendo', VERBOSE));
+		bitmap.onFormatSetup.add(function() { __fmt = true; Logs.trace('[V-Slice] video: formato listo', VERBOSE); });
+		bitmap.onEndReached.add(function() Logs.trace('[V-Slice] video: terminado', VERBOSE));
+		bitmap.onEncounteredError.add(function(e:String) { __err = true; Logs.error('[V-Slice] video: error ' + e); });
+	}
+
+	public override function load(location:hxvlc.openfl.Location, ?options:Array<String>):Bool {
+		var ok = false;
+		try ok = super.load(location, options) catch (e) Logs.error('[V-Slice] video: excepcion al cargar: ' + Std.string(e));
+		Logs.trace('[V-Slice] video: load ' + Std.string(location) + ' -> ' + ok, VERBOSE);
+		if (!ok && !__err) { __err = true; try bitmap.onEncounteredError.dispatch("load fallo") catch (e) {} }
+		return ok;
+	}
+
+	public override function play():Bool {
+		__watch = true; __t = 0;
+		return super.play();
+	}
+
+	public override function update(elapsed:Float):Void {
+		super.update(elapsed);
+		// Si el video nunca arranca, avisamos como error para que el script quite las barras negras.
+		if (__watch && !__fmt && !__err) {
+			__t += elapsed;
+			if (__t > 8) {
+				__err = true; __watch = false;
+				Logs.error('[V-Slice] video: sin formato tras 8s, se cancela');
+				try bitmap.onEncounteredError.dispatch("timeout") catch (e) {}
+			}
+		}
+	}
 }
 #else
 /** Sin soporte de video en esta compilacion: carga siempre falla y los scripts siguen. */

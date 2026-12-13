@@ -57,6 +57,8 @@ var cat:Int = 0;
 var CATS:Array<String> = ["Todos", "V-Slice", "Codename Engine", "Skins"];
 var CAT_Q:Array<String> = ["", "V-Slice", "Codename Engine", "Skin"];
 var INST:Int = 4; // cat == INST -> vista de instalados
+var DLV:Int = 5; // cat == DLV -> vista de descargas (activa, en cola, historial)
+var dlViewT:Float = 0;
 var query:String = "";
 var page:Int = 1;
 var gen:Int = 0;
@@ -358,6 +360,12 @@ function create() {
 	fpsHide(true);
 	hideMobile();
 	goFull();
+	// recupera las descargas que siguieron corriendo mientras estabas fuera de la pantalla
+	dlId = GBClient.ui.dlId;
+	dlName = GBClient.ui.dlName;
+	dlModId = GBClient.ui.dlModId;
+	dlTs = GBClient.ui.dlTs;
+	dlQueue = GBClient.ui.queue;
 	W = FlxG.width;
 	H = FlxG.height;
 	trace("[GB] pantalla " + W + "x" + H + " (completa: " + uiScaled + ")");
@@ -494,9 +502,9 @@ function buildHeader() {
 	rr(startX, 18, groupW, 48, 24, 0xFF171A26, uiCam, hdrObjs);
 	for (i in 0...MODES.length) {
 		var k:Int = i;
-		var on:Bool = query == "" && mode == i && cat != INST;
+		var on:Bool = query == "" && mode == i && cat < INST;
 		var px:Float = startX + 6 + i * tabW;
-		var b = mkBtn(px, 23, tabW, 38, clip(MODES[i].name, 16), function() { query = ""; mode = k; if (cat == INST) cat = 0; buildHeader(); buildLeftPanel(); loadList(true); }, on ? 0xFF1E2B44 : 0xFF171A26, hdrBtns, hdrObjs, 15, uiCam);
+		var b = mkBtn(px, 23, tabW, 38, clip(MODES[i].name, 16), function() { query = ""; mode = k; if (cat >= INST) cat = 0; buildHeader(); buildLeftPanel(); loadList(true); }, on ? 0xFF1E2B44 : 0xFF171A26, hdrBtns, hdrObjs, 15, uiCam);
 		if (on) b[5].color = 0xFF1E3A5C;
 	}
 	var sx:Float = startX + groupW + 16;
@@ -551,6 +559,10 @@ function buildLeftPanel() {
 	if (x + 150 > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
 	mkBtn(x, cy, 140, 36, "Descargados", function() { cat = INST; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == INST ? 0xFF1E3A5C : C_CHIP, leftBtns, leftObjs, 14, uiCam);
 	x += 148;
+	if (x + 150 > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
+	var nAct:Int = GBClient.ui.queue.length + (dlId != "" ? 1 : 0);
+	mkBtn(x, cy, 150, 36, nAct > 0 ? "Descargas (" + nAct + ")" : "Descargas", function() { cat = DLV; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == DLV ? 0xFF1E3A5C : (nAct > 0 ? 0xFF1E5C3A : C_CHIP), leftBtns, leftObjs, 14, uiCam);
+	x += 158;
 	var tw:Float = 250;
 	if (x + tw > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
 	mkBtn(x, cy, tw, 36, onlyZip ? "Solo instalables: SI" : "Solo instalables: NO", function() { onlyZip = !onlyZip; buildLeftPanel(); applyFilter(); }, onlyZip ? 0xFF1E5C3A : C_CHIP, leftBtns, leftObjs, 14, uiCam);
@@ -581,7 +593,13 @@ function catText(r:Dynamic):String {
 function applyFilter() {
 	clearList();
 	var shown:Array<Dynamic> = [];
-	if (cat == INST) {
+	if (cat == DLV) {
+		if (dlId != "") shown.push({_idRow: "dlrow_act", _sName: dlName, _aSubmitter: {_sName: "Descargando: " + clip(Std.string(GBClient.status.get(dlId)), 40)}, installed: true, dlRow: true});
+		var qi:Int = 0;
+		for (q in GBClient.ui.queue) { qi++; shown.push({_idRow: "dlrow_q" + qi, _sName: q.name, _aSubmitter: {_sName: "En cola (puesto " + qi + ")"}, installed: true, dlRow: true}); }
+		var hi:Int = 0;
+		for (h in GBClient.ui.history) { hi++; shown.push({_idRow: "dlrow_h" + hi, _sName: h.name, _aSubmitter: {_sName: h.ok ? "Descargado e instalado" : "Error: " + clip(Std.string(h.msg), 40)}, installed: true, dlRow: true}); }
+	} else if (cat == INST) {
 		for (e in installedList()) shown.push({_idRow: e.id, _sName: e.name, _aSubmitter: {_sName: "Instalado como " + e.mod}, installed: true});
 	} else {
 		for (r in allMods) {
@@ -656,7 +674,7 @@ function addCard(r:Dynamic) {
 
 function addCardsTail() {
 	contentH = 8 + cards.length * (RH + 8);
-	if (hasMore && cat != INST) {
+	if (hasMore && cat < INST) {
 		var objs2:Array<Dynamic> = [];
 		var bg = rr(leftW / 2 - 110, contentH + 4, 220, 48, 24, C_CHIP, listCam, objs2);
 		var tt = label(leftW / 2 - 110, contentH + 16, 220, "Cargar mas", 17, "center", listCam, objs2, 0xFFFFFFFF);
@@ -757,7 +775,7 @@ function onThumb(res:Dynamic) {
 //  lista desde la API
 // =====================================================================
 function loadList(reset:Bool) {
-	if (cat == INST) { applyFilter(); return; }
+	if (cat >= INST) { applyFilter(); return; }
 	if (reset) {
 		page = 1;
 		hasMore = true;
@@ -774,7 +792,7 @@ function loadList(reset:Bool) {
 }
 
 function goPage(p:Int) {
-	if (p < 1 || cat == INST) return;
+	if (p < 1 || cat >= INST) return;
 	GBClient.clearPending();
 	preAsked = {};
 	page = p;
@@ -856,6 +874,7 @@ function selectCard(i:Int) {
 	selIdx = i;
 	highlight();
 	var c:Dynamic = cards[i];
+	if (c.rec != null && c.rec.dlRow == true) { detRec = null; detId = ""; buildDetail(); return; }
 	detId = c.id;
 	detRec = c.rec;
 	detJson = mget(detCache, c.id);
@@ -1166,11 +1185,19 @@ function hasUpdate():Bool {
 	return Std.int(t) > Std.int(r.ts);
 }
 
+function syncDl() {
+	GBClient.ui.dlId = dlId;
+	GBClient.ui.dlName = dlName;
+	GBClient.ui.dlModId = dlModId;
+	GBClient.ui.dlTs = dlTs;
+}
+
 function beginDl(j:Dynamic) {
 	dlId = "dl" + j.fid;
 	dlName = j.name;
 	dlModId = j.modId;
 	dlTs = j.ts;
+	syncDl();
 	try { if (FlxG.save.data.gbNames == null) FlxG.save.data.gbNames = {}; Reflect.setField(FlxG.save.data.gbNames, dlId, j.name); } catch (ex:Dynamic) {}
 	trace("[GB] instalando " + j.url + (j.replace != null ? " (reemplaza " + j.replace + ")" : ""));
 	GBClient.install(dlId, j.url, j.name, j.replace);
@@ -1224,13 +1251,13 @@ function buildFooter() {
 	footBtns = [];
 	box(0, H - FOOT, W, FOOT, C_HDR, uiCam, footObjs);
 	box(0, H - FOOT, W, 1, 0xFF1E2230, uiCam, footObjs);
-	var tot:String = cat == INST ? (installedList().length + " instalados") : (allMods.length + " mods cargados" + (totalCount > 0 ? " de " + totalCount : ""));
+	var tot:String = cat == DLV ? ((GBClient.ui.queue.length + (dlId != "" ? 1 : 0)) + " en curso - " + GBClient.ui.history.length + " terminadas") : cat == INST ? (installedList().length + " instalados") : (allMods.length + " mods cargados" + (totalCount > 0 ? " de " + totalCount : ""));
 	var txt:String = msg != "" ? msg : "Pagina " + page + "  -  " + tot;
-	if (cat != INST) {
+	if (cat < INST) {
 		mkBtn(M, H - FOOT + 5, 90, 34, "< Ant.", function() { goPage(page - 1); }, page > 1 ? C_CHIP : 0xFF12141C, footBtns, footObjs, 14, uiCam);
 		mkBtn(M + 98, H - FOOT + 5, 90, 34, "Sig. >", function() { goPage(page + 1); }, hasMore ? C_CHIP : 0xFF12141C, footBtns, footObjs, 14, uiCam);
 	}
-	footTxt = label(M + (cat != INST ? 200 : 0), H - FOOT + 13, W * 0.5, txt, 14, "left", uiCam, footObjs, C_DIM);
+	footTxt = label(M + (cat < INST ? 200 : 0), H - FOOT + 13, W * 0.5, txt, 14, "left", uiCam, footObjs, C_DIM);
 	var ds:String = dlId != "" ? "1 descarga activa (" + clip(Std.string(GBClient.status.get(dlId)), 24) + " - " + clip(dlName, 22) + ")" + (dlQueue.length > 0 ? " +" + dlQueue.length + " en cola" : "") : "Sin descargas";
 	rr(W - M - 470, H - FOOT + 7, 470, 30, 15, 0xFF171A26, uiCam, footObjs);
 	footDl = label(W - M - 470, H - FOOT + 11, 470, ds, 13, "center", uiCam, footObjs, dlId != "" ? C_ACC : C_DIM);
@@ -1384,6 +1411,11 @@ function pollNet() {
 			var nm:String = dlName;
 			var wasTs:Dynamic = dlTs;
 			dlId = "";
+			syncDl();
+			try {
+				GBClient.ui.history.unshift({name: nm, ok: res.error == null, msg: res.error});
+				while (GBClient.ui.history.length > 30) GBClient.ui.history.pop();
+			} catch (ex:Dynamic) {}
 			if (res.error != null) {
 				trace("[GB] error instalando: " + res.error);
 				toast("Error: " + clip(Std.string(res.error), 70));
@@ -1430,6 +1462,7 @@ function update(elapsed:Float) {
 	if (mobTick % 30 == 0) hideMobile();
 	pollNet();
 	if (listCam != null && (listCam.height != Std.int(listH) || listCam.width != Std.int(leftW))) { listCam.setSize(Std.int(leftW), Std.int(listH)); }
+	if (cat == DLV) { dlViewT += elapsed; if (dlViewT > 1) { dlViewT = 0; applyFilterKeepScroll(); } }
 	if (needRefilter > 0) { needRefilter -= elapsed; if (needRefilter <= 0) applyFilterKeepScroll(); }
 	if (toastT > 0) {
 		toastT -= elapsed;

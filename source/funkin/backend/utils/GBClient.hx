@@ -40,6 +40,8 @@ class GBClient {
 	public static var status:Map<String, String> = new Map();
 	/** Progreso 0..1 por id de descarga (-1 = tamano desconocido). */
 	public static var progress:Map<String, Float> = new Map();
+	/** Estado de la pantalla de descargas: sobrevive a salir y volver a entrar. */
+	public static var ui:Dynamic = {dlId: "", dlName: "", dlModId: "", dlTs: null, queue: [], history: []};
 
 	#if sys
 	static var mutex:Mutex = new Mutex();

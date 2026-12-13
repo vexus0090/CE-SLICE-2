@@ -113,7 +113,9 @@ class VSliceScript extends Script {
 				Reflect.callMethod(o, f, args);
 			}
 		} catch (e) {
-			Logs.error('[V-Slice] Error in $name: ${Std.string(e)}');
+			var __m = Std.string(e);
+			if (__m.indexOf("does not exist in custom class") >= 0) return; // el script no define ese evento: normal
+			Logs.error('[V-Slice] Error in $name: $__m');
 		}
 	}
 

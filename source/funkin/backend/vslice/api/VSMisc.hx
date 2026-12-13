@@ -382,3 +382,35 @@ class VSZ {
 		return v;
 	}
 }
+
+
+/** `funkin.util.Sequence` de V-Slice: lista de {time (segundos), callback} que se disparan en orden. */
+class Sequence {
+	public var running:Bool = true;
+	var data:Array<Dynamic>;
+	var t:Float = 0;
+	var idx:Int = 0;
+	var finished:Bool = false;
+
+	public function new(d:Array<Dynamic>) {
+		data = d == null ? [] : d.copy();
+		data.sort(function(a:Dynamic, b:Dynamic) return Reflect.field(a, "time") < Reflect.field(b, "time") ? -1 : 1);
+		flixel.FlxG.signals.preUpdate.add(update);
+	}
+
+	function update():Void {
+		if (!running || finished) return;
+		t += flixel.FlxG.elapsed;
+		while (idx < data.length && Reflect.field(data[idx], "time") <= t) {
+			var cb:Dynamic = Reflect.field(data[idx], "callback");
+			idx++;
+			if (cb != null) Reflect.callMethod(null, cb, []);
+		}
+		if (idx >= data.length) destroy();
+	}
+
+	public function destroy():Void {
+		finished = true;
+		flixel.FlxG.signals.preUpdate.remove(update);
+	}
+}
