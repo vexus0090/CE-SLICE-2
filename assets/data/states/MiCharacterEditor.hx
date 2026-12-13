@@ -15,6 +15,7 @@ import flixel.FlxCamera;
 import flixel.text.FlxText;
 import haxe.xml.Printer;
 import openfl.utils.Assets;
+import haxe.Json;
 
 // ---- colores ----
 var C_PANEL:Int = 0xFF26262E;
@@ -33,12 +34,6 @@ var PURPLE:Int = 0xFF8E4CFF;
 var W:Float = 1280;
 var H:Float = 720;
 var BAR_H:Float = 48;
-var TBH:Float = 118;   // alto de la barra inferior (2 filas, como el panel movil de Nova)
-var winL:Bool = true;  // ventana de offsets visible
-var winR:Bool = true;  // ventana de animaciones / datos visible
-var lpG:Dynamic = null;
-var rpG:Dynamic = null;
-var qMode:Dynamic = null;
 var LPX:Float = 8;
 var LPW:Float = 252;
 var RPX:Float = 936;
@@ -87,6 +82,8 @@ var stageOA:Array<Float> = [];
 var cvPx:Float = 0;
 var cvPy:Float = 0;
 var freshChar:Bool = false;
+var isVS:Bool = false;      // personaje V-Slice (.json): se guarda como .json
+var vsOrig:Dynamic = null;  // json original (para conservar los campos que el editor no toca)
 var savingAs:Bool = false;
 var kbText:String = "";
 var kbTitle:String = "";
@@ -388,7 +385,7 @@ function create() {
 	uiCam = new FlxCamera();
 	uiCam.bgColor = 0x00000000;
 	FlxG.cameras.add(uiCam, false);
-	toastTxt = label(280, H - TBH - 36, 640, " ", 20, "center");
+	toastTxt = label(280, H - 40, 640, " ", 20, "center");
 	toastTxt.visible = false;
 	toastTxt.exists = false;
 	var nm:String = "";
@@ -427,7 +424,6 @@ function update(elapsed:Float) {
 		for (i in 0...uiBtns.length) {
 			var b:Array<Dynamic> = uiBtns[uiBtns.length - 1 - i];
 			if (modal != null && modal.btns.indexOf(b) < 0) continue;
-			if (modal == null && btnHidden(b)) continue;
 			if (inRect(pt[0], pt[1], b[0], b[1], b[2], b[3])) { hit = b; break; }
 		}
 		if (hit != null) {
@@ -474,14 +470,13 @@ function update(elapsed:Float) {
 // =====================================================================
 //  selector de personaje: el predeterminado del engine
 // =====================================================================
-var pickKeys:Array<String> = [];
 function openCharPicker() {
-	var l:Array<String> = [];
-	try l = Character.getList(false, false) catch (ex:Dynamic) {}
-	l.sort(function(a:String, b:String) return a < b ? -1 : (a > b ? 1 : 0));
-	pickKeys = l;
-	if (l.length == 0) toast("no hay personajes");
-	openChooser("Elige un personaje", l, function(i:Int) { openChar(pickKeys[i]); }, 3, "Salir", function() { exitEd(true); });
+	try {
+		var cs:Dynamic = Type.resolveClass("funkin.editors.character.CharacterSelection");
+		FlxG.switchState(Type.createInstance(cs, []));
+	} catch (ex:Dynamic) {
+		FlxG.switchState(new MainMenuState());
+	}
 }
 
 // ---- lista generica en ventana (paginada) ----
@@ -577,6 +572,7 @@ function openChar(name:String) {
 		openCharPicker();
 		return;
 	}
+	vsDetect(name);
 	setPlayer(ch, ch.playerOffsets);
 	ch.alpha = 1;
 	add(ch);
@@ -599,9 +595,9 @@ function openChar(name:String) {
 		add(hb);
 		hitBars.push(hb);
 	}
-	for (i in 0...4) {
+	for (i in 0...2) {
 		var cm:Dynamic = new FlxSprite(0, 0).makeGraphic(1, 1, 0xFFFFFFFF);
-		cm.color = i < 2 ? 0xFF000000 : 0xFFFFE040;
+		cm.color = 0xFFFFE040;
 		add(cm);
 		camMk.push(cm);
 	}
@@ -623,23 +619,21 @@ function openChar(name:String) {
 //  interfaz
 // =====================================================================
 function buildUi() {
-	// barra superior (menu estilo Nova)
+	// barra superior (como la del Charter)
 	rect(0, 0, W, BAR_H, C_BAR);
 	rect(0, BAR_H - 1, W, 1, 0xFF3A3A46);
 	rect(0, BAR_H - 3, W, 2, PURPLE);
-	var defs:Array<String> = ["Archivo", "Editar", "Ventanas", "Ver", "Anim", "Pers.", "Ayuda"];
+	var defs:Array<String> = ["Archivo", "Editar", "Ver", "Anim", "Pers."];
 	var x:Float = 6;
 	for (i in 0...defs.length) {
-		menuBtn(x, 4, 104, 40, defs[i], i);
-		x += 108;
+		menuBtn(x, 4, 112, 40, defs[i], i);
+		x += 116;
 	}
 	titleTxt = label(x + 10, 13, W - x - 220, "", 18, "left");
 	mkBtn(W - 96, 4, 90, 40, "Guardar", function() { saveChar(); }, true);
 	exitBtn = mkBtn(W - 196, 4, 90, 40, "Salir", function() { exitEd(false); }, false);
 
-	// ventana izquierda (offsets)
-	lpG = gNew();
-	gBegin(lpG);
+	// panel izquierdo
 	panel(LPX, 54, LPW, 380);
 	camBtn = mkBtn(LPX + 8, 62, 78, 40, "Offset", function() { toggleCam(); }, false);
 	try camBtn[7].size = 15 catch (ex:Dynamic) {}
@@ -666,25 +660,12 @@ function buildUi() {
 	mkBtn(LPX + 130, 330, 114, 44, "Ghost", function() { ghostToggle(cur); listBuild(); }, false);
 	mkBtn(LPX + 8, 382, 114, 44, "Deshacer", function() { doUndo(); }, false);
 	mkBtn(LPX + 130, 382, 114, 44, "Rehacer", function() { doRedo(); }, false);
-	gEnd(lpG);
-
-	// barra de abajo (2 filas: panel rapido tipo Nova + transporte)
+	readTxt = label(10, H - 34, 250, "", 22, "left");
+	// barra de abajo (transporte, como la del Charter)
 	var tx:Float = LPX + LPW + 8;
 	var tw:Float = RPX - 8 - tx;
-	rect(tx, H - TBH, tw, TBH, C_BAR);
-	rect(tx, H - TBH, tw, 2, PURPLE);
-	var y1:Float = H - TBH + 8;
-	qMode = mkBtn(tx + 8, y1, 64, 46, "Offset", function() { toggleCam(); }, false);
-	var qx:Float = tx + 76;
-	var qn:Array<String> = ["S", "H", "R", "X", "1", "2", "3", "Z", "Y"];
-	var qc:Array<Int> = [0xFF2A7A2A, C_DARK, 0xFF7A4A2A, 0xFFAA2222, 0xFF4A90D9, 0xFF7A4AD9, 0xFFD94A90, C_DARK, C_DARK];
-	var qf:Array<Dynamic> = [
-		function() { saveChar(); }, function() { toggleWins(); }, function() { fitView(); }, function() { delAnim(); },
-		function() { FlxG.camera.zoom = 1; fitView(); }, function() { FlxG.camera.zoom = 2; fitView(); }, function() { viewCamera(); },
-		function() { doUndo(); }, function() { doRedo(); }
-	];
-	for (i in 0...qn.length) mkBtnX(qx + i * 48, y1, 44, 46, qn[i], qf[i], C_EDGE, qc[i], 18);
-	readTxt = label(qx + qn.length * 48 + 4, y1 + 14, tw - (qx - tx) - qn.length * 48 - 8, "", 15, "left");
+	rect(tx, H - 62, tw, 62, C_BAR);
+	rect(tx, H - 62, tw, 2, PURPLE);
 	var by:Float = H - 54;
 	mkBtn(tx + 8, by, 70, 46, "|<", function() { selectRel(-1); }, false);
 	var bb:Array<Dynamic> = mkBtn(tx + 84, by, 70, 46, "<<", function() { stepFrame(-1); }, false);
@@ -695,53 +676,11 @@ function buildUi() {
 	mkBtn(tx + 338, by, 70, 46, ">|", function() { selectRel(1); }, false);
 	frTxt = label(tx + 418, H - 44, tw - 426, "", 20, "left");
 
-	// ventana derecha (animaciones / personaje)
-	rpG = gNew();
-	gBegin(rpG);
+	// panel derecho
 	panel(RPX, 54, RPW, H - 62);
 	mkBtn(RPX + 8, 62, 158, 36, "Animacion", function() { setTab(0); }, false);
 	mkBtn(RPX + 170, 62, 158, 36, "Personaje", function() { setTab(1); }, false);
-	gEnd(rpG);
 	tabPaint();
-}
-
-// ---- ventanas ----
-function winVis(g:Dynamic, v:Bool) {
-	if (g == null) return;
-	for (o in g.objs) { try o.visible = v catch (ex:Dynamic) {} }
-}
-
-function applyWins() {
-	winVis(lpG, winL);
-	winVis(rpG, winR);
-	winVis(ls, winR);
-	winVis(rp, winR);
-}
-
-function toggleWins() {
-	var on:Bool = !(winL || winR);
-	winL = on;
-	winR = on;
-	applyWins();
-	toast(on ? "ventanas visibles" : "ventanas ocultas (toca H para mostrarlas)");
-}
-
-function btnHidden(b:Array<Dynamic>):Bool {
-	if (b[1] < BAR_H) return false;
-	if (!winL && b[0] < LPX + LPW + 4) return true;
-	if (!winR && b[0] >= RPX - 4) return true;
-	return false;
-}
-
-// centra la vista en la cruz de la camara
-function viewCamera() {
-	try {
-		var cp:Dynamic = ch.getCameraPosition();
-		FlxG.camera.scroll.set(cp.x - W / 2, cp.y - H / 2);
-		try cp.put() catch (ex:Dynamic) {}
-		showCamP = true;
-		toast("vista en la cruz de la camara");
-	} catch (ex:Dynamic) {}
 }
 
 function menuBtn(x:Float, y:Float, w:Float, h:Float, text:String, i:Int) {
@@ -783,7 +722,6 @@ function toggleCam() {
 	dragMode = dragNames[i];
 	btnText(camBtn, dragLabels[i]);
 	paintBtn(camBtn, dragMode == "off" ? C_DARK : C_PRIM);
-	if (qMode != null) { btnText(qMode, dragLabels[i]); paintBtn(qMode, dragMode == "off" ? C_DARK : C_PRIM); }
 	var msg:Array<String> = ["arrastrar = mueve el offset de la animacion", "arrastrar = mueve la posicion del personaje", "arrastrar = mueve la vista", "arrastrar no hace nada (solo pellizco)"];
 	toast(msg[i]);
 }
@@ -823,16 +761,12 @@ function togglePlay() {
 
 // ---- menus desplegables ----
 function menuItems(i:Int):Array<Dynamic> {
-	if (i == 2) return [[(winL ? "[x] " : "[  ] ") + "Offsets", function() { winL = !winL; applyWins(); }], [(winR ? "[x] " : "[  ] ") + "Animaciones / datos", function() { winR = !winR; applyWins(); }],
-		["Datos del personaje", function() { winR = true; applyWins(); setTab(1); }], ["Mostrar / ocultar todo", function() { toggleWins(); }]];
-	if (i == 6) return [["Guia de uso", function() { openChooser("Guia de uso", ["Arrastrar: mueve offset / posicion / vista", "El boton de modo cambia que mueve el arrastre", "Cruz amarilla: punto de la camara", "S: guardar    X: borrar animacion", "H: ocultar o mostrar ventanas", "R: centrar    1 / 2: zoom 1x / 2x", "3: ir a la cruz de la camara", "Z / Y: deshacer / rehacer"], null, 1, "Cerrar", null); }]];
-	if (i > 2) i = i - 1;
-	if (i == 0) return [["Guardar", function() { saveChar(); }], ["Guardar como...", function() { askText("Guardar como (nombre del personaje)", chName, function(t:String) { saveCharAs(t); }); }], ["Nuevo personaje...", function() { newCharStart(); }], ["Cambiar personaje", function() { exitEd(false); }], ["Salir", function() { exitEd(false); }]];
+	if (i == 0) return [["Guardar", function() { saveChar(); }], ["Guardar como...", function() { askText("Guardar como (nombre del personaje)", chName, function(t:String) { saveCharAs(t); }); }], ["Nuevo personaje...", function() { newCharStart(); }], [isVS ? "Guardar copia V-Slice (.json)" : "Exportar a V-Slice (.json)", function() { saveVSlice(true); }], ["Cambiar personaje", function() { exitEd(false); }], ["Salir", function() { exitEd(false); }]];
 	if (i == 1) return [["Deshacer", function() { doUndo(); }], ["Rehacer", function() { doRedo(); }], ["Copiar offset", function() { copyOff(); }], ["Pegar offset", function() { pasteOff(); }], ["Limpiar offsets", function() { clearOffs(); }], ["Arrastrar: " + dragLabels[dragNames.indexOf(dragMode)], function() { toggleCam(); }], ["Color del icono...", function() { colorOpen(); }]];
 	if (i == 2) return [["Escenario...", function() { stageOpen(); }], ["Zoom +", function() { zoomBy(1.25); }], ["Zoom -", function() { zoomBy(0.8); }], ["Zoom 1x", function() { FlxG.camera.zoom = 1; fitView(); }], ["Centrar personaje", function() { fitView(); }],
 		[(showHit ? "[x] " : "[  ] ") + "Hitbox", function() { showHit = !showHit; }], [(showCamP ? "[x] " : "[  ] ") + "Camara", function() { showCamP = !showCamP; }], ["Stage mas opaco", function() { stageAlphaBy(0.25); }], ["Stage mas transparente", function() { stageAlphaBy(-0.25); }], [(showAxis ? "[x] " : "[  ] ") + "Ejes", function() { showAxis = !showAxis; }]];
 	if (i == 3) return [[animPaused ? "Reproducir" : "Pausar", function() { togglePlay(); }], ["Anterior", function() { selectRel(-1); }], ["Siguiente", function() { selectRel(1); }], ["Detener", function() { stopAnim(); }], [(playOnOff ? "[x] " : "[  ] ") + "Repetir al mover offset", function() { playOnOff = !playOnOff; toast(playOnOff ? "la animacion se repite al cambiar el offset" : "repetir al mover: apagado"); }], ["Indices...", function() { idxOpen(); }], ["Nueva animacion", function() { newAnimStart(); }], ["Duplicar animacion", function() { dupAnim(); }], ["Borrar animacion", function() { delAnim(); }]];
-	return [["Datos del personaje", function() { setTab(1); }], ["Datos de animacion", function() { setTab(0); }], ["Es jugador (BF) / oponente", function() { toggleDesigned(); }]];
+	return [["Datos del personaje", function() { setTab(1); }], ["Datos de animacion", function() { setTab(0); }], ["Es jugador (BF) / oponente", function() { toggleDesigned(); }]].concat(isVS ? [["Icono V-Slice...", function() { vsIconOpen(); }]] : []);
 }
 
 function openMenu(i:Int, x:Float) {
@@ -880,7 +814,6 @@ function listBuild() {
 	mkBtn(RPX + RPW - 52, LS_Y + 44, 44, 40, "v", function() { listTop++; listBuild(); }, false);
 	label(RPX + RPW - 52, LS_Y + 92, 44, (listTop + 1) + "/" + names.length, 12, "center");
 	gEnd(ls);
-	winVis(ls, winR);
 }
 
 function listRow(idx:Int, y:Float) {
@@ -999,7 +932,6 @@ function rpBuild() {
 		rowTxt(y, "Icono", function() { return Std.string(ch.icon) + "  " + colHex(); }, function() { colorOpen(); }); y += RH;
 	}
 	gEnd(rp);
-	winVis(rp, winR);
 	fieldsRefresh();
 }
 
@@ -1367,9 +1299,10 @@ function delAnim() {
 // =====================================================================
 function overUi(x:Float, y:Float):Bool {
 	if (y < BAR_H) return true;
-	if (winL && inRect(x, y, LPX, 54, LPW, 380)) return true;
-	if (winR && inRect(x, y, RPX, 54, RPW, H - 62)) return true;
-	if (inRect(x, y, LPX + LPW + 8, H - TBH, RPX - 16 - LPX - LPW, TBH)) return true;
+	if (inRect(x, y, LPX, 54, LPW, 380)) return true;
+	if (inRect(x, y, RPX, 54, RPW, H - 62)) return true;
+	if (inRect(x, y, 0, H - 40, 262, 40)) return true;
+	if (inRect(x, y, LPX + LPW + 8, H - 62, RPX - 16 - LPX - LPW, 62)) return true;
 	return false;
 }
 
@@ -1554,26 +1487,21 @@ function viewTick() {
 	if (showCamP && ch != null) {
 		try {
 			var cp:Dynamic = ch.getCameraPosition();
-			var cs:Float = 26 / z;      // medio largo de la cruz
-			var ct:Float = 4 / z;       // grosor
-			var co:Float = 2 / z;       // borde negro
-			for (m in camMk) m.visible = true;
-			crossBar(camMk[0], cp.x - cs - co, cp.y - ct / 2 - co, cs * 2 + co * 2, ct + co * 2);
-			crossBar(camMk[1], cp.x - ct / 2 - co, cp.y - cs - co, ct + co * 2, cs * 2 + co * 2);
-			crossBar(camMk[2], cp.x - cs, cp.y - ct / 2, cs * 2, ct);
-			crossBar(camMk[3], cp.x - ct / 2, cp.y - cs, ct, cs * 2);
+			var s:Float = 9 / z;
+			camMk[0].visible = true;
+			camMk[1].visible = true;
+			camMk[0].scale.set(s * 2, th * 1.5);
+			camMk[0].updateHitbox();
+			camMk[0].setPosition(cp.x - s, cp.y - th * 0.75);
+			camMk[1].scale.set(th * 1.5, s * 2);
+			camMk[1].updateHitbox();
+			camMk[1].setPosition(cp.x - th * 0.75, cp.y - s);
 			try cp.put() catch (ex:Dynamic) {}
 		} catch (ex:Dynamic) {}
 	} else {
 		for (m in camMk) m.visible = false;
 	}
 	if (delArm > 0) delArm -= FlxG.elapsed;
-}
-
-function crossBar(sp:Dynamic, x:Float, y:Float, w:Float, h:Float) {
-	sp.scale.set(w, h);
-	sp.updateHitbox();
-	sp.setPosition(x, y);
 }
 
 function hitSet(i:Int, x:Float, y:Float, w:Float, h:Float) {
@@ -1585,7 +1513,7 @@ function hitSet(i:Int, x:Float, y:Float, w:Float, h:Float) {
 }
 
 function hudTick() {
-	if (titleTxt != null) titleTxt.text = chName + (dirty ? " *" : "");
+	if (titleTxt != null) titleTxt.text = chName + (isVS ? "  [V-Slice .json]" : "") + (dirty ? " *" : "");
 	if (readTxt != null) {
 		var o:Array<Float> = offOf(cur);
 		readTxt.text = "X: " + fs(o[0]) + " | Y: " + fs(o[1]);
@@ -2035,8 +1963,122 @@ function colApply() {
 // =====================================================================
 //  guardar / salir
 // =====================================================================
+// =====================================================================
+//  V-Slice (.json): detectar, guardar y exportar (como el Character Editor de Nova)
+// =====================================================================
+function vsRel(n:String):String {
+	return "data/characters/" + n + ".json";
+}
+
+function vsDetect(name:String) {
+	isVS = false;
+	vsOrig = null;
+	try { if (ch.xml != null && ch.xml.x != null && ch.xml.x.get("vslice") == "true") isVS = true; } catch (ex:Dynamic) {}
+	if (!isVS) return;
+	try {
+		var t:String = Assets.getText(Paths.file(vsRel(name)));
+		if (t != null && t != "") vsOrig = Json.parse(t);
+	} catch (ex:Dynamic) { trace("[MiCharacterEditor] no pude leer el json de " + name + ": " + Std.string(ex)); }
+}
+
+function vsNum(v:Dynamic, d:Float):Float {
+	var f:Float = Std.parseFloat(Std.string(v));
+	return Math.isNaN(f) ? d : f;
+}
+
+function vsStrip(p:String):String {
+	if (p == null) return "";
+	var i:Int = p.indexOf(":");
+	return i >= 0 ? p.substr(i + 1) : p;
+}
+
+function saveVSlice(copy:Bool) {
+	if (ch == null) return;
+	try {
+		var x:Dynamic = ch.buildXML(names);
+		var scl:Float = vsNum(x.get("scale"), 1);
+		var d:Dynamic = (isVS && vsOrig != null && !copy) ? vsOrig : (vsOrig != null ? Json.parse(Json.stringify(vsOrig)) : {});
+		var fresh:Bool = !Reflect.hasField(d, "version");
+		if (fresh) {
+			Reflect.setField(d, "version", "1.0.0");
+			Reflect.setField(d, "renderType", ch.isAnimate ? "animateatlas" : "sparrow");
+			Reflect.setField(d, "startingAnimation", "idle");
+		}
+		Reflect.setField(d, "name", Reflect.hasField(d, "name") && !savingAs && !copy ? Reflect.field(d, "name") : chName);
+		// sprite
+		var sp:String = x.get("sprite");
+		if (sp == null || sp == "") sp = chName;
+		var ap:String = sp.substr(0, 3) == "../" ? sp.substr(3) : "characters/" + sp;
+		if (!Reflect.hasField(d, "assetPath") || vsStrip(Std.string(Reflect.field(d, "assetPath"))) != ap) Reflect.setField(d, "assetPath", ap);
+		// valores simples (el xml de Codename junta los offsets con la escala: se deshace)
+		var ox:Float = Math.round(vsNum(x.get("x"), 0) / (1 + scl) * 100) / 100;
+		var oy:Float = Math.round(vsNum(x.get("y"), 0) / (1 + scl) * 100) / 100;
+		Reflect.setField(d, "offsets", [ox, oy]);
+		Reflect.setField(d, "cameraOffsets", [vsNum(x.get("camx"), 0), vsNum(x.get("camy"), 0)]);
+		Reflect.setField(d, "scale", scl);
+		Reflect.setField(d, "isPixel", x.get("antialiasing") == "false");
+		Reflect.setField(d, "singTime", vsNum(x.get("holdTime"), 4));
+		Reflect.setField(d, "flipX", x.get("flipX") == "true");
+		var di:Int = 1;
+		try di = ch.beatInterval catch (ex:Dynamic) {}
+		var od:Dynamic = Reflect.field(d, "danceEvery");
+		if (od == null || Math.max(1, Math.round(vsNum(od, 1))) != di) Reflect.setField(d, "danceEvery", di);
+		var hi:Dynamic = Reflect.field(d, "healthIcon");
+		if (hi == null) hi = {};
+		var ic:String = x.get("icon");
+		Reflect.setField(hi, "id", ic == null || ic == "" ? chName : ic);
+		Reflect.setField(d, "healthIcon", hi);
+		// animaciones: se parte de la original para no perder assetPath, animType, etc.
+		var oldA:Array<Dynamic> = [];
+		try { var oa:Dynamic = Reflect.field(d, "animations"); if (oa != null) oldA = oa; } catch (ex:Dynamic) {}
+		var arr:Array<Dynamic> = [];
+		for (n in names) {
+			var ad:Dynamic = ch.animDatas.get(n);
+			if (ad == null) continue;
+			var ob:Dynamic = null;
+			for (o in oldA) { if (Std.string(Reflect.field(o, "name")) == n) { ob = o; break; } }
+			if (ob == null) ob = {};
+			Reflect.setField(ob, "name", n);
+			Reflect.setField(ob, "prefix", Std.string(ad.anim));
+			var of:Array<Float> = offOf(n);
+			Reflect.setField(ob, "offsets", [of[0], of[1]]);
+			Reflect.setField(ob, "frameRate", ad.fps);
+			Reflect.setField(ob, "looped", ad.loop == true);
+			if (ad.indices != null && ad.indices.length > 0) Reflect.setField(ob, "frameIndices", [for (i in ad.indices) Std.int(i)]);
+			else Reflect.deleteField(ob, "frameIndices");
+			arr.push(ob);
+		}
+		Reflect.setField(d, "animations", arr);
+		var out:String = Json.stringify(d, null, "  ");
+		var p:String = null;
+		if (!savingAs && !copy) { try p = Paths.assetsTree.getPath(Paths.file(vsRel(chName))) catch (ex:Dynamic) {} }
+		if (p == null || p == "") p = Paths.getAssetsRoot() + "/" + vsRel(chName);
+		CoolUtil.safeSaveFile(p, out);
+		if (!copy) dirty = false;
+		toast("guardado: " + chName + ".json (V-Slice)");
+	} catch (ex:Dynamic) {
+		toast("error al guardar json: " + Std.string(ex).substr(0, 60));
+	}
+}
+
+// ventana de icono (Icon Info de Nova): escala, pixel y voltear
+function vsIconOpen() {
+	if (vsOrig == null) { toast("este personaje no tiene json que editar"); return; }
+	var hi:Dynamic = Reflect.field(vsOrig, "healthIcon");
+	if (hi == null) { hi = {}; Reflect.setField(vsOrig, "healthIcon", hi); }
+	var sc:Float = vsNum(Reflect.field(hi, "scale"), 1);
+	var px:Bool = Reflect.field(hi, "isPixel") == true;
+	var fx:Bool = Reflect.field(hi, "flipX") == true;
+	openChooser("Icono V-Slice", ["Escala: " + sc, "Pixel: " + (px ? "si" : "no"), "Voltear X: " + (fx ? "si" : "no")], function(i:Int) {
+		if (i == 0) askText("Escala del icono", Std.string(sc), function(t:String) { Reflect.setField(hi, "scale", vsNum(t, 1)); dirty = true; vsIconOpen(); });
+		else if (i == 1) { Reflect.setField(hi, "isPixel", !px); dirty = true; vsIconOpen(); }
+		else { Reflect.setField(hi, "flipX", !fx); dirty = true; vsIconOpen(); }
+	}, 1, "Cerrar", null);
+}
+
 function saveChar() {
 	if (ch == null) return;
+	if (isVS) { saveVSlice(false); return; }
 	try {
 		var xml:Dynamic = ch.buildXML(names);
 		var out:String = "<!DOCTYPE codename-engine-character>\n" + Printer.print(xml, true);
