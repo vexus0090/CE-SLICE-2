@@ -57,6 +57,11 @@ var cat:Int = 0;
 var CATS:Array<String> = ["Todos", "V-Slice", "Codename Engine", "Skins"];
 var CAT_Q:Array<String> = ["", "V-Slice", "Codename Engine", "Skin"];
 var INST:Int = 4; // cat == INST -> vista de instalados
+var updMap:Dynamic = {};
+var updPending:Int = 0;
+var updCount:Int = 0;
+var updChecked:Bool = false;
+var dlJob:Dynamic = null;
 var DLV:Int = 5; // cat == DLV -> vista de descargas (activa, en cola, historial)
 var dlViewT:Float = 0;
 var query:String = "";
@@ -365,6 +370,7 @@ function create() {
 	dlName = GBClient.ui.dlName;
 	dlModId = GBClient.ui.dlModId;
 	dlTs = GBClient.ui.dlTs;
+	dlJob = GBClient.ui.dlJob;
 	dlQueue = GBClient.ui.queue;
 	W = FlxG.width;
 	H = FlxG.height;
@@ -413,6 +419,7 @@ function create() {
 }
 
 function destroy() {
+	sysKbOff();
 	fpsHide(false);
 	try FlxG.cameras.remove(listCam, true) catch (ex:Dynamic) {}
 	try FlxG.cameras.remove(uiCam, true) catch (ex:Dynamic) {}
@@ -565,6 +572,13 @@ function buildLeftPanel() {
 	x += 158;
 	var tw:Float = 250;
 	if (x + tw > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
+	if (cat == INST) {
+		if (!updChecked) { updChecked = true; checkUpdates(false); }
+		x = leftX + 12; cy += 42;
+		mkBtn(x, cy, 250, 36, updPending > 0 ? "Buscando... (" + updPending + ")" : "Buscar actualizaciones", function() { checkUpdates(true); }, C_CHIP, leftBtns, leftObjs, 14, uiCam);
+		if (updCount > 0) mkBtn(x + 258, cy, 250, 36, "Actualizar todo (" + updCount + ")", function() { updateAll(); }, 0xFF1E5C3A, leftBtns, leftObjs, 14, uiCam);
+		return;
+	}
 	mkBtn(x, cy, tw, 36, onlyZip ? "Solo instalables: SI" : "Solo instalables: NO", function() { onlyZip = !onlyZip; buildLeftPanel(); applyFilter(); }, onlyZip ? 0xFF1E5C3A : C_CHIP, leftBtns, leftObjs, 14, uiCam);
 }
 
@@ -598,9 +612,9 @@ function applyFilter() {
 		var qi:Int = 0;
 		for (q in GBClient.ui.queue) { qi++; shown.push({_idRow: "dlrow_q" + qi, _sName: q.name, _aSubmitter: {_sName: "En cola (puesto " + qi + ")"}, installed: true, dlRow: true}); }
 		var hi:Int = 0;
-		for (h in GBClient.ui.history) { hi++; shown.push({_idRow: "dlrow_h" + hi, _sName: h.name, _aSubmitter: {_sName: h.ok ? "Descargado e instalado" : "Error: " + clip(Std.string(h.msg), 40)}, installed: true, dlRow: true}); }
+		for (h in GBClient.ui.history) { hi++; shown.push({_idRow: "dlrow_h" + hi, _sName: h.name, _aSubmitter: {_sName: h.ok ? "Descargado e instalado" : "Error: " + clip(Std.string(h.msg), 24) + " - toca para reintentar"}, installed: true, dlRow: true, retry: h.ok ? null : h.job, hist: h}); }
 	} else if (cat == INST) {
-		for (e in installedList()) shown.push({_idRow: e.id, _sName: e.name, _aSubmitter: {_sName: "Instalado como " + e.mod}, installed: true});
+		for (e in installedList()) shown.push({_idRow: e.id, _sName: e.name, _aSubmitter: {_sName: "Instalado como " + e.mod + (mget(updMap, Std.string(e.id)) == true ? "  - ACTUALIZACION" : "")}, installed: true});
 	} else {
 		for (r in allMods) {
 			if (onlyZip && mget(noZip, Std.string(r._idRow)) == true) continue;
@@ -874,7 +888,11 @@ function selectCard(i:Int) {
 	selIdx = i;
 	highlight();
 	var c:Dynamic = cards[i];
-	if (c.rec != null && c.rec.dlRow == true) { detRec = null; detId = ""; buildDetail(); return; }
+	if (c.rec != null && c.rec.dlRow == true) {
+		detRec = null; detId = ""; buildDetail();
+		if (c.rec.retry != null) retryJob(c.rec);
+		return;
+	}
 	detId = c.id;
 	detRec = c.rec;
 	detJson = mget(detCache, c.id);
@@ -889,6 +907,65 @@ function selectCard(i:Int) {
 	} else prepareDetail();
 }
 
+// =====================================================================
+//  fuentes alternas (Drive, MediaFire, Dropbox, GitHub, enlaces directos)
+// =====================================================================
+function kindOfUrl(u:String):String {
+	var l:String = u.toLowerCase();
+	if (l.indexOf("drive.google.com") >= 0 || l.indexOf("drive.usercontent.google.com") >= 0 || l.indexOf("docs.google.com/uc") >= 0) {
+		if (l.indexOf("/folders/") >= 0 || l.indexOf("/drive/folders") >= 0) return null;
+		if (l.indexOf("/file/d/") >= 0 || l.indexOf("id=") >= 0) return "Drive";
+		return null;
+	}
+	if (l.indexOf("mediafire.com") >= 0) { if (l.indexOf("/folder/") >= 0) return null; return l.indexOf("/file/") >= 0 || l.indexOf("/download/") >= 0 || l.indexOf("?") >= 0 ? "MediaFire" : null; }
+	if (l.indexOf("dropbox.com") >= 0) { if (l.indexOf("/scl/fo/") >= 0 || l.indexOf("/sh/") >= 0) return null; return "Dropbox"; }
+	if (l.indexOf("github.com") >= 0 && (l.indexOf("/releases/download/") >= 0 || l.indexOf("/archive/") >= 0)) return "GitHub";
+	var q:Int = l.indexOf("?");
+	var base:String = q >= 0 ? l.substr(0, q) : l;
+	if (StringTools.endsWith(base, ".zip") || StringTools.endsWith(base, ".7z") || StringTools.endsWith(base, ".rar")) return "Directo";
+	return null;
+}
+
+function scanUrls(txt:String, out:Array<Dynamic>) {
+	var i:Int = 0;
+	while (true) {
+		i = txt.indexOf("http", i);
+		if (i < 0) break;
+		var e:Int = i;
+		while (e < txt.length) {
+			var c:String = txt.charAt(e);
+			if (c == " " || c == "\"" || c == "'" || c == "<" || c == ">" || c == ")" || c == "\n" || c == "\r" || c == "\t" || c == "\\") break;
+			e++;
+		}
+		var u:String = txt.substring(i, e);
+		i = e > i ? e : i + 4;
+		if (u.indexOf("://") < 0) continue;
+		out.push({url: StringTools.replace(u, "&amp;", "&"), d: null});
+	}
+}
+
+function altSources(j:Dynamic):Array<Dynamic> {
+	var found:Array<Dynamic> = [];
+	try {
+		var a:Dynamic = j._aAlternateFileSources;
+		if (a != null && Std.isOfType(a, Array)) { for (x in cast(a, Array<Dynamic>)) { if (x != null && x.url != null) found.push({url: Std.string(x.url), d: x.description != null ? Std.string(x.description) : null}); } }
+	} catch (ex:Dynamic) {}
+	for (f in ["_sText", "_sDescription"]) {
+		try { var t:Dynamic = Reflect.field(j, f); if (t != null) scanUrls(Std.string(t), found); } catch (ex:Dynamic) {}
+	}
+	var out:Array<Dynamic> = [];
+	var seen:Dynamic = {};
+	for (f in found) {
+		var u:String = Std.string(f.url);
+		var k:String = kindOfUrl(u);
+		if (k == null || mhas(seen, u)) continue;
+		mset(seen, u, true);
+		var lab:String = k + (f.d != null && f.d != "" ? " - " + f.d : "");
+		out.push({_idRow: "x" + out.length + "_" + Std.string(u.length) + "_" + Std.string(Std.int(Math.abs(u.charCodeAt(u.length - 1) * 31 + u.charCodeAt(Std.int(u.length / 2)) * 7))), _sFile: lab, _sDownloadUrl: u, ext: true});
+	}
+	return out;
+}
+
 function zipsOf(j:Dynamic):Array<Dynamic> {
 	var out:Array<Dynamic> = [];
 	try {
@@ -898,6 +975,7 @@ function zipsOf(j:Dynamic):Array<Dynamic> {
 		else if (fs != null) { for (k in Reflect.fields(fs)) all.push(Reflect.field(fs, k)); }
 		for (x in all) { var fl:String = Std.string(x._sFile).toLowerCase(); if (fl.indexOf(".zip") >= 0 || fl.indexOf(".7z") >= 0 || fl.indexOf(".rar") >= 0) out.push(x); }
 	} catch (ex:Dynamic) {}
+	for (a in altSources(j)) out.push(a);
 	return out;
 }
 
@@ -945,7 +1023,8 @@ function prepareDetail() {
 		if (fs != null && Std.isOfType(fs, Array)) { for (x in cast(fs, Array<Dynamic>)) all.push(x); }
 		else if (fs != null) { for (k in Reflect.fields(fs)) all.push(Reflect.field(fs, k)); }
 		for (x in all) { var fl2:String = Std.string(x._sFile).toLowerCase(); if (fl2.indexOf(".zip") >= 0 || fl2.indexOf(".7z") >= 0 || fl2.indexOf(".rar") >= 0) zipFiles.push(x); }
-		trace("[GB] mod " + detId + ": " + all.length + " archivo(s), " + zipFiles.length + " zip");
+		for (a in altSources(detJson)) zipFiles.push(a);
+		trace("[GB] mod " + detId + ": " + all.length + " archivo(s), " + zipFiles.length + " instalables");
 	} catch (ex:Dynamic) {}
 	buildDetail();
 	loadCarouselImage();
@@ -1185,11 +1264,84 @@ function hasUpdate():Bool {
 	return Std.int(t) > Std.int(r.ts);
 }
 
+function retryJob(row:Dynamic) {
+	var job:Dynamic = row.retry;
+	try { GBClient.ui.history.remove(row.hist); } catch (ex:Dynamic) {}
+	if (dlId == "") beginDl(job);
+	else {
+		var dup:Bool = false;
+		for (q in dlQueue) { if (q.modId == job.modId) dup = true; }
+		if (!dup) dlQueue.push(job);
+	}
+	toast("Reintentando: " + clip(Std.string(job.name), 30));
+	buildLeftPanel();
+	buildFooter();
+	applyFilterKeepScroll();
+}
+
+function checkUpdates(rb:Bool) {
+	if (updPending > 0) return;
+	updMap = {};
+	updCount = 0;
+	for (e in installedList()) {
+		if (e.ts == null) continue;
+		updPending++;
+		GBClient.fetchText("upd:" + Std.string(e.id), API + "Mod/" + Std.string(e.id) + "/ProfilePage");
+	}
+	if (updPending == 0) toast("Nada que comprobar");
+	else if (rb) buildLeftPanel();
+}
+
+function onUpd(res:Dynamic) {
+	var id:String = Std.string(res.id).substr(4);
+	if (updPending > 0) updPending--;
+	if (res.error == null) {
+		try {
+			var j:Dynamic = Json.parse(res.text);
+			mset(detCache, id, j);
+			var t:Dynamic = j._tsDateUpdated != null ? j._tsDateUpdated : j._tsDateAdded;
+			var e:Dynamic = installedRec(id);
+			if (e != null && t != null && e.ts != null && Std.int(t) > Std.int(e.ts)) { mset(updMap, id, true); updCount++; }
+		} catch (ex:Dynamic) {}
+	}
+	if (updPending == 0) {
+		toast(updCount > 0 ? updCount + " actualizacion(es) disponible(s)" : "Todo esta al dia");
+		buildLeftPanel();
+		if (cat == INST) applyFilterKeepScroll();
+	}
+}
+
+function updateAll() {
+	var n:Int = 0;
+	for (e in installedList()) {
+		var id:String = Std.string(e.id);
+		if (mget(updMap, id) != true) continue;
+		var j:Dynamic = mget(detCache, id);
+		if (j == null) continue;
+		var zs:Array<Dynamic> = zipsOf(j);
+		if (zs.length == 0) continue;
+		var fl:Dynamic = zs[0];
+		var fid:String = Std.string(fl._idRow);
+		var url:String = fl._sDownloadUrl != null ? Std.string(fl._sDownloadUrl) : "https://gamebanana.com/dl/" + fid;
+		var t:Dynamic = j._tsDateUpdated != null ? j._tsDateUpdated : j._tsDateAdded;
+		var job:Dynamic = {url: url, fid: fid, name: Std.string(e.name), modId: id, ts: t, replace: Std.string(e.mod)};
+		var dup:Bool = dlModId == id;
+		for (q in dlQueue) { if (q.modId == id) dup = true; }
+		if (dup) continue;
+		if (dlId == "") beginDl(job); else dlQueue.push(job);
+		n++;
+	}
+	toast(n > 0 ? "Actualizando " + n + " mod(s)" : "Nada que actualizar");
+	buildLeftPanel();
+	buildFooter();
+}
+
 function syncDl() {
 	GBClient.ui.dlId = dlId;
 	GBClient.ui.dlName = dlName;
 	GBClient.ui.dlModId = dlModId;
 	GBClient.ui.dlTs = dlTs;
+	GBClient.ui.dlJob = dlJob;
 }
 
 function beginDl(j:Dynamic) {
@@ -1197,6 +1349,7 @@ function beginDl(j:Dynamic) {
 	dlName = j.name;
 	dlModId = j.modId;
 	dlTs = j.ts;
+	dlJob = j;
 	syncDl();
 	try { if (FlxG.save.data.gbNames == null) FlxG.save.data.gbNames = {}; Reflect.setField(FlxG.save.data.gbNames, dlId, j.name); } catch (ex:Dynamic) {}
 	trace("[GB] instalando " + j.url + (j.replace != null ? " (reemplaza " + j.replace + ")" : ""));
@@ -1204,7 +1357,7 @@ function beginDl(j:Dynamic) {
 }
 
 function startDownload() {
-	if (zipFiles.length == 0) { toast(detJson == null ? "Espera a que cargue" : "Este mod no trae archivo .zip, .7z ni .rar"); return; }
+	if (zipFiles.length == 0) { toast(detJson == null ? "Espera a que cargue" : "Este mod no trae archivo .zip, .7z, .rar ni enlace de Drive/MediaFire/Dropbox"); return; }
 	var fl:Dynamic = zipFiles[Std.int(Math.min(fileIdx, zipFiles.length - 1))];
 	var fid:String = Std.string(fl._idRow);
 	var url:String = fl._sDownloadUrl != null ? Std.string(fl._sDownloadUrl) : "https://gamebanana.com/dl/" + fid;
@@ -1348,6 +1501,7 @@ function onAvatar(res:Dynamic) {
 //  teclado en pantalla (busqueda / cuenta)
 // =====================================================================
 function closeModal() {
+	sysKbOff();
 	clearObjs(modalObjs);
 	modalBtns = [];
 	modalKind = "";
@@ -1360,7 +1514,59 @@ function kbDone() {
 	else if (modalKind == "kb:account") { resolveAccount(t); }
 }
 
+var kbTextFn:Dynamic = null;
+var kbKeyFn:Dynamic = null;
+var kbSysOn:Bool = false;
+
+function sysKbOff() {
+	if (!kbSysOn) return;
+	kbSysOn = false;
+	try { FlxG.stage.window.onTextInput.remove(kbTextFn); } catch (ex:Dynamic) {}
+	try { FlxG.stage.removeEventListener("keyDown", kbKeyFn); } catch (ex:Dynamic) {}
+	try { FlxG.stage.window.textInputEnabled = false; } catch (ex:Dynamic) {}
+	kbTextFn = null;
+	kbKeyFn = null;
+}
+
+function sysKbToggle() {
+	try { FlxG.stage.window.textInputEnabled = false; FlxG.stage.window.textInputEnabled = true; } catch (ex:Dynamic) {}
+}
+
+/** Teclado del sistema (Android): el cuadro de texto va arriba para que el teclado no lo tape. */
 function openKeyboard(purpose:String) {
+	closeModal();
+	var ok:Bool = true;
+	try {
+		kbText = purpose == "search" ? query : "";
+		kbTextFn = function(t:String) { if (kbText.length < 80 && t != null) { kbText += t; if (kbObj != null) kbObj.text = kbText + "|"; } };
+		kbKeyFn = function(e:Dynamic) {
+			var k:Int = e.keyCode;
+			if (k == 8) { if (kbText.length > 0) { kbText = kbText.substr(0, kbText.length - 1); if (kbObj != null) kbObj.text = kbText + "|"; } }
+			else if (k == 13 || k == 160) kbDone();
+		};
+		FlxG.stage.window.onTextInput.add(kbTextFn);
+		FlxG.stage.addEventListener("keyDown", kbKeyFn);
+		FlxG.stage.window.textInputEnabled = true;
+		kbSysOn = true;
+	} catch (ex:Dynamic) { ok = false; trace("[GB] teclado del sistema no disponible: " + Std.string(ex)); }
+	if (!ok) { sysKbOff(); openGameKeyboard(purpose); return; }
+	modalKind = "kb:" + purpose;
+	box(0, 0, W, H, 0xFF000000, topCam, modalObjs).alpha = 0.78;
+	var pw:Float = Math.min(780, W - 80);
+	var px:Float = (W - pw) / 2;
+	var py:Float = 40;
+	rr(px, py, pw, 190, 16, C_PANEL, topCam, modalObjs);
+	label(px + 20, py + 12, pw - 40, purpose == "search" ? "Buscar mods" : "Tu cuenta de GameBanana (nombre, ID o link del perfil)", purpose == "search" ? 24 : 16, "left", topCam, modalObjs, 0xFFFFFFFF);
+	rr(px + 20, py + 52, pw - 40, 56, 12, 0xFF0B0C12, topCam, modalObjs);
+	kbObj = label(px + 32, py + 64, pw - 64, kbText + "|", 24, "left", topCam, modalObjs, 0xFFFFFFFF);
+	var by:Float = py + 124;
+	mkBtn(px + 20, by, 130, 54, "Cancelar", function() { closeModal(); }, C_RED, modalBtns, modalObjs, 17, topCam);
+	mkBtn(px + 160, by, 170, 54, "Teclado", function() { sysKbToggle(); }, C_CHIP, modalBtns, modalObjs, 17, topCam);
+	mkBtn(px + 340, by, 190, 54, "Teclado del juego", function() { var pp:String = purpose; var tt:String = kbText; openGameKeyboard(pp); kbText = tt; if (kbObj != null) kbObj.text = kbText + "|"; }, C_CHIP, modalBtns, modalObjs, 15, topCam);
+	mkBtn(px + pw - 170, by, 150, 54, purpose == "search" ? "Buscar" : "Aceptar", function() { kbDone(); }, C_OK, modalBtns, modalObjs, 18, topCam);
+}
+
+function openGameKeyboard(purpose:String) {
 	closeModal();
 	modalKind = "kb:" + purpose;
 	if (purpose == "search") kbText = query; else kbText = "";
@@ -1384,7 +1590,7 @@ function openKeyboard(purpose:String) {
 		}
 	}
 	var by:Float = py + 122 + 5 * 62 + 4;
-	mkBtn(px + 20, by, 110, 54, kbShift ? "abc" : "ABC", function() { kbShift = !kbShift; openKeyboard(purpose); }, C_CHIP, modalBtns, modalObjs, 18, topCam);
+	mkBtn(px + 20, by, 110, 54, kbShift ? "abc" : "ABC", function() { kbShift = !kbShift; openGameKeyboard(purpose); }, C_CHIP, modalBtns, modalObjs, 18, topCam);
 	mkBtn(px + 140, by, 140, 54, "Espacio", function() { if (kbText.length < 80) { kbText += " "; kbObj.text = kbText + "|"; } }, C_CHIP, modalBtns, modalObjs, 18, topCam);
 	mkBtn(px + 290, by, 100, 54, "<-", function() { if (kbText.length > 0) { kbText = kbText.substr(0, kbText.length - 1); kbObj.text = kbText + "|"; } }, C_CHIP, modalBtns, modalObjs, 18, topCam);
 	mkBtn(px + 400, by, 130, 54, "Cancelar", function() { closeModal(); }, C_RED, modalBtns, modalObjs, 17, topCam);
@@ -1403,6 +1609,7 @@ function pollNet() {
 		} else if (id.indexOf("th:") == 0) onThumb(res);
 		else if (id.indexOf("det:") == 0) onDetail(res);
 		else if (id.indexOf("pre:") == 0) onPre(res);
+		else if (id.indexOf("upd:") == 0) onUpd(res);
 		else if (id.indexOf("img:") == 0) onImg(res);
 		else if (id.indexOf("usr") == 0) onUser(res);
 		else if (id.indexOf("av:") == 0) onAvatar(res);
@@ -1410,10 +1617,11 @@ function pollNet() {
 			var wasId:String = dlModId;
 			var nm:String = dlName;
 			var wasTs:Dynamic = dlTs;
+			var wasJob:Dynamic = dlJob;
 			dlId = "";
 			syncDl();
 			try {
-				GBClient.ui.history.unshift({name: nm, ok: res.error == null, msg: res.error});
+				GBClient.ui.history.unshift({name: nm, ok: res.error == null, msg: res.error, job: wasJob});
 				while (GBClient.ui.history.length > 30) GBClient.ui.history.pop();
 			} catch (ex:Dynamic) {}
 			if (res.error != null) {
@@ -1427,6 +1635,7 @@ function pollNet() {
 					var rest:Array<Dynamic> = [];
 					for (e in l) { if (Std.string(e.id) != wasId) rest.push(e); }
 					rest.push({id: wasId, name: nm, mod: Std.string(res.mod), ts: wasTs});
+					if (mget(updMap, wasId) == true) { mset(updMap, wasId, false); if (updCount > 0) updCount--; }
 					FlxG.save.data.gbInstalled = rest;
 					FlxG.save.flush();
 				} catch (ex:Dynamic) {}

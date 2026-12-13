@@ -766,7 +766,13 @@ class Alphabet extends FlxSprite {
 	function loadFont(value:String):Void {
 		__queueResize = true;
 
-		var xml:Xml = Xml.parse(Assets.getText(Paths.xml("alphabet/" + value))).firstElement();
+		var __txt:String = Assets.getText(Paths.xml("alphabet/" + value));
+		if (__txt == null) __txt = Assets.getText(Paths.xml("alphabet/bold"));
+		if (__txt == null) {
+			Logs.error('Alphabet: no existe la fuente "$value"');
+			return;
+		}
+		var xml:Xml = Xml.parse(__txt).firstElement();
 
 		// reset old values
 		letterData = new Map();

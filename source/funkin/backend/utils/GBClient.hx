@@ -41,7 +41,7 @@ class GBClient {
 	/** Progreso 0..1 por id de descarga (-1 = tamano desconocido). */
 	public static var progress:Map<String, Float> = new Map();
 	/** Estado de la pantalla de descargas: sobrevive a salir y volver a entrar. */
-	public static var ui:Dynamic = {dlId: "", dlName: "", dlModId: "", dlTs: null, queue: [], history: []};
+	public static var ui:Dynamic = {dlId: "", dlName: "", dlModId: "", dlTs: null, dlJob: null, queue: [], history: []};
 
 	#if sys
 	static var mutex:Mutex = new Mutex();
@@ -66,39 +66,66 @@ class GBClient {
 		while (q.pop(false) != null) {}
 	}
 
-	static function download(id:String, url:String, depth:Int = 0):Bytes {
-		var h = new haxe.Http(url);
-		h.setHeader("User-Agent", HttpUtil.userAgent);
-		var out = new GBProgOut();
-		var status = 0;
-		var err:String = null;
-		var lastT:Float = 0;
-		out.onProg = function(n:Int) {
-			var now = haxe.Timer.stamp();
-			if (now - lastT < 0.25) return;
-			lastT = now;
-			var total = 0;
-			if (h.responseHeaders != null) for (k in h.responseHeaders.keys()) if (k.toLowerCase() == "content-length") total = Std.parseInt(h.responseHeaders.get(k));
-			var mb = Std.int(n / 104857.6) / 10;
-			if (total > 0) { progress.set(id, n / total); GBClient.status.set(id, "Descargando " + Std.int(n * 100 / total) + "% (" + mb + "/" + (Std.int(total / 104857.6) / 10) + " MB)"); }
-			else { progress.set(id, -1); GBClient.status.set(id, "Descargando " + mb + " MB"); }
-		};
-		h.onStatus = function(st:Int) status = st;
-		h.onError = function(m:String) err = m;
-		h.customRequest(false, out);
-		if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
-			var loc:String = null;
-			if (h.responseHeaders != null) for (k in h.responseHeaders.keys()) if (k.toLowerCase() == "location") loc = h.responseHeaders.get(k);
-			if (loc == null || depth > 8) throw "Redireccion invalida";
-			if (loc.startsWith("/")) {
-				var i = url.indexOf("://");
-				var e = url.indexOf("/", i + 3);
-				loc = (e < 0 ? url : url.substr(0, e)) + loc;
+	static function download(id:String, url:String):Bytes {
+		var acc:Bytes = null;
+		var tries = 0;
+		var redirects = 0;
+		while (true) {
+			var off = acc == null ? 0 : acc.length;
+			var h = new haxe.Http(url);
+			h.setHeader("User-Agent", HttpUtil.userAgent);
+			if (off > 0) h.setHeader("Range", "bytes=" + off + "-");
+			var part = new GBProgOut();
+			var status = 0;
+			var err:String = null;
+			var lastT:Float = 0;
+			var cl = 0;
+			part.onProg = function(n:Int) {
+				var now = haxe.Timer.stamp();
+				if (now - lastT < 0.25) return;
+				lastT = now;
+				if (h.responseHeaders != null) for (k in h.responseHeaders.keys()) if (k.toLowerCase() == "content-length") cl = Std.parseInt(h.responseHeaders.get(k));
+				var base = status == 206 ? off : 0;
+				var cur = base + n;
+				var total = cl > 0 ? base + cl : 0;
+				var mb = Std.int(cur / 104857.6) / 10;
+				if (total > 0) { progress.set(id, cur / total); GBClient.status.set(id, "Descargando " + Std.int(cur * 100 / total) + "% (" + mb + "/" + (Std.int(total / 104857.6) / 10) + " MB)"); }
+				else { progress.set(id, -1); GBClient.status.set(id, "Descargando " + mb + " MB"); }
+			};
+			h.onStatus = function(st:Int) status = st;
+			h.onError = function(m:String) err = m;
+			try h.customRequest(false, part) catch (e:Dynamic) { if (err == null) err = Std.string(e); }
+			if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+				var loc:String = null;
+				if (h.responseHeaders != null) for (k in h.responseHeaders.keys()) if (k.toLowerCase() == "location") loc = h.responseHeaders.get(k);
+				if (loc == null || ++redirects > 8) throw "Redireccion invalida";
+				if (loc.startsWith("/")) {
+					var i = url.indexOf("://");
+					var e = url.indexOf("/", i + 3);
+					loc = (e < 0 ? url : url.substr(0, e)) + loc;
+				}
+				url = loc;
+				continue;
 			}
-			return download(id, loc, depth + 1);
+			var pb = part.getBytes();
+			if (h.responseHeaders != null && cl == 0) for (k in h.responseHeaders.keys()) if (k.toLowerCase() == "content-length") cl = Std.parseInt(h.responseHeaders.get(k));
+			if (status == 416 && acc != null) return acc;
+			if (status == 206 && acc != null) {
+				var n = Bytes.alloc(acc.length + pb.length);
+				n.blit(0, acc, 0, acc.length);
+				n.blit(acc.length, pb, 0, pb.length);
+				acc = n;
+			} else if (status == 200 || (status == 0 && off == 0 && pb.length > 0)) acc = pb;
+			var incomplete = err == null && cl > 0 && pb.length < cl;
+			if (incomplete) err = "Descarga incompleta";
+			if (err == null && (status == 200 || status == 206)) return acc;
+			if (status >= 400 && status < 500 && status != 408 && status != 429) throw (err != null ? err : "HTTP " + status);
+			if (++tries > 3) throw (err != null ? err : "Error de red");
+			var have = acc == null ? 0 : acc.length;
+			GBClient.status.set(id, "Reintentando (" + tries + "/3) desde " + (Std.int(have / 104857.6) / 10) + " MB...");
+			Sys.sleep(2 * tries);
 		}
-		if (err != null) throw err;
-		return out.getBytes();
+		return null;
 	}
 
 	static function push(o:Dynamic) {
@@ -126,17 +153,117 @@ class GBClient {
 		q.add({id: id, url: url, kind: "bytes"});
 	}
 
+	// ---------- fuentes alternas: Drive, MediaFire, Dropbox... ----------
+	static function looksHtml(b:Bytes):Bool {
+		if (b == null || b.length < 15) return false;
+		var n = b.length < 600 ? b.length : 600;
+		var t = b.getString(0, n).toLowerCase();
+		return t.indexOf("<!doctype html") >= 0 || t.indexOf("<html") >= 0;
+	}
+
+	static function attr(tag:String, name:String):String {
+		var k = tag.indexOf(name + "=\"");
+		if (k < 0) return null;
+		k += name.length + 2;
+		var e = tag.indexOf("\"", k);
+		return e < 0 ? null : tag.substring(k, e).replace("&amp;", "&");
+	}
+
+	/** Drive pide confirmacion en archivos grandes: la pagina trae un formulario con los datos para bajarlo. */
+	static function driveForm(html:String):String {
+		var a = html.indexOf("<form");
+		if (a < 0) return null;
+		var fe = html.indexOf(">", a);
+		var form = html.substring(a, fe + 1);
+		var action = attr(form, "action");
+		if (action == null || action.indexOf("google") < 0) return null;
+		var q:Array<String> = [];
+		var i = html.indexOf("<input", fe);
+		var end = html.indexOf("</form>", fe);
+		while (i >= 0 && (end < 0 || i < end)) {
+			var te = html.indexOf(">", i);
+			var tag = html.substring(i, te + 1);
+			var nm = attr(tag, "name");
+			var vl = attr(tag, "value");
+			if (nm != null && vl != null) q.push(StringTools.urlEncode(nm) + "=" + StringTools.urlEncode(vl));
+			i = html.indexOf("<input", te);
+		}
+		return action + (action.indexOf("?") >= 0 ? "&" : "?") + q.join("&");
+	}
+
+	static function driveId(url:String):String {
+		var k = url.indexOf("/file/d/");
+		if (k >= 0) {
+			k += 8;
+			var e = k;
+			while (e < url.length && url.charAt(e) != "/" && url.charAt(e) != "?" && url.charAt(e) != "&") e++;
+			return url.substring(k, e);
+		}
+		k = url.indexOf("id=");
+		if (k >= 0) {
+			k += 3;
+			var e = k;
+			while (e < url.length && url.charAt(e) != "&" && url.charAt(e) != "#") e++;
+			return url.substring(k, e);
+		}
+		return null;
+	}
+
+	/** Convierte un enlace de pagina (Drive / MediaFire / Dropbox) en un enlace de descarga directa. */
+	static function resolve(id:String, url:String):String {
+		var l = url.toLowerCase();
+		if (l.indexOf("drive.google.com") >= 0 || l.indexOf("drive.usercontent.google.com") >= 0 || l.indexOf("docs.google.com/uc") >= 0) {
+			var fid = driveId(url);
+			if (fid == null || fid == "") throw "Enlace de Drive invalido";
+			return "https://drive.usercontent.google.com/download?id=" + fid + "&export=download&confirm=t";
+		}
+		if (l.indexOf("mediafire.com") >= 0) {
+			status.set(id, "Abriendo MediaFire...");
+			var html = HttpUtil.requestText(url);
+			var k = html.indexOf("data-scrambled-url=\"");
+			if (k >= 0) {
+				k += 20;
+				var e = html.indexOf("\"", k);
+				try {
+					var d = haxe.crypto.Base64.decode(html.substring(k, e)).toString();
+					if (d.startsWith("http")) return d;
+				} catch (ex:Dynamic) {}
+			}
+			for (pre in ["https://download", "http://download"]) {
+				var k2 = html.indexOf(pre);
+				if (k2 >= 0) {
+					var e2 = k2;
+					while (e2 < html.length && html.charAt(e2) != "\"" && html.charAt(e2) != "'" && html.charAt(e2) != " ") e2++;
+					return html.substring(k2, e2).replace("&amp;", "&");
+				}
+			}
+			throw "MediaFire: no se encontro el enlace de descarga (archivo borrado o con clave)";
+		}
+		if (l.indexOf("dropbox.com") >= 0) {
+			if (l.indexOf("dl=0") >= 0) return url.replace("dl=0", "dl=1");
+			if (l.indexOf("dl=1") >= 0) return url;
+			return url + (url.indexOf("?") >= 0 ? "&" : "?") + "dl=1";
+		}
+		return url;
+	}
+
 	/** Descarga un .zip de mod y lo descomprime en la carpeta de mods (en su propio hilo, sin pasar por la cola). */
 	public static function install(id:String, url:String, modName:String, replace:String):Void {
 		status.set(id, "Descargando...");
 		Thread.create(function() {
 			try {
 				progress.set(id, 0);
-				var bytes:Bytes = download(id, url);
+				status.set(id, "Resolviendo enlace...");
+				var real:String = resolve(id, url);
+				var bytes:Bytes = download(id, real);
+				if (looksHtml(bytes)) {
+					var nu:String = driveForm(bytes.toString());
+					if (nu != null) bytes = download(id, nu);
+				}
 				var isZip = bytes.length > 3 && bytes.get(0) == 0x50 && bytes.get(1) == 0x4B;
 				var is7z = bytes.length > 3 && bytes.get(0) == 0x37 && bytes.get(1) == 0x7A && bytes.get(2) == 0xBC && bytes.get(3) == 0xAF;
 				var isRar = bytes.length > 3 && bytes.get(0) == 0x52 && bytes.get(1) == 0x61 && bytes.get(2) == 0x72 && bytes.get(3) == 0x21;
-				if (!isZip && !is7z && !isRar) throw "El archivo no es .zip, .7z ni .rar";
+				if (!isZip && !is7z && !isRar) throw (looksHtml(bytes) ? "El enlace no entrega un archivo (privado, sin permiso o pide iniciar sesion)" : "El archivo no es .zip, .7z ni .rar");
 				var tmpDir = "./.temp/";
 				if (!FileSystem.exists(tmpDir)) FileSystem.createDirectory(tmpDir);
 				var tmp = tmpDir + "gb_" + id + (isZip ? ".zip" : (is7z ? ".7z" : ".rar"));

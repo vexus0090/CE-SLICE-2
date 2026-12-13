@@ -256,7 +256,7 @@ function aoApply(level:Int) {
 
 function autoOptTick() {
 	var cn:String = "";
-	try cn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 	if (!AUTO_OPT || cn != "funkin.game.PlayState") {
 		if (aoLevel > 0) {
 			// al salir de la cancion se restaura el suavizado segun la opcion del engine
@@ -307,6 +307,10 @@ var volBars:Bitmap = null;
 var volBox:Bitmap = null;
 var volBarsBd:Array<Dynamic> = [];
 var volShowT:Float = 0;
+var volPre:Bool = false;
+var volBlastT:Float = 0;
+var volBlastOrig:Float = 1;
+var volBlastShk:Float = 0;
 var volY:Float = -400;
 var volBoxW:Float = 260;
 var volBoxH:Float = 146;
@@ -380,6 +384,14 @@ function volShow(v:Int, up:Bool) {
 		var snd:String = v >= volMax ? "soundtray/volume-max" : (up ? "soundtray/volume-up" : "soundtray/volume-down");
 		FlxG.sound.play(Paths.sound(snd), 0.7);
 	} catch (ex:Dynamic) {}
+	// de broma: subir de mas tiene 1 entre 67 de "explotar las bocinas"
+	if (up && v >= volMax && Std.random(67) == 0) volBlast();
+}
+
+function volBlast() {
+	if (volBlastT <= 0) volBlastOrig = FlxG.sound.volume;
+	volBlastT = 2.5;
+	trace("[Volumen] bocinas explotadas XD");
 }
 
 function volLayout() {
@@ -395,8 +407,21 @@ function volTick() {
 	var dt:Float = volLastT == 0 ? 0 : (t - volLastT) / 1000;
 	volLastT = t;
 	if (dt > 0.5) dt = 0.5;
+	if (!volPre) { volPre = true; volBuild(); }
+	if (volBlastT > 0) {
+		volBlastT -= dt;
+		if (volBlastT <= 0) { volBlastT = 0; FlxG.sound.volume = volBlastOrig; }
+		else {
+			// crujido: cortes y picos al azar en el volumen general
+			FlxG.sound.volume = volBlastOrig * (Math.random() < 0.3 ? 0 : 0.5 + Math.random() * 0.5);
+			volShowT = Math.max(volShowT, 0.4);
+			volBlastShk -= dt;
+			if (volBlastShk <= 0) { volBlastShk = 0.2; try FlxG.camera.shake(0.012, 0.2) catch (ex:Dynamic) {} }
+		}
+	}
 	if (volSpr != null) {
 		volLayout();
+		if (volBlastT > 0) volSpr.x += (Math.random() - 0.5) * 24;
 		var target:Float = volShowT > 0 ? 8 : -(volBoxH * volSpr.scaleY) - 20;
 		volY += (target - volY) * Math.min(1, dt * 14);
 		volSpr.y = volY;
@@ -416,13 +441,16 @@ function volTick() {
 		for (pp in ["/storage/emulated/0/.CE-SLICE/.vol", "./.vol"]) {
 			if (Reflect.callMethod(FS, Reflect.field(FS, "exists"), [pp]) == true) { path = pp; break; }
 		}
+		if (!volFileInit) {
+			// primera lectura: solo anotar lo que haya de otra sesion (aunque no exista el archivo todavia)
+			volFileInit = true;
+			volFileStamp = path == null ? "" : Reflect.callMethod(F, Reflect.field(F, "getContent"), [path]);
+			return;
+		}
 		if (path == null) return;
 		var txt:String = Reflect.callMethod(F, Reflect.field(F, "getContent"), [path]);
 		if (txt == volFileStamp) return;
-		var first:Bool = !volFileInit;
-		volFileInit = true;
 		volFileStamp = txt;
-		if (first) return; // el archivo viejo de otra sesion
 		var p:Array<String> = txt.split(" ");
 		if (p.length < 4) return;
 		volMax = Std.parseInt(p[1]);
@@ -554,7 +582,7 @@ function perfTick() {
 	if (pfLast == 0) { pfLast = t; return; }
 	if (t - pfLast >= 5000) {
 		var st:String = "?";
-		try st = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+		try st = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 		var mem:Int = 0;
 		try mem = Std.int(openfl.system.System.totalMemory / 1048576) catch (ex:Dynamic) {}
 		var fps:Float = Math.round(pfFrames * 10000 / (t - pfLast)) / 10;
@@ -1880,7 +1908,7 @@ function onFrame(e:Event) {
 var redirected:Bool = false;
 function charEditorRedirect() {
 	var cn:String = "";
-	try cn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 	if (cn != "funkin.editors.character.CharacterEditor") { redirected = false; return; }
 	if (redirected) return;
 	redirected = true;
@@ -1896,7 +1924,7 @@ function charEditorRedirect() {
 var stageRedirected:Bool = false;
 function stageEditorRedirect() {
 	var cn:String = "";
-	try cn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 	if (cn != "funkin.editors.stage.StageEditor") { stageRedirected = false; return; }
 	if (stageRedirected) return;
 	stageRedirected = true;
@@ -1966,7 +1994,7 @@ function onFrameInner() {
 	var showBase:Bool = true;
 	if (HIDE_IN_SONG) {
 		var cn:String = "";
-		try cn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+		try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 		var show:Bool = cn.indexOf("PlayState") < 0 || pauseActive();
 		for (h in HIDE_IN_STATES) { if (cn.indexOf(h) >= 0 && cn.indexOf("Selection") < 0) show = false; }
 		// en Mi Stage Editor el boton taparia la barra de arriba
@@ -1998,12 +2026,12 @@ function onFrameInner() {
 // si el usuario eligio los botones en Ajustes: salen en todas las pantallas, menos dentro de una cancion
 if (padExplicit && padUser) {
 	var pcn:String = "";
-	try pcn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+	try pcn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 	padHere = pcn.indexOf("PlayState") < 0;
 }
 	if (PAD_DEBUG) {
 		var dcn:String = "";
-		try dcn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+		try dcn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 		dbgInfo = dcn + " | base=" + showBase + " tr=" + tr + " pm=" + pm + " pick=" + pickerOn + " tab=" + tabShow;
 		dbgShow();
 	}
@@ -2187,7 +2215,7 @@ function closeSlide() {
 // true si la pantalla actual coincide con alguno de los nombres de la lista
 function stateIn(list:Array<String>):Bool {
 	var cn:String = "";
-	try cn = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 	for (h in list) { if (cn.indexOf(h) >= 0) return true; }
 	try {
 		var ms = Type.resolveClass("funkin.backend.scripting.ModState");
@@ -2544,7 +2572,7 @@ function transActive():Bool {
 		try ss = Reflect.field(st, "subState") catch (ex:Dynamic) {}
 		if (ss == null) return false;
 		var cn:String = "";
-		try cn = Type.getClassName(Type.getClass(ss)) catch (ex:Dynamic) {}
+		try cn = Std.string(Type.getClassName(Type.getClass(ss))) catch (ex:Dynamic) {}
 		if (cn.indexOf("Transition") >= 0) return true;
 		st = ss;
 		n++;
@@ -2562,7 +2590,7 @@ function isCustomState():Bool {
 	var st:Dynamic = FlxG.state;
 	if (st == null) return false;
 	var cn:String = "";
-	try cn = Type.getClassName(Type.getClass(st)) catch (ex:Dynamic) {}
+	try cn = Std.string(Type.getClassName(Type.getClass(st))) catch (ex:Dynamic) {}
 	if (cn.indexOf("ModState") >= 0) return true;
 	try {
 		var sc:Dynamic = Reflect.field(st, "stateScripts");
@@ -2651,7 +2679,7 @@ function vbkShow(b:Dynamic) {
 
 function moveBack() {
 	var cn0:String = "";
-	try cn0 = Type.getClassName(Type.getClass(FlxG.state)) catch (ex:Dynamic) {}
+	try cn0 = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
 	if (cn0.indexOf("PlayState") >= 0) { vbkHide(); return; } // en la cancion arriba a la derecha va el boton de pausa
 	var custom:Bool = isCustomState();
 	var shown:Dynamic = null;
@@ -2895,7 +2923,7 @@ function openGB() {
 // los botones solo salen en menus y freeplay (no en editores, opciones, titulo ni dentro de una cancion)
 function padStateOk():Bool {
 	var cn:String = "";
-	try cn = Type.getClassName(Type.getClass(FlxG.state)).toLowerCase() catch (ex:Dynamic) {}
+	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))).toLowerCase() catch (ex:Dynamic) {}
 	var ln:String = "";
 	try {
 		var ms = Type.resolveClass("funkin.backend.scripting.ModState");
@@ -2936,7 +2964,7 @@ function pauseActive():Bool {
 		try ss = Reflect.field(st, "subState") catch (ex:Dynamic) {}
 		if (ss == null) return false;
 		var cn:String = "";
-		try cn = Type.getClassName(Type.getClass(ss)) catch (ex:Dynamic) {}
+		try cn = Std.string(Type.getClassName(Type.getClass(ss))) catch (ex:Dynamic) {}
 		if (cn.indexOf("Pause") >= 0) return true;
 		st = ss;
 		n++;
@@ -3004,7 +3032,7 @@ var playJoy:Bool = false;
 var playHeld:Array<Int> = [];
 
 function isPlay():Bool {
-	try { return Type.getClassName(Type.getClass(FlxG.state)) == "funkin.game.PlayState" && FlxG.state.subState == null; } catch (ex:Dynamic) {}
+	try { return Std.string(Type.getClassName(Type.getClass(FlxG.state))) == "funkin.game.PlayState" && FlxG.state.subState == null; } catch (ex:Dynamic) {}
 	return false;
 }
 
