@@ -49,7 +49,7 @@ class CharacterSelectionScreen extends EditorTreeMenuScreen {
 				}
 				else {
 					list.push(new IconOption(char, getID('acceptCharacter'), Character.getIconFromCharName(folderPath + char, char), () -> {
-						FlxG.switchState(new CharacterEditor(folderPath + char));
+						FlxG.switchState(funkin.editors.EditorLauncher.character(folderPath + char));
 					}));
 				}
 			}
@@ -79,7 +79,7 @@ class CharacterSelectionScreen extends EditorTreeMenuScreen {
 
 		// Add to Menu >:D
 		var option:IconOption = new IconOption(name, getID('acceptCharacter'), Character.getIconFromCharName(name), () -> {
-			FlxG.switchState(new CharacterEditor(name));
+			FlxG.switchState(funkin.editors.EditorLauncher.character(name));
 		});
 
 		insert(1, option);

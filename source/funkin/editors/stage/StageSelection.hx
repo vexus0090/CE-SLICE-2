@@ -23,7 +23,7 @@ class StageSelectionScreen extends EditorTreeMenuScreen {
 
 	public function makeStageOption(stage:String, ?folder:String = ''):TextOption {
 		return new TextOption(stage, getID('acceptStage'), () -> {
-			FlxG.switchState(new StageEditor(folder + stage));
+			FlxG.switchState(funkin.editors.EditorLauncher.stage(folder + stage));
 		});
 	}
 

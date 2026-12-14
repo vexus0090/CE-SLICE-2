@@ -47,11 +47,6 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	public function getCurrentAnimation():String return getAnimName();
 	/** Compatibilidad con scripts de V-Slice (`char.zIndex`). No afecta al dibujado. */
 	public var zIndex:Int = 0;
-	/** Compatibilidad V-Slice: `char.isSinging()`. */
-	public function isSinging():Bool {
-		var n:String = getAnimName();
-		return n != null && StringTools.startsWith(n, "sing");
-	}
 	public var characterId(get, never):String;
 	inline function get_characterId():String return curCharacter;
 	public var _data(get, never):Dynamic;
@@ -327,6 +322,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	 */
 	public function playSingAnim(direction:Int, suffix:String = "", Context:PlayAnimContext = SING, ?Force:Null<Bool> = null, Reversed:Bool = false, Frame:Int = 0)
 	{
+		if (__destroyedChar || animation == null) return; // personaje cambiado/destruido por un script
 		var event = EventManager.get(DirectionAnimEvent).recycle(getSingAnim(direction, suffix), direction, suffix, Context, Reversed, Frame, Force);
 		scripts.event("onPlaySingAnim", event);
 		if (event.cancelled) return;
@@ -335,6 +331,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	}
 
 	public function playSingAnimUnsafe(direction:Int, suffix:String = "", Context:PlayAnimContext = SING, Force:Bool = true, Reversed:Bool = false, Frame:Int = 0) {
+		if (__destroyedChar || animation == null) return;
 		var event = EventManager.get(DirectionAnimEvent).recycle(getSingAnim(direction, suffix), direction, suffix, Context, Reversed, Frame, Force);
 		scripts.event("playSingAnimUnsafe", event);
 		if (event.cancelled) return;
@@ -342,7 +339,10 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		playAnim(event.animName, event.force, event.context, event.reversed, event.frame);
 	}
 
+	public var __destroyedChar:Bool = false;
+
 	public override function playAnim(AnimName:String, ?Force:Bool, Context:PlayAnimContext = NONE, Reversed:Bool = false, Frame:Int = 0) {
+		if (__destroyedChar || animation == null) return;
 		var event = EventManager.get(PlayAnimEvent).recycle(AnimName, Force, Reversed, Frame, Context);
 		scripts.event("onPlayAnim", event);
 		if (event.cancelled) return;
@@ -392,6 +392,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	}
 
 	public override function destroy() {
+		__destroyedChar = true;
 		if(scripts != null) {
 			scripts.call('destroy');
 			scripts.destroy();

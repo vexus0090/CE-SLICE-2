@@ -24,6 +24,17 @@ class VSPlayState {
 
 	public function new() {}
 
+	/** V-Slice: modo bot (autoplay). En Codename es el `cpu` de la strumline del jugador. */
+	public var isBotPlayMode(get, set):Bool;
+	function get_isBotPlayMode():Bool {
+		try return PlayState.instance.playerStrums.cpu == true catch (e:Dynamic) {}
+		return false;
+	}
+	function set_isBotPlayMode(v:Bool):Bool {
+		try PlayState.instance.playerStrums.cpu = v catch (e:Dynamic) {}
+		return v;
+	}
+
 	public var currentStage(get, never):VSStage;
 	var __stage:VSStage;
 	function get_currentStage():VSStage {

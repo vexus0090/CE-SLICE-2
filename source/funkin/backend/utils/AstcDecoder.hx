@@ -179,7 +179,19 @@ class AstcDecoder {
 	public static function toImage(file:Bytes):lime.graphics.Image {
 		var r = decode(file);
 		if (r == null) return null;
-		var buffer = new lime.graphics.ImageBuffer(lime.utils.UInt8Array.fromBytes(r.rgba), r.width, r.height);
+		// Pixeles totalmente transparentes: el encoder deja basura en el RGB y, con la
+		// mezcla premultiplicada de OpenFL, ese color se SUMA y se ven rayas de colores.
+		var rgba = r.rgba;
+		var n = r.width * r.height;
+		for (i in 0...n) {
+			var o = i << 2;
+			if (rgba.get(o + 3) == 0) {
+				rgba.set(o, 0);
+				rgba.set(o + 1, 0);
+				rgba.set(o + 2, 0);
+			}
+		}
+		var buffer = new lime.graphics.ImageBuffer(lime.utils.UInt8Array.fromBytes(rgba), r.width, r.height);
 		buffer.premultiplied = false;
 		return new lime.graphics.Image(buffer);
 	}

@@ -77,13 +77,6 @@ class CharacterEditor extends UIState {
 		return TU.translate("characterEditor." + id, args);
 
 	public override function create() {
-		#if mobile
-		// en movil se usa el editor tactil nuevo (script data/states/MiCharacterEditor.hx)
-		if (true) {
-			FlxG.switchState(new funkin.backend.scripting.ModState("MiCharacterEditor", {character: __character}));
-			return;
-		}
-		#end
 		super.create();
 
 		undos = new UndoList<CharacterEditorChange>();

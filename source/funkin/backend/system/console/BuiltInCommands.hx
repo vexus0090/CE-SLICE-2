@@ -158,7 +158,7 @@ class BuiltInCommands {
 			return;
 		}
 
-		FlxG.switchState(new CharacterEditor(name));
+		FlxG.switchState(funkin.editors.EditorLauncher.character(name));
 	});
 
 	static var goToStageEditor = new FuncCommand("goToStageEditor", "[name]", "(opens stage editor)", function(args) {
@@ -173,6 +173,6 @@ class BuiltInCommands {
 			return;
 		}
 
-		FlxG.switchState(new StageEditor(name));
+		FlxG.switchState(funkin.editors.EditorLauncher.stage(name));
 	});
 }

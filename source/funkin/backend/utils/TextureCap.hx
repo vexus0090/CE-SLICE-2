@@ -57,6 +57,8 @@ class TextureCap {
 			while (Math.ceil(w / k) > MAX_SIDE || Math.ceil(h / k) > MAX_SIDE || Math.ceil(w / k) * Math.ceil(h / k) > MAX_PIXELS) k++;
 		}
 		if (astcBlock >= 8 && w * h >= SOFT_MIN_PIXELS && k < SOFT_FACTOR && isSoft(image)) k = SOFT_FACTOR;
+		// bloques ASTC muy grandes (10x10, 12x12) dejan ruido de bloque: al reducir 2x el filtrado de la GPU lo suaviza
+		if (astcBlock >= 10 && w * h >= SOFT_MIN_PIXELS && k < 2) k = 2;
 		if (k <= 1) return image;
 
 		var reduced = downscale(image, k);

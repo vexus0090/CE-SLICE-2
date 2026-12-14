@@ -256,7 +256,7 @@ function aoApply(level:Int) {
 
 function autoOptTick() {
 	var cn:String = "";
-	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+	try cn = clsName(FlxG.state) catch (ex:Dynamic) {}
 	if (!AUTO_OPT || cn != "funkin.game.PlayState") {
 		if (aoLevel > 0) {
 			// al salir de la cancion se restaura el suavizado segun la opcion del engine
@@ -582,11 +582,11 @@ function perfTick() {
 	if (pfLast == 0) { pfLast = t; return; }
 	if (t - pfLast >= 5000) {
 		var st:String = "?";
-		try st = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+		try st = clsName(FlxG.state) catch (ex:Dynamic) {}
 		var mem:Int = 0;
 		try mem = Std.int(openfl.system.System.totalMemory / 1048576) catch (ex:Dynamic) {}
 		var fps:Float = Math.round(pfFrames * 10000 / (t - pfLast)) / 10;
-		trace("[Perf] " + fps + " fps | peor cuadro " + pfWorst + " ms | " + mem + " MB | " + st + " | pad: " + padDiag);
+		try trace("[Perf] " + fps + " fps | peor cuadro " + pfWorst + " ms | " + mem + " MB | " + st + " | pad: " + padDiag) catch (ex:Dynamic) {}
 		pfLast = t; pfFrames = 0; pfWorst = 0;
 	}
 }
@@ -1908,7 +1908,7 @@ function onFrame(e:Event) {
 var redirected:Bool = false;
 function charEditorRedirect() {
 	var cn:String = "";
-	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+	try cn = clsName(FlxG.state) catch (ex:Dynamic) {}
 	if (cn != "funkin.editors.character.CharacterEditor") { redirected = false; return; }
 	if (redirected) return;
 	redirected = true;
@@ -1924,7 +1924,7 @@ function charEditorRedirect() {
 var stageRedirected:Bool = false;
 function stageEditorRedirect() {
 	var cn:String = "";
-	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+	try cn = clsName(FlxG.state) catch (ex:Dynamic) {}
 	if (cn != "funkin.editors.stage.StageEditor") { stageRedirected = false; return; }
 	if (stageRedirected) return;
 	stageRedirected = true;
@@ -1994,7 +1994,7 @@ function onFrameInner() {
 	var showBase:Bool = true;
 	if (HIDE_IN_SONG) {
 		var cn:String = "";
-		try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+		try cn = clsName(FlxG.state) catch (ex:Dynamic) {}
 		var show:Bool = cn.indexOf("PlayState") < 0 || pauseActive();
 		for (h in HIDE_IN_STATES) { if (cn.indexOf(h) >= 0 && cn.indexOf("Selection") < 0) show = false; }
 		// en Mi Stage Editor el boton taparia la barra de arriba
@@ -2026,12 +2026,12 @@ function onFrameInner() {
 // si el usuario eligio los botones en Ajustes: salen en todas las pantallas, menos dentro de una cancion
 if (padExplicit && padUser) {
 	var pcn:String = "";
-	try pcn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+	try pcn = clsName(FlxG.state) catch (ex:Dynamic) {}
 	padHere = pcn.indexOf("PlayState") < 0;
 }
 	if (PAD_DEBUG) {
 		var dcn:String = "";
-		try dcn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+		try dcn = clsName(FlxG.state) catch (ex:Dynamic) {}
 		dbgInfo = dcn + " | base=" + showBase + " tr=" + tr + " pm=" + pm + " pick=" + pickerOn + " tab=" + tabShow;
 		dbgShow();
 	}
@@ -2215,7 +2215,7 @@ function closeSlide() {
 // true si la pantalla actual coincide con alguno de los nombres de la lista
 function stateIn(list:Array<String>):Bool {
 	var cn:String = "";
-	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+	try cn = clsName(FlxG.state) catch (ex:Dynamic) {}
 	for (h in list) { if (cn.indexOf(h) >= 0) return true; }
 	try {
 		var ms = Type.resolveClass("funkin.backend.scripting.ModState");
@@ -2572,7 +2572,7 @@ function transActive():Bool {
 		try ss = Reflect.field(st, "subState") catch (ex:Dynamic) {}
 		if (ss == null) return false;
 		var cn:String = "";
-		try cn = Std.string(Type.getClassName(Type.getClass(ss))) catch (ex:Dynamic) {}
+		try cn = clsName(ss) catch (ex:Dynamic) {}
 		if (cn.indexOf("Transition") >= 0) return true;
 		st = ss;
 		n++;
@@ -2590,7 +2590,7 @@ function isCustomState():Bool {
 	var st:Dynamic = FlxG.state;
 	if (st == null) return false;
 	var cn:String = "";
-	try cn = Std.string(Type.getClassName(Type.getClass(st))) catch (ex:Dynamic) {}
+	try cn = clsName(st) catch (ex:Dynamic) {}
 	if (cn.indexOf("ModState") >= 0) return true;
 	try {
 		var sc:Dynamic = Reflect.field(st, "stateScripts");
@@ -2679,7 +2679,7 @@ function vbkShow(b:Dynamic) {
 
 function moveBack() {
 	var cn0:String = "";
-	try cn0 = Std.string(Type.getClassName(Type.getClass(FlxG.state))) catch (ex:Dynamic) {}
+	try cn0 = clsName(FlxG.state) catch (ex:Dynamic) {}
 	if (cn0.indexOf("PlayState") >= 0) { vbkHide(); return; } // en la cancion arriba a la derecha va el boton de pausa
 	var custom:Bool = isCustomState();
 	var shown:Dynamic = null;
@@ -2923,7 +2923,7 @@ function openGB() {
 // los botones solo salen en menus y freeplay (no en editores, opciones, titulo ni dentro de una cancion)
 function padStateOk():Bool {
 	var cn:String = "";
-	try cn = Std.string(Type.getClassName(Type.getClass(FlxG.state))).toLowerCase() catch (ex:Dynamic) {}
+	try cn = clsName(FlxG.state).toLowerCase() catch (ex:Dynamic) {}
 	var ln:String = "";
 	try {
 		var ms = Type.resolveClass("funkin.backend.scripting.ModState");
@@ -2964,7 +2964,7 @@ function pauseActive():Bool {
 		try ss = Reflect.field(st, "subState") catch (ex:Dynamic) {}
 		if (ss == null) return false;
 		var cn:String = "";
-		try cn = Std.string(Type.getClassName(Type.getClass(ss))) catch (ex:Dynamic) {}
+		try cn = clsName(ss) catch (ex:Dynamic) {}
 		if (cn.indexOf("Pause") >= 0) return true;
 		st = ss;
 		n++;
@@ -3032,7 +3032,7 @@ var playJoy:Bool = false;
 var playHeld:Array<Int> = [];
 
 function isPlay():Bool {
-	try { return Std.string(Type.getClassName(Type.getClass(FlxG.state))) == "funkin.game.PlayState" && FlxG.state.subState == null; } catch (ex:Dynamic) {}
+	try { return clsName(FlxG.state) == "funkin.game.PlayState" && FlxG.state.subState == null; } catch (ex:Dynamic) {}
 	return false;
 }
 
@@ -3127,7 +3127,7 @@ function gestEnd(id:Int, x:Float, y:Float) {
 	if (Lib.getTimer() - gestT0 > 450) return;
 	gestKey(13);
 	// los estados de mods (cutscenes, menus propios) suelen esperar ESPACIO ademas de ENTER
-	try { if (Std.string(Type.getClassName(Type.getClass(FlxG.state))).indexOf("ModState") >= 0) gestKey(32); } catch (ex:Dynamic) {}
+	try { if (clsName(FlxG.state).indexOf("ModState") >= 0) gestKey(32); } catch (ex:Dynamic) {}
 }
 
 function gestMouseDown(e:Dynamic) { gestBegin(-1, e.stageX, e.stageY); }
@@ -3444,4 +3444,16 @@ function new() {
 	try buildDot() catch (e:Dynamic) { trace("[PuntoMorado] error: " + Std.string(e)); }
 	try buildPad() catch (e:Dynamic) { trace("[Botones] error: " + Std.string(e)); }
 	try fadeTakeover() catch (e:Dynamic) { trace("[Fundido] error: " + Std.string(e)); }
+}
+
+/** Nombre de clase sin crashear con null (FlxG.state es null a mitad de un cambio de state). */
+function clsName(o:Dynamic):String {
+	if (o == null) return "";
+	try {
+		var c:Dynamic = Type.getClass(o);
+		if (c == null) return "";
+		var nm:Dynamic = Type.getClassName(c);
+		return nm == null ? "" : Std.string(nm);
+	} catch (ex:Dynamic) {}
+	return "";
 }

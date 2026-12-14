@@ -23,7 +23,21 @@ class VSVideoSprite extends hxvlc.flixel.FlxVideoSprite {
 
 	public override function load(location:hxvlc.openfl.Location, ?options:Array<String>):Bool {
 		var ok = false;
-		try ok = super.load(location, options) catch (e) Logs.error('[V-Slice] video: excepcion al cargar: ' + Std.string(e));
+		// Los scripts pasan la ruta "virtual" del juego (assets/videos/x.mp4); VLC necesita la ruta real del archivo.
+		var loc:Dynamic = location;
+		try {
+			if (Std.isOfType(loc, String)) {
+				var s:String = cast loc;
+				if (!sys.FileSystem.exists(s)) {
+					var rp:String = null;
+					try rp = openfl.utils.Assets.getPath(s) catch (e) {}
+					if (rp == null || !sys.FileSystem.exists(rp)) { try rp = Paths.assetsTree.getPath(s) catch (e) {} }
+					if (rp != null && sys.FileSystem.exists(rp)) { Logs.trace('[V-Slice] video: ruta real ' + rp, VERBOSE); loc = rp; }
+					else Logs.warn('[V-Slice] video: no encontre el archivo ' + s);
+				}
+			}
+		} catch (e) {}
+		try ok = super.load(cast loc, options) catch (e) Logs.error('[V-Slice] video: excepcion al cargar: ' + Std.string(e));
 		Logs.trace('[V-Slice] video: load ' + Std.string(location) + ' -> ' + ok, VERBOSE);
 		if (!ok && !__err) { __err = true; try bitmap.onEncounteredError.dispatch("load fallo") catch (e) {} }
 		return ok;
