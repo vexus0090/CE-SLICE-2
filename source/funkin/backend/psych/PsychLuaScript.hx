@@ -43,22 +43,24 @@ class PsychLuaScript extends Script {
 			callbacksReady = true;
 			Lua.init_callbacks(lua); // puente oficial de linc_luajit (es global, basta una vez)
 		}
-		Logs.warn("[Psych] 4 callbacks ok, jit.off");
-		LuaL.dostring(lua, "if jit then jit.off() end"); // el JIT rompe los callbacks en Android ARM64
-		Logs.warn("[Psych] 5 lua listo: " + fileName);
+		Logs.warn("[Psych] 4 callbacks ok");
 		all.push(this);
 		var old = running;
 		running = this;
+		Logs.warn("[Psych] 5 registrando API");
 		PsychLuaAPI.register(lua);
+		Logs.warn("[Psych] 6 API ok");
 		setVar("Function_Stop", "##FUNCTION_STOP");
 		setVar("Function_Continue", "##FUNCTION_CONTINUE");
 		setVar("screenWidth", flixel.FlxG.width);
 		setVar("screenHeight", flixel.FlxG.height);
 		setVar("playbackRate", 1);
 		setVar("songName", PlayState.SONG.meta.name);
+		Logs.warn("[Psych] 7 variables ok");
 		refresh();
-		Logs.warn("[Psych] ejecutando: " + fileName);
+		Logs.warn("[Psych] 8 ejecutando: " + fileName);
 		if (LuaL.dostring(lua, openfl.utils.Assets.getText(rawPath)) != 0) luaError("cargar");
+		Logs.warn("[Psych] 9 script ok: " + fileName);
 		running = old;
 	}
 
