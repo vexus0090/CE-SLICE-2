@@ -162,6 +162,9 @@
 	<haxelib name="flixel"/>
 
 	<haxelib name="flixel-addons"/>
+	<!-- Lua para mods de Psych Engine (haxelib git linc_luajit https://github.com/superpowers04/linc_luajit) -->
+	<haxedef name="PSYCH_LUA" />
+	<haxelib name="linc_luajit" if="PSYCH_LUA"/>
 	<haxelib name="flixel-animate"/>
 
 	<haxelib name="hscript-improved"/>

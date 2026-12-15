@@ -1,0 +1,288 @@
+package funkin.backend.psych;
+
+#if PSYCH_LUA
+import flixel.FlxG;
+import flixel.FlxSprite;
+import flixel.math.FlxMath;
+import flixel.text.FlxText;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
+import flixel.util.FlxColor;
+import flixel.util.FlxTimer;
+import funkin.backend.scripting.HScript;
+import funkin.backend.scripting.Script;
+import funkin.backend.shaders.FunkinShader;
+import llua.Lua.Lua_helper;
+import llua.State;
+
+using StringTools;
+
+/** Funciones de la API Lua de Psych usadas por los mods (subconjunto). */
+class PsychLuaAPI {
+	static var tweens:Map<String, FlxTween> = [];
+	static var timers:Map<String, FlxTimer> = [];
+	static var texts:Map<String, FlxText> = [];
+
+	public static function clear() {
+		tweens = [];
+		timers = [];
+		texts = [];
+	}
+
+	static inline function obj(tag:String):Dynamic
+		return PsychProps.get(tag);
+
+	static function color(c:String):FlxColor {
+		c = c.trim();
+		if (!c.startsWith("#") && !c.startsWith("0x")) c = "#" + c;
+		var r = FlxColor.fromString(c);
+		return r == null ? FlxColor.WHITE : r;
+	}
+
+	static function ease(name:String):Dynamic {
+		if (name != null) {
+			var n = name.trim().toLowerCase();
+			for (f in Type.getClassFields(FlxEase))
+				if (f.toLowerCase() == n) return Reflect.field(FlxEase, f);
+		}
+		return null;
+	}
+
+	static function tween(tag:String, target:Dynamic, values:Dynamic, time:Float, e:String) {
+		if (tweens.exists(tag)) tweens.get(tag).cancel();
+		if (target == null) return;
+		tweens.set(tag, FlxTween.tween(target, values, time, {
+			ease: ease(e),
+			onComplete: (_) -> {
+				tweens.remove(tag);
+				PsychLuaScript.callAll("onTweenCompleted", [tag]);
+			}
+		}));
+	}
+
+	static function addSprite(tag:String, s:FlxSprite) {
+		var old:Dynamic = PsychProps.objects.get(tag);
+		if (old != null) {
+			PsychProps.game.remove(old, true);
+			old.destroy();
+		}
+		s.antialiasing = true;
+		PsychProps.objects.set(tag, s);
+	}
+
+	static function shaderOf(tag:String):FunkinShader {
+		var o:Dynamic = obj(tag);
+		return o == null ? null : Std.downcast(o.shader, FunkinShader);
+	}
+
+	static function uniform(tag:String, name:String, value:Dynamic) {
+		var s = shaderOf(tag);
+		if (s != null) s.hset(name, value);
+	}
+
+	static function haxeCode(code:String):Dynamic {
+		var script = PsychLuaScript.running;
+		if (script.hs == null) {
+			var h:HScript = cast Script.fromString("", script.fileName + ".hx");
+			h.load();
+			h.set("game", new PsychProps.PsychGame());
+			h.set("getVar", (k:String) -> PsychProps.vars.get(k));
+			h.set("setVar", (k:String, v:Dynamic) -> PsychProps.vars.set(k, v));
+			h.set("ShaderFilter", openfl.filters.ShaderFilter);
+			script.hs = h;
+		}
+		var h = script.hs;
+		h.loadFromString(code);
+		@:privateAccess
+		return h.interp.exprReturn(h.expr);
+	}
+
+	public static function register(l:State) {
+		inline function add(n:String, f:Dynamic) Lua_helper.add_callback(l, n, f);
+		var game = () -> PsychProps.game;
+
+		// propiedades
+		add("getProperty", (p:String) -> PsychProps.get(p));
+		add("setProperty", (p:String, v:Dynamic) -> PsychProps.set(p, v));
+		add("getPropertyFromGroup", (g:String, i:Int, f:String) -> {
+			var o:Dynamic = PsychProps.group(g)[i];
+			if (o == null) return null;
+			for (part in f.split(".")) o = (o is funkin.game.Note) ? PsychProps.noteProp(o, part) : Reflect.getProperty(o, part);
+			return o;
+		});
+		add("setPropertyFromGroup", (g:String, i:Int, f:String, v:Dynamic) -> {
+			var o:Dynamic = PsychProps.group(g)[i];
+			var parts = f.split(".");
+			var last = parts.pop();
+			for (part in parts) if (o != null) o = Reflect.getProperty(o, part);
+			PsychProps.setField(o, last, v);
+		});
+		add("getPropertyFromClass", (c:String, f:String) -> {
+			if (c.endsWith("ClientPrefs")) return f == "downScroll" ? PsychProps.game.downscroll : true;
+			if (c.endsWith("Conductor")) return Reflect.getProperty(funkin.backend.system.Conductor, f);
+			if (f == "SONG.notes") return [{mustHitSection: false}];
+			return null;
+		});
+		add("setPropertyFromClass", (c:String, f:String, v:Dynamic) -> {});
+		add("getObjectOrder", (t:String) -> game().members.indexOf(obj(t)));
+		add("setObjectOrder", (t:String, i:Int) -> {
+			var o:Dynamic = obj(t);
+			if (o == null) return;
+			game().remove(o, true);
+			game().insert(i, o);
+		});
+
+		// sprites
+		add("makeLuaSprite", (tag:String, ?img:String, ?x:Float, ?y:Float) -> {
+			var s = new FlxSprite(x == null ? 0 : x, y == null ? 0 : y);
+			if (img != null && img != "") s.loadGraphic(Paths.image(img));
+			addSprite(tag, s);
+		});
+		add("makeAnimatedLuaSprite", (tag:String, img:String, ?x:Float, ?y:Float) -> {
+			var s = new FlxSprite(x == null ? 0 : x, y == null ? 0 : y);
+			s.frames = Paths.getFrames(img);
+			addSprite(tag, s);
+		});
+		add("makeGraphic", (tag:String, w:Int, h:Int, c:String) -> {
+			var s:FlxSprite = obj(tag);
+			if (s != null) s.makeGraphic(w, h, color(c));
+		});
+		add("loadGraphic", (tag:String, img:String) -> {
+			var s:FlxSprite = obj(tag);
+			if (s != null) s.loadGraphic(Paths.image(img));
+		});
+		add("addAnimationByPrefix", (tag:String, anim:String, prefix:String, ?fps:Float, ?loop:Bool) -> {
+			var s:FlxSprite = obj(tag);
+			if (s == null) return;
+			s.animation.addByPrefix(anim, prefix, fps == null ? 24 : fps, loop != false);
+			if (s.animation.curAnim == null) s.animation.play(anim);
+		});
+		var play = (tag:String, anim:String, ?forced:Bool) -> {
+			var s:Dynamic = obj(tag);
+			if (s == null) return;
+			if (s is funkin.game.Character) s.playAnim(anim, forced == true);
+			else s.animation.play(anim, forced == true);
+		};
+		add("objectPlayAnimation", play);
+		add("playAnim", play);
+		add("addOffset", (tag:String, anim:String, x:Float, y:Float) -> {
+			var s:Dynamic = obj(tag);
+			if (s is funkin.game.Character) s.addOffset(anim, x, y);
+		});
+		add("addLuaSprite", (tag:String, ?front:Bool) -> {
+			var s:Dynamic = obj(tag);
+			if (s != null) PsychProps.insertSprite(s, front == true);
+		});
+		add("removeLuaSprite", (tag:String, ?destroy:Bool) -> {
+			var s:Dynamic = obj(tag);
+			if (s == null) return;
+			game().remove(s, true);
+			if (destroy != false) {
+				s.destroy();
+				PsychProps.objects.remove(tag);
+			}
+		});
+		add("scaleObject", (tag:String, x:Float, y:Float, ?upd:Bool) -> {
+			var s:FlxSprite = obj(tag);
+			if (s == null) return;
+			s.scale.set(x, y);
+			if (upd != false) s.updateHitbox();
+		});
+		add("setScrollFactor", (tag:String, x:Float, y:Float) -> {
+			var s:FlxSprite = obj(tag);
+			if (s != null) s.scrollFactor.set(x, y);
+		});
+		add("setLuaSpriteScrollFactor", (tag:String, x:Float, y:Float) -> {
+			var s:FlxSprite = obj(tag);
+			if (s != null) s.scrollFactor.set(x, y);
+		});
+		add("setObjectCamera", (tag:String, cam:String) -> {
+			var s:FlxSprite = obj(tag);
+			if (s != null) s.cameras = [PsychProps.camera(cam)];
+		});
+		add("setBlendMode", (tag:String, mode:String) -> {
+			var s:FlxSprite = obj(tag);
+			if (s != null) Reflect.setProperty(s, "blend", (cast mode.toLowerCase() : openfl.display.BlendMode));
+		});
+		add("precacheImage", (k:String) -> { Paths.image(k); });
+		add("getColorFromHex", (c:String) -> (color(c) : Int));
+
+		// textos
+		add("makeLuaText", (tag:String, text:String, w:Float, x:Float, y:Float) -> {
+			var t = new FlxText(x, y, w, text, 16);
+			t.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+			t.cameras = [game().camHUD];
+			addSprite(tag, t);
+			texts.set(tag, t);
+		});
+		add("addLuaText", (tag:String) -> if (texts.exists(tag)) game().add(texts.get(tag)));
+		add("setTextString", (tag:String, v:String) -> if (texts.exists(tag)) texts.get(tag).text = v);
+		add("setTextSize", (tag:String, v:Int) -> if (texts.exists(tag)) texts.get(tag).size = v);
+		add("setTextFont", (tag:String, v:String) -> if (texts.exists(tag)) texts.get(tag).font = Paths.getPath('fonts/$v'));
+		add("setTextColor", (tag:String, v:String) -> if (texts.exists(tag)) texts.get(tag).color = color(v));
+		add("setTextBorder", (tag:String, size:Float, c:String) -> {
+			var t = texts.get(tag);
+			if (t == null) return;
+			t.borderSize = size;
+			t.borderColor = color(c);
+		});
+		add("setTextAlignment", (tag:String, v:String) -> if (texts.exists(tag)) texts.get(tag).alignment = v);
+
+		// tweens y timers
+		add("doTweenX", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, obj(o), {x: v}, d, e));
+		add("doTweenY", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, obj(o), {y: v}, d, e));
+		add("doTweenAlpha", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, obj(o), {alpha: v}, d, e));
+		add("doTweenAngle", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, obj(o), {angle: v}, d, e));
+		add("doTweenZoom", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.camera(o), {zoom: v}, d, e));
+		add("doTweenColor", (t:String, o:String, c:String, d:Float, ?e:String) -> {
+			var s:FlxSprite = obj(o);
+			if (s != null) FlxTween.color(s, d, s.color, color(c), {ease: ease(e), onComplete: (_) -> PsychLuaScript.callAll("onTweenCompleted", [t])});
+		});
+		add("noteTweenY", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {y: v}, d, e));
+		add("noteTweenAlpha", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {alpha: v}, d, e));
+		add("cancelTween", (t:String) -> if (tweens.exists(t)) tweens.get(t).cancel());
+		add("runTimer", (tag:String, ?time:Float, ?loops:Int) -> {
+			if (timers.exists(tag)) timers.get(tag).cancel();
+			timers.set(tag, new FlxTimer().start(time == null ? 1 : time,
+				(tmr) -> PsychLuaScript.callAll("onTimerCompleted", [tag, tmr.elapsedLoops, tmr.loopsLeft]), loops == null ? 1 : loops));
+		});
+		add("cancelTimer", (t:String) -> if (timers.exists(t)) timers.get(t).cancel());
+
+		// shaders
+		add("initLuaShader", (n:String, ?v:Int) -> true);
+		add("setSpriteShader", (tag:String, n:String) -> {
+			var s:FlxSprite = obj(tag);
+			if (s != null) s.shader = new FunkinShader(openfl.utils.Assets.getText(Paths.fragShader(n)));
+		});
+		add("removeSpriteShader", (tag:String) -> {
+			var s:FlxSprite = obj(tag);
+			if (s != null) s.shader = null;
+		});
+		add("setShaderFloat", (t:String, n:String, v:Float) -> uniform(t, n, v));
+		add("setShaderInt", (t:String, n:String, v:Int) -> uniform(t, n, v));
+
+		// varios
+		add("getRandomInt", (a:Int, b:Int) -> FlxG.random.int(a, b));
+		add("getRandomFloat", (a:Float, b:Float) -> FlxG.random.float(a, b));
+		add("getRandomBool", (?c:Float) -> FlxG.random.bool(c == null ? 50 : c));
+		add("playSound", (n:String, ?v:Float) -> { FlxG.sound.play(Paths.sound(n), v == null ? 1 : v); });
+		add("getSongPosition", () -> funkin.backend.system.Conductor.songPosition);
+		add("keyboardJustPressed", (k:String) -> Reflect.getProperty(FlxG.keys.justPressed, k.toUpperCase()));
+		add("keyboardPressed", (k:String) -> Reflect.getProperty(FlxG.keys.pressed, k.toUpperCase()));
+		add("keyboardReleased", (k:String) -> Reflect.getProperty(FlxG.keys.justReleased, k.toUpperCase()));
+		add("keyPressed", (k:String) -> false);
+		add("cameraShake", (c:String, i:Float, d:Float) -> PsychProps.camera(c).shake(i, d));
+		add("cameraFlash", (c:String, col:String, d:Float, ?force:Bool) -> PsychProps.camera(c).flash(color(col), d, null, force == true));
+		add("triggerEvent", (n:String, ?a:String, ?b:String) -> {
+			PsychProps.game.executeEvent({name: "Psych Event", time: funkin.backend.system.Conductor.songPosition, params: [n, a, b]});
+		});
+		add("setOnLuas", (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v));
+		add("callOnLuas", (f:String, ?a:Array<Dynamic>) -> PsychLuaScript.callAll(f, a));
+		add("debugPrint", (?a:Dynamic, ?b:Dynamic, ?c:Dynamic) -> Logs.trace('[Lua] $a ${b == null ? "" : b} ${c == null ? "" : c}'));
+		add("close", () -> { PsychLuaScript.running.active = false; });
+		add("endSong", () -> PsychProps.game.endSong());
+		add("addHaxeLibrary", (n:String, ?pack:String) -> {});
+		add("runHaxeCode", (code:String) -> haxeCode(code));
+	}
+}
+#end

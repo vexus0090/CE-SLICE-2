@@ -125,7 +125,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		__autoInterval = autoInterval;
 
 		// personajes V-Slice: se voltean como en V-Slice (BF = !flipX del json, GF/Dad = flipX), sin intercambiar animaciones ni espejar offsets
-		__vs = xml != null && xml.x.get("vslice") == "true";
+		__vs = xml != null && (xml.x.get("vslice") == "true" || xml.x.get("psych") == "true"); // Psych voltea igual que V-Slice
 		if (__vs) {
 			var dataFlip:Bool = flipX;
 			__vsDataFlip = dataFlip;

@@ -1,0 +1,179 @@
+package funkin.backend.psych;
+
+#if PSYCH_LUA
+import flixel.FlxBasic;
+import flixel.FlxCamera;
+import flixel.FlxG;
+import funkin.game.Note;
+import funkin.game.PlayState;
+import hscript.IHScriptCustomBehaviour;
+
+using StringTools;
+
+/** Traduce los nombres de propiedades de Psych a los objetos de Codename. */
+class PsychProps {
+	public static var objects:Map<String, Dynamic> = [];
+	public static var vars:Map<String, Dynamic> = [];
+	public static var camOther:FlxCamera;
+
+	public static var game(get, never):PlayState;
+	static inline function get_game() return PlayState.instance;
+
+	public static function reset() {
+		objects = [];
+		vars = [];
+		FlxG.cameras.add(camOther = new FlxCamera(), false);
+		camOther.bgColor = 0;
+	}
+
+	public static function group(name:String):Array<Dynamic> {
+		return switch (name) {
+			case "opponentStrums": cast game.strumLines.members[0].members;
+			case "playerStrums": cast game.strumLines.members[1].members;
+			case "strumLineNotes": (cast game.strumLines.members[0].members : Array<Dynamic>).concat(cast game.strumLines.members[1].members);
+			case "notes" | "unspawnNotes":
+				var all:Array<Dynamic> = [];
+				for (s in game.strumLines.members) s.notes.forEach((n:Note) -> all.push(n));
+				all;
+			default:
+				var o:Dynamic = object(name);
+				o == null ? [] : ((o is Array) ? o : o.members);
+		}
+	}
+
+	/** Objeto raiz a partir de su nombre en Psych. */
+	public static function object(name:String):Dynamic {
+		if (objects.exists(name)) return objects.get(name);
+		if (vars.exists(name)) return vars.get(name);
+		var g = game;
+		return switch (name) {
+			case "dad": g.strumLines.members[0].characters[0];
+			case "boyfriend": g.strumLines.members[1].characters[0];
+			case "gf": g.strumLines.members[2] != null ? g.strumLines.members[2].characters[0] : null;
+			case "camOther": camOther;
+			case "camGame": FlxG.camera;
+			case "camFollowPos": FlxG.camera.scroll;
+			case "timeBar": null;
+			default: Reflect.getProperty(g, name);
+		}
+	}
+
+	public static function noteProp(n:Note, field:String):Dynamic {
+		return switch (field) {
+			case "noteData": n.strumID;
+			case "ignoreNote": n.avoid;
+			case "noteType": n.noteType == null ? "" : n.noteType;
+			default: n.extra.exists(field) ? n.extra.get(field) : Reflect.getProperty(n, field);
+		}
+	}
+
+	static function step(o:Dynamic, part:String):Dynamic {
+		if (o == null) return null;
+		var i = part.indexOf("[");
+		if (i >= 0) {
+			var arr:Dynamic = step(o, part.substr(0, i));
+			return arr == null ? null : arr[Std.parseInt(part.substr(i + 1))];
+		}
+		if (o is Note) return noteProp(o, part);
+		return Reflect.getProperty(o, part);
+	}
+
+	public static function get(path:String):Dynamic {
+		var parts = path.split(".");
+		switch (parts[0]) {
+			// propiedades de Psych sin equivalente directo
+			case "cameraSpeed" | "isCameraOnForcedPos": if (parts.length == 1) return vars.get(parts[0]);
+			case "cpuControlled": return game.strumLines.members[1].cpu;
+		}
+		var o:Dynamic = object(parts[0].split("[")[0]);
+		if (parts[0].indexOf("[") >= 0) o = o == null ? null : o[Std.parseInt(parts[0].split("[")[1])];
+		for (i in 1...parts.length) o = step(o, parts[i]);
+		return o;
+	}
+
+	public static function set(path:String, value:Dynamic) {
+		var i = path.lastIndexOf(".");
+		if (i < 0) {
+			switch (path) {
+				case "cameraSpeed":
+					vars.set(path, value);
+					FlxG.camera.followLerp = 0.04 * (value : Float);
+				case "isCameraOnForcedPos": vars.set(path, value);
+				case "cpuControlled": game.strumLines.members[1].cpu = value;
+				default:
+					if (objects.exists(path) || vars.exists(path)) vars.set(path, value);
+					else Reflect.setProperty(game, path, value);
+			}
+			return;
+		}
+		setField(get(path.substr(0, i)), path.substr(i + 1), value);
+	}
+
+	public static function setField(o:Dynamic, field:String, value:Dynamic) {
+		if (o == null) return;
+		if (field == "color" && (value is String)) value = flixel.util.FlxColor.fromString(value);
+		if (o is Note) {
+			var n:Note = o;
+			switch (field) {
+				case "ignoreNote": n.avoid = value == true || value == "true";
+				case "texture":
+					n.extra.set(field, value);
+					var angle = n.angle;
+					n.frames = Paths.getFrames(value);
+					var c = ["purple", "blue", "green", "red"][n.strumID % 4];
+					n.animation.addByPrefix("scroll", c + "0");
+					n.animation.addByPrefix("hold", c + " hold piece");
+					n.animation.addByPrefix("holdend", c + " hold end");
+					n.animation.play(n.isSustainNote ? (n.nextSustain == null ? "holdend" : "hold") : "scroll");
+					n.angle = angle;
+				default:
+					if (Reflect.getProperty(n, field) != null) Reflect.setProperty(n, field, value);
+					else n.extra.set(field, value);
+			}
+			return;
+		}
+		Reflect.setProperty(o, field, value);
+	}
+
+	public static function camera(name:String):FlxCamera {
+		return switch (name == null ? "" : name.toLowerCase()) {
+			case "camhud" | "hud": game.camHUD;
+			case "camother" | "other": camOther;
+			default: FlxG.camera;
+		}
+	}
+
+	public static function insertSprite(o:FlxBasic, front:Bool) {
+		if (front) { game.add(o); return; }
+		var min = game.members.length;
+		for (s in game.strumLines.members) for (c in s.characters) {
+			var i = game.members.indexOf(c);
+			if (i >= 0 && i < min) min = i;
+		}
+		game.insert(min, o);
+	}
+}
+
+/** El `game` que ven los runHaxeCode de Psych. */
+class PsychGame implements IHScriptCustomBehaviour {
+	public function new() {}
+
+	public function hget(name:String):Dynamic {
+		return switch (name) {
+			case "getLuaObject": (tag:String, ?a:Bool) -> PsychProps.objects.get(tag);
+			case "callOnLuas": (f:String, ?args:Array<Dynamic>) -> PsychLuaScript.callAll(f, args);
+			case "setOnLuas": (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v);
+			case "camOther": PsychProps.camOther;
+			case "add": (o:FlxBasic) -> PlayState.instance.add(o);
+			case "remove": (o:FlxBasic) -> PlayState.instance.remove(o, true);
+			case "insert": (i:Int, o:FlxBasic) -> PlayState.instance.insert(i, o);
+			default: PsychProps.object(name);
+		}
+	}
+
+	public function hset(name:String, val:Dynamic):Dynamic {
+		PsychProps.set(name, val);
+		return val;
+	}
+}
+#end

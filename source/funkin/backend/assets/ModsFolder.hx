@@ -4,6 +4,8 @@ import flixel.util.FlxSignal.FlxTypedSignal;
 import funkin.backend.system.MainState;
 import funkin.backend.vslice.VSliceFolderLibrary;
 import funkin.backend.vslice.VSliceMod;
+import funkin.backend.psych.PsychFolderLibrary;
+import funkin.backend.psych.PsychMod;
 import funkin.backend.utils.CoolUtil;
 import haxe.ds.StringMap;
 import haxe.io.Path;
@@ -68,6 +70,7 @@ class ModsFolder {
 		Options.lastLoadedMod = currentModFolder = mod;
 		funkin.backend.system.modules.AntiCrash.reset();
 		funkin.backend.vslice.VSliceFolderLibrary.anyLoaded = false;
+		#if MOD_SUPPORT funkin.backend.psych.PsychFolderLibrary.anyLoaded = false; #end
 		reloadMods();
 		#if mobile
 		// un mod de V-Slice siempre usa los controles de VSliceMobile.hx (el script)
@@ -112,6 +115,7 @@ class ModsFolder {
 			}
 			return loadLibraryFromZip('$path'.toLowerCase(), '$path.$ext', force, modName);
 		}
+		if (PsychMod.isPsychFolder(path)) return prepareModLibrary('$path'.toLowerCase(), new PsychFolderLibrary(path, '$path'.toLowerCase(), modName), force, MODS);
 		if (VSliceMod.isVSliceFolder(path)) return loadVSliceLibrary('$path'.toLowerCase(), path, force, modName);
 		return loadLibraryFromFolder('$path'.toLowerCase(), '$path', force, modName);
 

@@ -887,6 +887,7 @@ class PlayState extends MusicBeatState
 		scripts.set("SONG", SONG);
 		#if MOD_SUPPORT
 		funkin.backend.vslice.VSliceScript.attach(this);
+		funkin.backend.psych.PsychScripts.attach(this);
 		#end
 		#if mobile
 		if (Options.controlStyle == "V-Slice" || funkin.backend.vslice.VSliceFolderLibrary.anyLoaded) {

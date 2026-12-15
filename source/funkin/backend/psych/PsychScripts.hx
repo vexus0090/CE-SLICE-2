@@ -1,0 +1,37 @@
+package funkin.backend.psych;
+
+import funkin.game.PlayState;
+
+using StringTools;
+
+/** Carga los .lua del mod dentro de PlayState (solo en mods de Psych). */
+class PsychScripts {
+	public static function attach(game:PlayState) {
+		#if MOD_SUPPORT
+		if (!PsychFolderLibrary.anyLoaded) return;
+		#if PSYCH_LUA
+		PsychLuaScript.all = [];
+		PsychLuaAPI.clear();
+		PsychProps.reset();
+
+		var song = PlayState.SONG.meta.name;
+		var paths:Array<String> = [];
+		for (folder in ["scripts", 'data/$song', "custom_events"])
+			for (f in Paths.getFolderContent(folder, true, BOTH))
+				if (f.toLowerCase().endsWith(".lua")) paths.push(f);
+		paths.push(Paths.file('stages/${PlayState.SONG.stage}.lua'));
+		for (type in PlayState.SONG.noteTypes) paths.push(Paths.file('custom_notetypes/$type.lua'));
+
+		for (p in paths) {
+			var full = p.startsWith("assets/") ? p : Paths.file(p);
+			if (!openfl.utils.Assets.exists(full)) continue;
+			var s = new PsychLuaScript(full);
+			game.scripts.add(s);
+		}
+		game.scripts.add(new PsychBuiltinEvents());
+		#else
+		Logs.warn("[Psych] compilado sin PSYCH_LUA: los .lua no se ejecutan");
+		#end
+		#end
+	}
+}

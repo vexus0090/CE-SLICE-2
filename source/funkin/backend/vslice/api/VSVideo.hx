@@ -21,6 +21,39 @@ class VSVideoSprite extends hxvlc.flixel.FlxVideoSprite {
 		bitmap.onEncounteredError.add(function(e:String) { __err = true; Logs.error('[V-Slice] video: error ' + e); });
 	}
 
+	/** Busca el video por nombre (sin importar carpeta, mayusculas ni extension de video) dentro del mod y de mods/. */
+	static function findVideo(virt:String):String {
+		var base = haxe.io.Path.withoutDirectory(virt);
+		var want = haxe.io.Path.withoutExtension(base).toLowerCase();
+		var exts = ["mp4", "webm", "mov", "mkv", "avi", "m4v", "ogv"];
+		var roots:Array<String> = [];
+		try {
+			var mp = funkin.backend.assets.ModsFolder.modsPath;
+			var cur = funkin.backend.assets.ModsFolder.currentModFolder;
+			if (cur != null) roots.push(mp + cur);
+			roots.push(mp);
+		} catch (e) {}
+		var left = [4000];
+		function walk(dir:String, depth:Int):String {
+			if (depth > 5 || left[0] <= 0) return null;
+			var list:Array<String> = null;
+			try list = sys.FileSystem.readDirectory(dir) catch (e) { return null; }
+			var subs:Array<String> = [];
+			for (n in list) {
+				left[0]--;
+				var full = dir + "/" + n;
+				var isDir = false;
+				try isDir = sys.FileSystem.isDirectory(full) catch (e) {}
+				if (isDir) { subs.push(full); continue; }
+				if (exts.indexOf(haxe.io.Path.extension(n).toLowerCase()) >= 0 && haxe.io.Path.withoutExtension(n).toLowerCase() == want) return full;
+			}
+			for (d in subs) { var r = walk(d, depth + 1); if (r != null) return r; }
+			return null;
+		}
+		for (r in roots) { var f = walk(r, 0); if (f != null) return f; }
+		return null;
+	}
+
 	public override function load(location:hxvlc.openfl.Location, ?options:Array<String>):Bool {
 		var ok = false;
 		// Los scripts pasan la ruta "virtual" del juego (assets/videos/x.mp4); VLC necesita la ruta real del archivo.
@@ -33,7 +66,11 @@ class VSVideoSprite extends hxvlc.flixel.FlxVideoSprite {
 					try rp = openfl.utils.Assets.getPath(s) catch (e) {}
 					if (rp == null || !sys.FileSystem.exists(rp)) { try rp = Paths.assetsTree.getPath(s) catch (e) {} }
 					if (rp != null && sys.FileSystem.exists(rp)) { Logs.trace('[V-Slice] video: ruta real ' + rp, VERBOSE); loc = rp; }
-					else Logs.warn('[V-Slice] video: no encontre el archivo ' + s);
+					else {
+						var found = findVideo(s);
+						if (found != null) { Logs.trace('[V-Slice] video: encontrado por busqueda ' + found, VERBOSE); loc = found; }
+						else Logs.warn('[V-Slice] video: no encontre el archivo ' + s + ' (ni por nombre en la carpeta del mod)');
+					}
 				}
 			}
 		} catch (e) {}

@@ -1,0 +1,135 @@
+package funkin.backend.psych;
+
+#if PSYCH_LUA
+import funkin.backend.scripting.Script;
+import funkin.backend.system.Conductor;
+import funkin.game.PlayState;
+import llua.Convert;
+import llua.Lua;
+import llua.LuaL;
+import llua.State;
+
+/** Un script .lua de Psych dentro del ScriptPack de Codename: traduce los callbacks. */
+class PsychLuaScript extends Script {
+	public static var all:Array<PsychLuaScript> = [];
+	/** Script que esta ejecutando Lua en este momento. */
+	public static var running:PsychLuaScript;
+
+	var lua:State;
+	public var hs:funkin.backend.scripting.HScript;
+
+	public static function callAll(f:String, ?args:Array<Dynamic>)
+		for (s in all.copy()) s.lcall(f, args);
+
+	public static function setAll(k:String, v:Dynamic)
+		for (s in all) s.setVar(k, v);
+
+	public override function onCreate(path:String) {}
+
+	public function setVar(k:String, v:Dynamic) {
+		if (lua == null) return;
+		Convert.toLua(lua, v);
+		Lua.setglobal(lua, k);
+	}
+
+	public override function onLoad() {
+		PsychCallbacks.init();
+		lua = LuaL.newstate();
+		LuaL.openlibs(lua);
+		all.push(this);
+		var old = running;
+		running = this;
+		PsychLuaAPI.register(lua);
+		setVar("Function_Stop", "##FUNCTION_STOP");
+		setVar("Function_Continue", "##FUNCTION_CONTINUE");
+		setVar("screenWidth", flixel.FlxG.width);
+		setVar("screenHeight", flixel.FlxG.height);
+		setVar("playbackRate", 1);
+		setVar("songName", PlayState.SONG.meta.name);
+		refresh();
+		if (LuaL.dostring(lua, openfl.utils.Assets.getText(rawPath)) != 0) luaError("cargar");
+		running = old;
+	}
+
+	function refresh() {
+		setVar("curBeat", Conductor.curBeat);
+		setVar("curStep", Conductor.curStep);
+		setVar("crochet", Conductor.crochet);
+		setVar("stepCrochet", Conductor.stepCrochet);
+		setVar("curBpm", Conductor.bpm);
+		if (PlayState.instance != null && PlayState.instance.camHUD != null)
+			setVar("downscroll", PlayState.instance.downscroll);
+	}
+
+	function luaError(where:String) {
+		Logs.warn('[Psych Lua] $fileName ($where): ${Lua.tostring(lua, -1)}');
+		Lua.pop(lua, 1);
+	}
+
+	public function lcall(f:String, ?args:Array<Dynamic>) {
+		if (lua == null || !active) return;
+		Lua.getglobal(lua, f);
+		if (Lua.type(lua, -1) != Lua.LUA_TFUNCTION) {
+			Lua.pop(lua, 1);
+			return;
+		}
+		Lua.pop(lua, 1);
+		var old = running;
+		running = this;
+		refresh();
+		Lua.getglobal(lua, f);
+		if (args != null) for (a in args) Convert.toLua(lua, a);
+		if (Lua.pcall(lua, args == null ? 0 : args.length, 0, 0) != 0) luaError(f);
+		running = old;
+	}
+
+	/** Codename llama con sus nombres; aqui se convierten a los de Psych. */
+	override function onCall(func:String, p:Array<Dynamic>):Dynamic {
+		var e:Dynamic = p != null && p.length > 0 ? p[0] : null;
+		switch (func) {
+			case "create": lcall("onCreate");
+			case "postCreate": lcall("onCreatePost");
+			case "update": lcall("onUpdate", [e]);
+			case "postUpdate": lcall("onUpdatePost", [e]);
+			case "beatHit": lcall("onBeatHit");
+			case "stepHit": lcall("onStepHit");
+			case "onStartCountdown": lcall("onStartCountdown");
+			case "onCountdown": lcall("onCountdownTick", [e.swagCounter]);
+			case "onSongStart": lcall("onSongStart");
+			case "onSongEnd": lcall("onEndSong");
+			case "onGamePause": lcall("onPause");
+			case "onSubstateClose": lcall("onResume");
+			case "onGameOver": lcall("onGameOverStart");
+			case "onEvent":
+				var name:String = e.event.name;
+				var params:Array<Dynamic> = e.event.params;
+				if (name == "Psych Event")
+					lcall("onEvent", [params[0], params[1] == null ? "" : params[1], params[2] == null ? "" : params[2]]);
+				else if (name == "Camera Movement") {
+					var t = params[0] == 1 ? "boyfriend" : "dad";
+					setVar("mustHitSection", params[0] == 1);
+					lcall("onMoveCamera", [t]);
+				}
+			case "onPlayerHit" | "onDadHit":
+				var n:funkin.game.Note = e.note;
+				lcall(func == "onPlayerHit" ? "goodNoteHit" : "opponentNoteHit",
+					[PsychProps.group("notes").indexOf(n), n.strumID, n.noteType == null ? "" : n.noteType, n.isSustainNote]);
+			case "onPlayerMiss":
+				var n:funkin.game.Note = e.note;
+				if (n == null) lcall("noteMissPress", [e.direction]);
+				else lcall("noteMiss", [PsychProps.group("notes").indexOf(n), n.strumID, n.noteType == null ? "" : n.noteType, n.isSustainNote]);
+			case "destroy": lcall("onDestroy");
+		}
+		return null;
+	}
+
+	public override function destroy() {
+		super.destroy();
+		all.remove(this);
+		if (lua != null) Lua.close(lua);
+		lua = null;
+		if (hs != null) hs.destroy();
+		hs = null;
+	}
+}
+#end
