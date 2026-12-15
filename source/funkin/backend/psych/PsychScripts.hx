@@ -17,9 +17,21 @@ class PsychScripts {
 
 		var song = PlayState.SONG.meta.name;
 		var paths:Array<String> = [];
+		var used:Map<String, Bool> = [];
+		try {
+			for (e in PlayState.SONG.events) {
+				used.set(e.name.toLowerCase(), true);
+				if (e.name == "Psych Event" && e.params != null && e.params[0] != null)
+					used.set(Std.string(e.params[0]).toLowerCase(), true);
+			}
+		} catch (e) {}
 		for (folder in ["scripts", 'data/$song', "custom_events"])
 			for (f in Paths.getFolderContent(folder, true))
-				if (f.toLowerCase().endsWith(".lua")) paths.push(f);
+				if (f.toLowerCase().endsWith(".lua")) {
+					var base = f.substr(f.lastIndexOf("/") + 1);
+					base = base.substr(0, base.length - 4).toLowerCase();
+					if (folder != "custom_events" || used.exists(base)) paths.push(f);
+				}
 		paths.push(Paths.file('stages/${PlayState.SONG.stage}.lua'));
 		for (type in PlayState.SONG.noteTypes) paths.push(Paths.file('custom_notetypes/$type.lua'));
 

@@ -33,9 +33,12 @@ class PsychLuaScript extends Script {
 	}
 
 	public override function onLoad() {
-		PsychCallbacks.init();
+		Logs.warn("[Psych] 1 newstate: " + fileName);
 		lua = LuaL.newstate();
+		Logs.warn("[Psych] 2 openlibs");
 		LuaL.openlibs(lua);
+		Logs.warn("[Psych] 3 init_callbacks");
+		Lua.init_callbacks(lua); // puente oficial de linc_luajit
 		LuaL.dostring(lua, "if jit then jit.off() end"); // el JIT rompe los callbacks en Android ARM64
 		Logs.warn("[Psych] lua listo: " + fileName);
 		all.push(this);
