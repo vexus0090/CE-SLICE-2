@@ -72,7 +72,9 @@ class PsychLuaAPI {
 
 	static function shaderOf(tag:String):FunkinShader {
 		var o:Dynamic = obj(tag);
-		return o == null ? null : Std.downcast(o.shader, FunkinShader);
+		if (o == null) return null;
+		var sh:Dynamic = o.shader;
+		return (sh is FunkinShader) ? cast sh : null;
 	}
 
 	static function uniform(tag:String, name:String, value:Dynamic) {
@@ -104,28 +106,28 @@ class PsychLuaAPI {
 		// propiedades
 		add("getProperty", (p:String) -> PsychProps.get(p));
 		add("setProperty", (p:String, v:Dynamic) -> PsychProps.set(p, v));
-		add("getPropertyFromGroup", (g:String, i:Int, f:String) -> {
+		add("getPropertyFromGroup", function(g:String, i:Int, f:String):Dynamic {
 			var o:Dynamic = PsychProps.group(g)[i];
 			if (o == null) return null;
 			for (part in f.split(".")) o = (o is funkin.game.Note) ? PsychProps.noteProp(o, part) : Reflect.getProperty(o, part);
 			return o;
 		});
-		add("setPropertyFromGroup", (g:String, i:Int, f:String, v:Dynamic) -> {
+		add("setPropertyFromGroup", function(g:String, i:Int, f:String, v:Dynamic) {
 			var o:Dynamic = PsychProps.group(g)[i];
 			var parts = f.split(".");
 			var last = parts.pop();
 			for (part in parts) if (o != null) o = Reflect.getProperty(o, part);
 			PsychProps.setField(o, last, v);
 		});
-		add("getPropertyFromClass", (c:String, f:String) -> {
+		add("getPropertyFromClass", function(c:String, f:String):Dynamic {
 			if (c.endsWith("ClientPrefs")) return f == "downScroll" ? PsychProps.game.downscroll : true;
 			if (c.endsWith("Conductor")) return Reflect.getProperty(funkin.backend.system.Conductor, f);
 			if (f == "SONG.notes") return [{mustHitSection: false}];
 			return null;
 		});
-		add("setPropertyFromClass", (c:String, f:String, v:Dynamic) -> {});
+		add("setPropertyFromClass", function(c:String, f:String, v:Dynamic) {});
 		add("getObjectOrder", (t:String) -> game().members.indexOf(obj(t)));
-		add("setObjectOrder", (t:String, i:Int) -> {
+		add("setObjectOrder", function(t:String, i:Int) {
 			var o:Dynamic = obj(t);
 			if (o == null) return;
 			game().remove(o, true);
@@ -133,31 +135,31 @@ class PsychLuaAPI {
 		});
 
 		// sprites
-		add("makeLuaSprite", (tag:String, ?img:String, ?x:Float, ?y:Float) -> {
+		add("makeLuaSprite", function(tag:String, ?img:String, ?x:Float, ?y:Float) {
 			var s = new FlxSprite(x == null ? 0 : x, y == null ? 0 : y);
 			if (img != null && img != "") s.loadGraphic(Paths.image(img));
 			addSprite(tag, s);
 		});
-		add("makeAnimatedLuaSprite", (tag:String, img:String, ?x:Float, ?y:Float) -> {
+		add("makeAnimatedLuaSprite", function(tag:String, img:String, ?x:Float, ?y:Float) {
 			var s = new FlxSprite(x == null ? 0 : x, y == null ? 0 : y);
 			s.frames = Paths.getFrames(img);
 			addSprite(tag, s);
 		});
-		add("makeGraphic", (tag:String, w:Int, h:Int, c:String) -> {
+		add("makeGraphic", function(tag:String, w:Int, h:Int, c:String) {
 			var s:FlxSprite = obj(tag);
 			if (s != null) s.makeGraphic(w, h, color(c));
 		});
-		add("loadGraphic", (tag:String, img:String) -> {
+		add("loadGraphic", function(tag:String, img:String) {
 			var s:FlxSprite = obj(tag);
 			if (s != null) s.loadGraphic(Paths.image(img));
 		});
-		add("addAnimationByPrefix", (tag:String, anim:String, prefix:String, ?fps:Float, ?loop:Bool) -> {
+		add("addAnimationByPrefix", function(tag:String, anim:String, prefix:String, ?fps:Float, ?loop:Bool) {
 			var s:FlxSprite = obj(tag);
 			if (s == null) return;
 			s.animation.addByPrefix(anim, prefix, fps == null ? 24 : fps, loop != false);
 			if (s.animation.curAnim == null) s.animation.play(anim);
 		});
-		var play = (tag:String, anim:String, ?forced:Bool) -> {
+		var play = function(tag:String, anim:String, ?forced:Bool) {
 			var s:Dynamic = obj(tag);
 			if (s == null) return;
 			if (s is funkin.game.Character) s.playAnim(anim, forced == true);
@@ -165,15 +167,15 @@ class PsychLuaAPI {
 		};
 		add("objectPlayAnimation", play);
 		add("playAnim", play);
-		add("addOffset", (tag:String, anim:String, x:Float, y:Float) -> {
+		add("addOffset", function(tag:String, anim:String, x:Float, y:Float) {
 			var s:Dynamic = obj(tag);
 			if (s is funkin.game.Character) s.addOffset(anim, x, y);
 		});
-		add("addLuaSprite", (tag:String, ?front:Bool) -> {
+		add("addLuaSprite", function(tag:String, ?front:Bool) {
 			var s:Dynamic = obj(tag);
 			if (s != null) PsychProps.insertSprite(s, front == true);
 		});
-		add("removeLuaSprite", (tag:String, ?destroy:Bool) -> {
+		add("removeLuaSprite", function(tag:String, ?destroy:Bool) {
 			var s:Dynamic = obj(tag);
 			if (s == null) return;
 			game().remove(s, true);
@@ -182,51 +184,51 @@ class PsychLuaAPI {
 				PsychProps.objects.remove(tag);
 			}
 		});
-		add("scaleObject", (tag:String, x:Float, y:Float, ?upd:Bool) -> {
+		add("scaleObject", function(tag:String, x:Float, y:Float, ?upd:Bool) {
 			var s:FlxSprite = obj(tag);
 			if (s == null) return;
 			s.scale.set(x, y);
 			if (upd != false) s.updateHitbox();
 		});
-		add("setScrollFactor", (tag:String, x:Float, y:Float) -> {
+		add("setScrollFactor", function(tag:String, x:Float, y:Float) {
 			var s:FlxSprite = obj(tag);
 			if (s != null) s.scrollFactor.set(x, y);
 		});
-		add("setLuaSpriteScrollFactor", (tag:String, x:Float, y:Float) -> {
+		add("setLuaSpriteScrollFactor", function(tag:String, x:Float, y:Float) {
 			var s:FlxSprite = obj(tag);
 			if (s != null) s.scrollFactor.set(x, y);
 		});
-		add("setObjectCamera", (tag:String, cam:String) -> {
+		add("setObjectCamera", function(tag:String, cam:String) {
 			var s:FlxSprite = obj(tag);
 			if (s != null) s.cameras = [PsychProps.camera(cam)];
 		});
-		add("setBlendMode", (tag:String, mode:String) -> {
+		add("setBlendMode", function(tag:String, mode:String) {
 			var s:FlxSprite = obj(tag);
-			if (s != null) Reflect.setProperty(s, "blend", (cast mode.toLowerCase() : openfl.display.BlendMode));
+			if (s != null) s.blend = (mode.toLowerCase() : openfl.display.BlendMode);
 		});
-		add("precacheImage", (k:String) -> { Paths.image(k); });
+		add("precacheImage", function(k:String) { Paths.image(k); });
 		add("getColorFromHex", (c:String) -> (color(c) : Int));
 
 		// textos
-		add("makeLuaText", (tag:String, text:String, w:Float, x:Float, y:Float) -> {
+		add("makeLuaText", function(tag:String, text:String, w:Float, x:Float, y:Float) {
 			var t = new FlxText(x, y, w, text, 16);
 			t.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
 			t.cameras = [game().camHUD];
 			addSprite(tag, t);
 			texts.set(tag, t);
 		});
-		add("addLuaText", (tag:String) -> if (texts.exists(tag)) game().add(texts.get(tag)));
-		add("setTextString", (tag:String, v:String) -> if (texts.exists(tag)) texts.get(tag).text = v);
-		add("setTextSize", (tag:String, v:Int) -> if (texts.exists(tag)) texts.get(tag).size = v);
-		add("setTextFont", (tag:String, v:String) -> if (texts.exists(tag)) texts.get(tag).font = Paths.getPath('fonts/$v'));
-		add("setTextColor", (tag:String, v:String) -> if (texts.exists(tag)) texts.get(tag).color = color(v));
-		add("setTextBorder", (tag:String, size:Float, c:String) -> {
+		add("addLuaText", function(tag:String) { if (texts.exists(tag)) game().add(texts.get(tag)); });
+		add("setTextString", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).text = v; });
+		add("setTextSize", function(tag:String, v:Int) { if (texts.exists(tag)) texts.get(tag).size = v; });
+		add("setTextFont", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).font = Paths.getPath('fonts/$v'); });
+		add("setTextColor", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).color = color(v); });
+		add("setTextBorder", function(tag:String, size:Float, c:String) {
 			var t = texts.get(tag);
 			if (t == null) return;
 			t.borderSize = size;
 			t.borderColor = color(c);
 		});
-		add("setTextAlignment", (tag:String, v:String) -> if (texts.exists(tag)) texts.get(tag).alignment = v);
+		add("setTextAlignment", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).alignment = cast v; });
 
 		// tweens y timers
 		add("doTweenX", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, obj(o), {x: v}, d, e));
@@ -234,27 +236,27 @@ class PsychLuaAPI {
 		add("doTweenAlpha", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, obj(o), {alpha: v}, d, e));
 		add("doTweenAngle", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, obj(o), {angle: v}, d, e));
 		add("doTweenZoom", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.camera(o), {zoom: v}, d, e));
-		add("doTweenColor", (t:String, o:String, c:String, d:Float, ?e:String) -> {
+		add("doTweenColor", function(t:String, o:String, c:String, d:Float, ?e:String) {
 			var s:FlxSprite = obj(o);
 			if (s != null) FlxTween.color(s, d, s.color, color(c), {ease: ease(e), onComplete: (_) -> PsychLuaScript.callAll("onTweenCompleted", [t])});
 		});
 		add("noteTweenY", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {y: v}, d, e));
 		add("noteTweenAlpha", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {alpha: v}, d, e));
-		add("cancelTween", (t:String) -> if (tweens.exists(t)) tweens.get(t).cancel());
-		add("runTimer", (tag:String, ?time:Float, ?loops:Int) -> {
+		add("cancelTween", function(t:String) { if (tweens.exists(t)) tweens.get(t).cancel(); });
+		add("runTimer", function(tag:String, ?time:Float, ?loops:Int) {
 			if (timers.exists(tag)) timers.get(tag).cancel();
 			timers.set(tag, new FlxTimer().start(time == null ? 1 : time,
 				(tmr) -> PsychLuaScript.callAll("onTimerCompleted", [tag, tmr.elapsedLoops, tmr.loopsLeft]), loops == null ? 1 : loops));
 		});
-		add("cancelTimer", (t:String) -> if (timers.exists(t)) timers.get(t).cancel());
+		add("cancelTimer", function(t:String) { if (timers.exists(t)) timers.get(t).cancel(); });
 
 		// shaders
 		add("initLuaShader", (n:String, ?v:Int) -> true);
-		add("setSpriteShader", (tag:String, n:String) -> {
+		add("setSpriteShader", function(tag:String, n:String) {
 			var s:FlxSprite = obj(tag);
 			if (s != null) s.shader = new FunkinShader(openfl.utils.Assets.getText(Paths.fragShader(n)));
 		});
-		add("removeSpriteShader", (tag:String) -> {
+		add("removeSpriteShader", function(tag:String) {
 			var s:FlxSprite = obj(tag);
 			if (s != null) s.shader = null;
 		});
@@ -265,7 +267,7 @@ class PsychLuaAPI {
 		add("getRandomInt", (a:Int, b:Int) -> FlxG.random.int(a, b));
 		add("getRandomFloat", (a:Float, b:Float) -> FlxG.random.float(a, b));
 		add("getRandomBool", (?c:Float) -> FlxG.random.bool(c == null ? 50 : c));
-		add("playSound", (n:String, ?v:Float) -> { FlxG.sound.play(Paths.sound(n), v == null ? 1 : v); });
+		add("playSound", function(n:String, ?v:Float) { FlxG.sound.play(Paths.sound(n), v == null ? 1 : v); });
 		add("getSongPosition", () -> funkin.backend.system.Conductor.songPosition);
 		add("keyboardJustPressed", (k:String) -> Reflect.getProperty(FlxG.keys.justPressed, k.toUpperCase()));
 		add("keyboardPressed", (k:String) -> Reflect.getProperty(FlxG.keys.pressed, k.toUpperCase()));
@@ -273,15 +275,15 @@ class PsychLuaAPI {
 		add("keyPressed", (k:String) -> false);
 		add("cameraShake", (c:String, i:Float, d:Float) -> PsychProps.camera(c).shake(i, d));
 		add("cameraFlash", (c:String, col:String, d:Float, ?force:Bool) -> PsychProps.camera(c).flash(color(col), d, null, force == true));
-		add("triggerEvent", (n:String, ?a:String, ?b:String) -> {
+		add("triggerEvent", function(n:String, ?a:String, ?b:String) {
 			PsychProps.game.executeEvent({name: "Psych Event", time: funkin.backend.system.Conductor.songPosition, params: [n, a, b]});
 		});
 		add("setOnLuas", (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v));
 		add("callOnLuas", (f:String, ?a:Array<Dynamic>) -> PsychLuaScript.callAll(f, a));
 		add("debugPrint", (?a:Dynamic, ?b:Dynamic, ?c:Dynamic) -> Logs.trace('[Lua] $a ${b == null ? "" : b} ${c == null ? "" : c}'));
-		add("close", () -> { PsychLuaScript.running.active = false; });
+		add("close", function() { PsychLuaScript.running.active = false; });
 		add("endSong", () -> PsychProps.game.endSong());
-		add("addHaxeLibrary", (n:String, ?pack:String) -> {});
+		add("addHaxeLibrary", function(n:String, ?pack:String) {});
 		add("runHaxeCode", (code:String) -> haxeCode(code));
 	}
 }

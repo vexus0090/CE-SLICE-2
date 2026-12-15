@@ -6,7 +6,7 @@
 2. Copia `source/` y `project.xml` encima de tu proyecto.
 3. Pon la carpeta del mod en `mods/` (descomprimida; los .zip de Psych no estan soportados) con `songs/` incluida.
 
-Si linc_luajit te da problemas, borra `<haxedef name="PSYCH_LUA" />` de project.xml:
+Si linc_luajit te da problemas, borra `<define name="PSYCH_LUA" />` de project.xml:
 el juego compila sin Lua (cargan charts, personajes y stages).
 
 ## Archivos

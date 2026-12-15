@@ -17,7 +17,7 @@ class PsychScripts {
 		var song = PlayState.SONG.meta.name;
 		var paths:Array<String> = [];
 		for (folder in ["scripts", 'data/$song', "custom_events"])
-			for (f in Paths.getFolderContent(folder, true, BOTH))
+			for (f in Paths.getFolderContent(folder, true))
 				if (f.toLowerCase().endsWith(".lua")) paths.push(f);
 		paths.push(Paths.file('stages/${PlayState.SONG.stage}.lua'));
 		for (type in PlayState.SONG.noteTypes) paths.push(Paths.file('custom_notetypes/$type.lua'));
