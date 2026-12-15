@@ -36,6 +36,8 @@ class PsychLuaScript extends Script {
 		PsychCallbacks.init();
 		lua = LuaL.newstate();
 		LuaL.openlibs(lua);
+		LuaL.dostring(lua, "if jit then jit.off() end"); // el JIT rompe los callbacks en Android ARM64
+		Logs.warn("[Psych] lua listo: " + fileName);
 		all.push(this);
 		var old = running;
 		running = this;
@@ -47,6 +49,7 @@ class PsychLuaScript extends Script {
 		setVar("playbackRate", 1);
 		setVar("songName", PlayState.SONG.meta.name);
 		refresh();
+		Logs.warn("[Psych] ejecutando: " + fileName);
 		if (LuaL.dostring(lua, openfl.utils.Assets.getText(rawPath)) != 0) luaError("cargar");
 		running = old;
 	}

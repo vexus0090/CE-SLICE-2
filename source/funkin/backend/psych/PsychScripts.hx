@@ -10,6 +10,7 @@ class PsychScripts {
 		#if MOD_SUPPORT
 		if (!PsychFolderLibrary.anyLoaded) return;
 		#if PSYCH_LUA
+		Logs.warn("[Psych] attach: inicio");
 		PsychLuaScript.all = [];
 		PsychLuaAPI.clear();
 		PsychProps.reset();
@@ -25,9 +26,11 @@ class PsychScripts {
 		for (p in paths) {
 			var full = p.startsWith("assets/") ? p : Paths.file(p);
 			if (!openfl.utils.Assets.exists(full)) continue;
+			Logs.warn("[Psych] cargando lua: " + full);
 			var s = new PsychLuaScript(full);
 			game.scripts.add(s);
 		}
+		Logs.warn("[Psych] attach: " + paths.length + " rutas");
 		game.scripts.add(new PsychBuiltinEvents());
 		#else
 		Logs.warn("[Psych] compilado sin PSYCH_LUA: los .lua no se ejecutan");
