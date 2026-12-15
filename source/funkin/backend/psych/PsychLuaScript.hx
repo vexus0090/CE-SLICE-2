@@ -15,6 +15,7 @@ class PsychLuaScript extends Script {
 	/** Script que esta ejecutando Lua en este momento. */
 	public static var running:PsychLuaScript;
 
+	static var callbacksReady:Bool = false;
 	var lua:State;
 	public var hs:funkin.backend.scripting.HScript;
 
@@ -38,9 +39,13 @@ class PsychLuaScript extends Script {
 		Logs.warn("[Psych] 2 openlibs");
 		LuaL.openlibs(lua);
 		Logs.warn("[Psych] 3 init_callbacks");
-		Lua.init_callbacks(lua); // puente oficial de linc_luajit
+		if (!callbacksReady) {
+			callbacksReady = true;
+			Lua.init_callbacks(lua); // puente oficial de linc_luajit (es global, basta una vez)
+		}
+		Logs.warn("[Psych] 4 callbacks ok, jit.off");
 		LuaL.dostring(lua, "if jit then jit.off() end"); // el JIT rompe los callbacks en Android ARM64
-		Logs.warn("[Psych] lua listo: " + fileName);
+		Logs.warn("[Psych] 5 lua listo: " + fileName);
 		all.push(this);
 		var old = running;
 		running = this;
