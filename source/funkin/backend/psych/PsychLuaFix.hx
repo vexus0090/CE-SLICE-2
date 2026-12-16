@@ -8,12 +8,14 @@ import sys.FileSystem;
 import sys.io.File;
 
 /**
- * Reemplaza la libluajit de Android ARM64 que trae linc_luajit (LuaJIT 2.1.0-beta, de 2017: se cae
- * al compilar/ejecutar cualquier codigo Lua en celulares modernos) por una LuaJIT 2.1 reciente.
- * Corre durante la compilacion de Haxe, antes de que hxcpp enlace la libreria.
+ * En Android el motor de LuaJIT (ensamblador) se cae al compilar cualquier codigo Lua.
+ * Esta macro cambia, durante la compilacion, la libreria LuaJIT de linc_luajit por Lua 5.1 clasico
+ * compilado desde el codigo fuente en building/lua51 (C puro, funciona en cualquier celular).
+ * La interfaz de Haxe (llua.*) es la misma, no cambia nada del resto del codigo.
  */
 class PsychLuaFix {
-	static inline var REL = "building/luajit/libluajit-64.a";
+	static inline var DIR = "building/lua51";
+	static inline var MARK = "CE-SLICE-LUA51";
 
 	static function up(p:String, n:Int):String {
 		for (i in 0...n) p = Path.directory(p);
@@ -22,28 +24,39 @@ class PsychLuaFix {
 
 	public static function run() {
 		try {
-			// 1) libreria vieja: raiz del haxelib linc_luajit (siempre ruta absoluta)
 			var luaHx = FileSystem.fullPath(Context.resolvePath("llua/Lua.hx"));
-			var target = up(luaHx, 2) + "/lib/lua/lib/Android/libluajit-64.a";
+			var xmlPath = up(luaHx, 2) + "/linc/linc_lua.xml";
+			if (!FileSystem.exists(xmlPath)) return fail("no existe " + xmlPath);
 
-			// 2) libreria nueva: buscamos la raiz del proyecto por varios caminos
+			// raiz del proyecto: buscamos building/lua51
 			var candidates:Array<String> = [];
 			try candidates.push(up(FileSystem.fullPath(Context.resolvePath("funkin/backend/psych/PsychMod.hx")), 5)) catch (e) {}
 			var cwd = Path.removeTrailingSlashes(FileSystem.fullPath(Sys.getCwd()));
 			for (i in 0...8) { candidates.push(cwd); cwd = Path.directory(cwd); }
-			var replacement:String = null;
-			for (c in candidates) if (c != null && c != "" && FileSystem.exists(c + "/" + REL)) { replacement = c + "/" + REL; break; }
+			var src:String = null;
+			for (c in candidates) if (c != null && c != "" && FileSystem.exists(c + "/" + DIR + "/lapi.c")) { src = c + "/" + DIR; break; }
+			if (src == null) return fail("no encontre " + DIR + " (probe: " + candidates.join(" | ") + ")");
 
-			if (replacement == null) return fail("no encontre " + REL + " (probe: " + candidates.join(" | ") + ")");
-			if (!FileSystem.exists(target)) return fail("no existe la libreria vieja: " + target);
-
-			if (FileSystem.stat(target).size != FileSystem.stat(replacement).size) {
-				File.copy(replacement, target);
-				Sys.println("[PsychLuaFix] libluajit de Android reemplazada: " + target + " <- " + replacement);
+			var xml = File.getContent(xmlPath);
+			if (xml.indexOf(MARK) < 0) {
+				if (!FileSystem.exists(xmlPath + ".orig")) File.saveContent(xmlPath + ".orig", xml);
+				// 1) fuera la libreria LuaJIT de Android
+				var re = ~/<section if="android">[\s\S]*?<\/section>/;
+				if (!re.match(xml)) return fail("no encontre la seccion android en linc_lua.xml");
+				xml = re.replace(xml, "<!-- " + MARK + ": libluajit de Android reemplazada por Lua 5.1 -->");
+				// 2) compilamos Lua 5.1 como C
+				var files = [for (f in FileSystem.readDirectory(src)) if (StringTools.endsWith(f, ".c") && f != "lua.c") f];
+				files.sort(Reflect.compare);
+				var entries = [for (f in files) '        <file name="' + src + "/" + f + '" if="android"/>'].join("\n");
+				var marker = "<compilerflag value='-I${LINC_LUA_PATH}/linc/'/>";
+				if (xml.indexOf(marker) < 0) return fail("no encontre el punto de insercion en linc_lua.xml");
+				xml = StringTools.replace(xml, marker, marker + "\n" + entries);
+				File.saveContent(xmlPath, xml);
+				Sys.println("[PsychLuaFix] Lua 5.1 incluido en " + xmlPath + " (" + files.length + " archivos desde " + src + ")");
 			} else {
-				Sys.println("[PsychLuaFix] libluajit ya estaba reemplazada: " + target);
+				Sys.println("[PsychLuaFix] linc_lua.xml ya estaba parchado");
 			}
-			Compiler.define("PSYCH_LUAJIT_SWAPPED", "1");
+			Compiler.define("PSYCH_LUA51", "1");
 		} catch (e) {
 			fail("error: " + e);
 		}

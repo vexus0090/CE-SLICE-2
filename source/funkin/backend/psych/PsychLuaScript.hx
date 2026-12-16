@@ -28,10 +28,10 @@ class PsychLuaScript extends Script {
 
 	/** Prueba la maquina virtual de Lua paso a paso; la ultima marca del log dice donde se cae. */
 	static function probeVM() {
-		#if PSYCH_LUAJIT_SWAPPED
-		Logs.warn("[Psych] probe: libluajit nueva (reemplazada en la compilacion)");
+		#if PSYCH_LUA51
+		Logs.warn("[Psych] probe: Lua 5.1 clasico compilado desde codigo fuente");
 		#else
-		Logs.warn("[Psych] probe: libluajit VIEJA (NO se reemplazo en la compilacion)");
+		Logs.warn("[Psych] probe: LuaJIT de linc_luajit (NO se aplico el cambio a Lua 5.1)");
 		#end
 		Logs.warn("[Psych] probe: " + Lua.versionJIT());
 		var l = LuaL.newstate();

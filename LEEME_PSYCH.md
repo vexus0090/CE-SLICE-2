@@ -29,7 +29,8 @@ Compartidos (ojo si otro parche tambien los toca):
 LuaJIT de 64 bits se cae en Android 11+ si el sistema etiqueta los punteros del heap.
 project.xml agrega `android:allowNativeHeapPointerTagging="false"` al <application>.
 
-## LuaJIT nueva en Android
-La libluajit de linc_luajit para Android ARM64 es muy vieja y hace crashear el celular en cuanto
-ejecuta Lua. `building/luajit/libluajit-64.a` (LuaJIT 2.1.1720049189, la misma que usa FNF-PlusEngine en Android; MIT) la reemplaza
-durante la compilacion (macro `PsychLuaFix`). En el log de Haxe debe salir "[PsychLuaFix] libluajit de Android reemplazada".
+## Android: Lua 5.1 clasico en vez de LuaJIT
+El motor de LuaJIT (ensamblador) se cae en el celular al compilar cualquier codigo Lua. En Android, la macro
+`PsychLuaFix` cambia durante la compilacion la libreria de linc_luajit por Lua 5.1 compilado desde el codigo fuente
+(`building/lua51`, C puro, licencia MIT). El codigo de Haxe es el mismo. En el log de Haxe debe salir
+"[PsychLuaFix] Lua 5.1 incluido en ...". Los mods no pueden usar la libreria `jit` ni `ffi` (casi ninguno lo hace).
