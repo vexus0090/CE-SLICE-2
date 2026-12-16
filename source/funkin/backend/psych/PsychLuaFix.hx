@@ -32,10 +32,12 @@ class PsychLuaFix {
 			}
 			if (FileSystem.stat(target).size == FileSystem.stat(replacement).size) {
 				Sys.println("[PsychLuaFix] libluajit ya reemplazada");
+				haxe.macro.Compiler.define("PSYCH_LUAJIT_SWAPPED", "1");
 				return;
 			}
 			File.copy(replacement, target);
 			Sys.println("[PsychLuaFix] libluajit de Android reemplazada: " + target);
+			haxe.macro.Compiler.define("PSYCH_LUAJIT_SWAPPED", "1");
 		} catch (e) {
 			Context.warning("[PsychLuaFix] " + e, Context.currentPos());
 		}

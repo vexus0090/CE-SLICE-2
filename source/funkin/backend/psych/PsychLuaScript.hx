@@ -26,6 +26,34 @@ class PsychLuaScript extends Script {
 	public static function setAll(k:String, v:Dynamic)
 		for (s in all) s.setVar(k, v);
 
+	/** Prueba la maquina virtual de Lua paso a paso; la ultima marca del log dice donde se cae. */
+	static function probeVM() {
+		#if PSYCH_LUAJIT_SWAPPED
+		Logs.warn("[Psych] probe: libluajit nueva (reemplazada en la compilacion)");
+		#else
+		Logs.warn("[Psych] probe: libluajit VIEJA (NO se reemplazo en la compilacion)");
+		#end
+		Logs.warn("[Psych] probe: " + Lua.versionJIT());
+		var l = LuaL.newstate();
+		Logs.warn("[Psych] p1 gettop=" + Lua.gettop(l));
+		Lua.pushnumber(l, 42);
+		Logs.warn("[Psych] p2 push ok, gettop=" + Lua.gettop(l) + " valor=" + Lua.tonumber(l, -1));
+		Lua.settop(l, 0);
+		Logs.warn("[Psych] p3 loadstring (sin libs)");
+		var r = LuaL.loadstring(l, "return 1");
+		Logs.warn("[Psych] p4 loadstring=" + r + ", haciendo pcall");
+		r = Lua.pcall(l, 0, 1, 0);
+		Logs.warn("[Psych] p5 pcall=" + r + " resultado=" + Lua.tonumber(l, -1));
+		LuaL.openlibs(l);
+		Logs.warn("[Psych] p6 openlibs ok, loadstring con libs");
+		LuaL.loadstring(l, "local a = math.floor(1.5) return a");
+		Logs.warn("[Psych] p7 pcall con libs");
+		r = Lua.pcall(l, 0, 1, 0);
+		Logs.warn("[Psych] p8 pcall=" + r + " resultado=" + Lua.tonumber(l, -1));
+		Lua.close(l);
+		Logs.warn("[Psych] p9 prueba de la VM terminada");
+	}
+
 	public override function onCreate(path:String) {}
 
 	public function setVar(k:String, v:Dynamic) {
@@ -68,9 +96,7 @@ class PsychLuaScript extends Script {
 			Logs.warn("[Psych] 8a texto leido, " + src.length + " caracteres");
 			if (!vmProbed) {
 				vmProbed = true;
-				Logs.warn("[Psych] 8b prueba minima de Lua");
-				LuaL.dostring(lua, "local a = 1");
-				Logs.warn("[Psych] 8c prueba minima ok");
+				probeVM();
 			}
 			Logs.warn("[Psych] 8d loadstring");
 			if (LuaL.loadstring(lua, src) != 0) luaError("compilar");
