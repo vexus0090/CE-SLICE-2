@@ -24,3 +24,7 @@ Compartidos (ojo si otro parche tambien los toca):
 - timeBar, keyPressed, listeners de teclado, callbacks poco comunes.
 - Menu Freeplay/colores de week de Psych.
 - Personajes con atlas de Adobe Animate.
+
+## Android: LuaJIT y punteros etiquetados
+LuaJIT de 64 bits se cae en Android 11+ si el sistema etiqueta los punteros del heap.
+project.xml agrega `android:allowNativeHeapPointerTagging="false"` al <application>.
