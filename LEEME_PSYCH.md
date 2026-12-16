@@ -28,3 +28,8 @@ Compartidos (ojo si otro parche tambien los toca):
 ## Android: LuaJIT y punteros etiquetados
 LuaJIT de 64 bits se cae en Android 11+ si el sistema etiqueta los punteros del heap.
 project.xml agrega `android:allowNativeHeapPointerTagging="false"` al <application>.
+
+## LuaJIT nueva en Android
+La libluajit de linc_luajit para Android ARM64 es muy vieja y hace crashear el celular en cuanto
+ejecuta Lua. `building/luajit/libluajit-64.a` (LuaJIT 2.1.1720049189, la misma que usa FNF-PlusEngine en Android; MIT) la reemplaza
+durante la compilacion (macro `PsychLuaFix`). En el log de Haxe debe salir "[PsychLuaFix] libluajit de Android reemplazada".

@@ -165,6 +165,10 @@
 	<!-- Lua para mods de Psych Engine (haxelib git linc_luajit https://github.com/superpowers04/linc_luajit) -->
 	<define name="PSYCH_LUA" />
 	<haxelib name="linc_luajit" if="PSYCH_LUA"/>
+	<!-- Cambia la libluajit vieja de Android por una LuaJIT 2.1 reciente (ver PsychLuaFix.hx) -->
+	<section if="android">
+		<haxeflag name="--macro" value="funkin.backend.psych.PsychLuaFix.run()"/>
+	</section>
 	<haxelib name="flixel-animate"/>
 
 	<haxelib name="hscript-improved"/>
