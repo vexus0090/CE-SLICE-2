@@ -16,6 +16,7 @@ class PsychLuaScript extends Script {
 	public static var running:PsychLuaScript;
 
 	static var callbacksReady:Bool = false;
+	static var vmProbed:Bool = false;
 	var lua:State;
 	public var hs:funkin.backend.scripting.HScript;
 
@@ -59,8 +60,26 @@ class PsychLuaScript extends Script {
 		Logs.warn("[Psych] 7 variables ok");
 		refresh();
 		Logs.warn("[Psych] 8 ejecutando: " + fileName);
-		if (LuaL.dostring(lua, openfl.utils.Assets.getText(rawPath)) != 0) luaError("cargar");
-		Logs.warn("[Psych] 9 script ok: " + fileName);
+		var src:String = null;
+		try { src = openfl.utils.Assets.getText(rawPath); } catch (e) { Logs.warn("[Psych] error leyendo: " + e); }
+		if (src == null) {
+			Logs.warn("[Psych] 8a no se pudo leer el texto de: " + rawPath);
+		} else {
+			Logs.warn("[Psych] 8a texto leido, " + src.length + " caracteres");
+			if (!vmProbed) {
+				vmProbed = true;
+				Logs.warn("[Psych] 8b prueba minima de Lua");
+				LuaL.dostring(lua, "local a = 1");
+				Logs.warn("[Psych] 8c prueba minima ok");
+			}
+			Logs.warn("[Psych] 8d loadstring");
+			if (LuaL.loadstring(lua, src) != 0) luaError("compilar");
+			else {
+				Logs.warn("[Psych] 8e pcall");
+				if (Lua.pcall(lua, 0, 0, 0) != 0) luaError("ejecutar");
+				Logs.warn("[Psych] 9 script ok: " + fileName);
+			}
+		}
 		running = old;
 	}
 
