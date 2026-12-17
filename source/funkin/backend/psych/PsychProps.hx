@@ -145,6 +145,27 @@ class PsychProps {
 			}
 			return;
 		}
+		// cambio de skin de las flechas (eventos noteskinchange): se vuelven a cargar los cuadros y las animaciones
+		if ((o is funkin.game.Strum) && field == "texture") {
+			var st:funkin.game.Strum = o;
+			var cur = st.animation.curAnim != null ? st.animation.curAnim.name : "static";
+			var sx = st.scale.x, sy = st.scale.y;
+			var fr = Paths.getFrames(value);
+			if (fr == null) return;
+			st.frames = fr;
+			var dir = ["left", "down", "up", "right"][st.ID % 4];
+			st.animation.addByPrefix("green", "arrowUP");
+			st.animation.addByPrefix("blue", "arrowDOWN");
+			st.animation.addByPrefix("purple", "arrowLEFT");
+			st.animation.addByPrefix("red", "arrowRIGHT");
+			st.animation.addByPrefix("static", "arrow" + dir.toUpperCase());
+			st.animation.addByPrefix("pressed", dir + " press", 24, false);
+			st.animation.addByPrefix("confirm", dir + " confirm", 24, false);
+			st.scale.set(sx, sy);
+			st.updateHitbox();
+			st.playAnim(st.animation.exists(cur) ? cur : "static", true);
+			return;
+		}
 		// campos de Psych que Codename no tiene: se ignoran en vez de dar error en cada cuadro
 		if ((o is funkin.game.Character) && (field == "specialAnim" || field == "stunned" || field == "heyTimer")) return;
 		if (field == "texture" && !(o is Note)) return;

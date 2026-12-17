@@ -145,8 +145,6 @@ class PsychLuaScript extends Script {
 			}
 		}
 	}
-		}
-	}
 
 	public function lcall(f:String, ?args:Array<Dynamic>) {
 		if (lua == null || !active) return;
