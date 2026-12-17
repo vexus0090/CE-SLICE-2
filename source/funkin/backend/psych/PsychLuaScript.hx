@@ -81,9 +81,10 @@ class PsychLuaScript extends Script {
 		Logs.warn("[Psych] 6 API ok");
 		setVar("Function_Stop", "##FUNCTION_STOP");
 		setVar("Function_Continue", "##FUNCTION_CONTINUE");
-		setVar("screenWidth", flixel.FlxG.width);
+		setVar("screenWidth", 1280);
 		setVar("screenHeight", flixel.FlxG.height);
 		setVar("playbackRate", 1);
+		setVar("buildTarget", #if android "android" #else "linux" #end);
 		setVar("songName", PlayState.SONG.meta.name);
 		Logs.warn("[Psych] 7 variables ok");
 		refresh();

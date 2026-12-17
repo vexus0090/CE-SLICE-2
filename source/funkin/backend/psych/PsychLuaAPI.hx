@@ -91,6 +91,8 @@ class PsychLuaAPI {
 			h.set("getVar", (k:String) -> PsychProps.vars.get(k));
 			h.set("setVar", (k:String, v:Dynamic) -> PsychProps.vars.set(k, v));
 			h.set("ShaderFilter", openfl.filters.ShaderFilter);
+			h.set("createGlobalCallback", function(n:String, f:Dynamic) {});
+			h.set("parentLua", {call: function(n:String, a:Array<Dynamic>):Dynamic return null});
 			script.hs = h;
 		}
 		var h = script.hs;
@@ -136,12 +138,12 @@ class PsychLuaAPI {
 
 		// sprites
 		add("makeLuaSprite", function(tag:String, ?img:String, ?x:Float, ?y:Float) {
-			var s = new FlxSprite(x == null ? 0 : x, y == null ? 0 : y);
+			var s = new funkin.backend.psych.PsychLuaSprite(x == null ? 0 : x, y == null ? 0 : y);
 			if (img != null && img != "") s.loadGraphic(Paths.image(img));
 			addSprite(tag, s);
 		});
 		add("makeAnimatedLuaSprite", function(tag:String, img:String, ?x:Float, ?y:Float) {
-			var s = new FlxSprite(x == null ? 0 : x, y == null ? 0 : y);
+			var s = new funkin.backend.psych.PsychLuaSprite(x == null ? 0 : x, y == null ? 0 : y);
 			s.frames = Paths.getFrames(img);
 			addSprite(tag, s);
 		});
@@ -208,11 +210,29 @@ class PsychLuaAPI {
 			if (s != null) s.blend = (mode.toLowerCase() : openfl.display.BlendMode);
 		});
 		add("precacheImage", function(k:String) { Paths.image(k); });
+		add("checkFileExists", function(f:String, ?absolute:Bool):Bool {
+			if (f == null) return false;
+			if (openfl.utils.Assets.exists("assets/" + f)) return true;
+			if (openfl.utils.Assets.exists(f)) return true;
+			// las ids de Psych "images/x.png" -> Codename; se prueba tambien con la ruta de Paths
+			try { if (Paths.getPath(f) != null && openfl.utils.Assets.exists(Paths.getPath(f))) return true; } catch (e) {}
+			return false;
+		});
+		add("cameraSetTarget", function(who:String) {
+			var o:Dynamic = PsychProps.get(who == "dad" ? "dad" : who);
+			var g = game();
+			if (o == null || g == null || g.camFollow == null) return;
+			if (o is funkin.game.Character) {
+				var pt = cast(o, funkin.game.Character).getCameraPosition();
+				g.camFollow.setPosition(pt.x, pt.y);
+				pt.put();
+			}
+		});
 		add("getColorFromHex", (c:String) -> (color(c) : Int));
 
 		// textos
 		add("makeLuaText", function(tag:String, text:String, w:Float, x:Float, y:Float) {
-			var t = new FlxText(x, y, w, text, 16);
+			var t = new funkin.backend.psych.PsychLuaText(x, y, w, text, 16);
 			t.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
 			t.cameras = [game().camHUD];
 			addSprite(tag, t);
@@ -268,7 +288,11 @@ class PsychLuaAPI {
 		add("initLuaShader", (n:String, ?v:Int) -> true);
 		add("setSpriteShader", function(tag:String, n:String) {
 			var s:FlxSprite = obj(tag);
-			if (s != null) s.shader = new FunkinShader(openfl.utils.Assets.getText(Paths.fragShader(n)));
+			if (s == null) return;
+			if (n == null || n == "") { s.shader = null; return; }
+			// una instancia por objeto+nombre (los uniforms son por objeto), y se reutiliza
+			var sh = PsychProps.shaderFor(n, tag);
+			if (sh != null) s.shader = sh;
 		});
 		add("removeSpriteShader", function(tag:String) {
 			var s:FlxSprite = obj(tag);
@@ -299,6 +323,62 @@ class PsychLuaAPI {
 		add("endSong", () -> PsychProps.game.endSong());
 		add("addHaxeLibrary", function(n:String, ?pack:String) {});
 		add("runHaxeCode", (code:String) -> haxeCode(code));
+		// ---- video (hxvlc, via el VSVideoSprite del motor) ----
+		#if VIDEO_CUTSCENES
+		var vids:Map<String, funkin.backend.vslice.api.VSVideo.VSVideoSprite> = new Map();
+		var fit = function(s:funkin.backend.vslice.api.VSVideo.VSVideoSprite) {
+			s.setGraphicSize(FlxG.width, FlxG.height);
+			s.updateHitbox();
+			s.setPosition(0, 0);
+		};
+		var mk = function(tag:String, x:Float, y:Float, cam:String):Bool {
+			var old = vids.get(tag);
+			if (old != null) { PsychProps.game.remove(old, true); old.destroy(); }
+			var s = new funkin.backend.vslice.api.VSVideo.VSVideoSprite(x, y);
+			s.cameras = [PsychProps.camera(cam == null || cam == "" ? "camHUD" : cam)];
+			vids.set(tag, s);
+			PsychProps.objects.set(tag, s);
+			PsychProps.game.add(s);
+			return true;
+		};
+		var pl = function(tag:String, file:String, ?loop:Bool):Bool {
+			var s = vids.get(tag);
+			if (s == null) { mk(tag, 0, 0, "camHUD"); s = vids.get(tag); }
+			if (file == null) return false;
+			var f = file.indexOf(".") >= 0 ? file : file + ".mp4";
+			var ok = false;
+			s.bitmap.onFormatSetup.add(function() fit(s));
+			s.bitmap.onEndReached.add(function() PsychLuaScript.callAll("onVideoEnded", [tag]));
+			try ok = s.load("assets/videos/" + f, loop == true ? ["input-repeat=65535"] : []) catch (e) {}
+			if (ok) ok = s.play();
+			return ok;
+		};
+		add("makeVideoSprite", mk);
+		add("playVideo", pl);
+		add("startVideo", function(file:String, ?canSkip:Bool):Bool {
+			var tag = "__psychCutscene";
+			mk(tag, 0, 0, "camOther");
+			var s = vids.get(tag);
+			s.bitmap.onEndReached.add(function() { PsychProps.game.remove(s, true); s.destroy(); vids.remove(tag); PsychProps.objects.remove(tag); });
+			return pl(tag, file, false);
+		});
+		add("pausaVideo", function(tag:String) { var s = vids.get(tag); if (s != null) s.pause(); });
+		add("reanudaVideo", function(tag:String) { var s = vids.get(tag); if (s != null) s.resume(); });
+		add("liberarVideo", function(tag:String) {
+			var s = vids.get(tag);
+			if (s == null) return;
+			PsychProps.game.remove(s, true);
+			s.destroy();
+			vids.remove(tag);
+			PsychProps.objects.remove(tag);
+		});
+		#else
+		add("makeVideoSprite", (tag:String, ?x:Float, ?y:Float, ?c:String) -> false);
+		add("playVideo", (tag:String, f:String, ?l:Bool) -> false);
+		add("startVideo", (f:String, ?s:Bool) -> false);
+		#end
+		add("precacheVideo", function(f:String) {});
+
 	}
 }
 #end

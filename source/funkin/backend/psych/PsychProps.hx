@@ -12,6 +12,21 @@ using StringTools;
 
 /** Traduce los nombres de propiedades de Psych a los objetos de Codename. */
 class PsychProps {
+	static var shaderCache:Map<String, funkin.backend.shaders.FunkinShader> = new Map();
+	/** Un solo FunkinShader por nombre: compilar en el movil cuesta cientos de ms. */
+	public static function shaderFor(n:String, ?tag:String):funkin.backend.shaders.FunkinShader {
+		if (n == null || n == "") return null;
+		var key = tag == null ? n : tag + "|" + n;
+		var c = shaderCache.get(key);
+		if (c != null) return c;
+		var src:String = null;
+		try src = openfl.utils.Assets.getText(Paths.fragShader(n)) catch (e) {}
+		if (src == null) return null;
+		c = new funkin.backend.shaders.FunkinShader(src);
+		shaderCache.set(key, c);
+		return c;
+	}
+
 	public static var objects:Map<String, Dynamic> = [];
 	public static var vars:Map<String, Dynamic> = [];
 	public static var camOther:FlxCamera;
@@ -20,6 +35,7 @@ class PsychProps {
 	static inline function get_game() return PlayState.instance;
 
 	public static function reset() {
+		shaderCache = new Map();
 		objects = [];
 		vars = [];
 		FlxG.cameras.add(camOther = new FlxCamera(), false);
@@ -232,8 +248,7 @@ class PsychGame implements IHScriptCustomBehaviour {
 			case "setOnLuas": (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v);
 			case "initLuaShader": (n:String, ?v:Int) -> true;
 			case "createRuntimeShader": function(n:String):Dynamic {
-				var src = openfl.utils.Assets.getText(Paths.fragShader(n));
-				return src == null ? null : new funkin.backend.shaders.FunkinShader(src);
+				return shaderFor(n);
 			};
 			case "camOther": PsychProps.camOther;
 			case "add": (o:FlxBasic) -> PlayState.instance.add(o);
