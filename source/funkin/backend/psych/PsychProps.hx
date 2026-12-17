@@ -34,6 +34,18 @@ class PsychProps {
 	public static var game(get, never):PlayState;
 	static inline function get_game() return PlayState.instance;
 
+	/** downscroll real: opcion del motor, flag de la camara o strums del jugador en la mitad de abajo. */
+	public static function isDownscroll():Bool {
+		var g = game;
+		if (g == null) return false;
+		if (g.downscroll || funkin.options.Options.downscroll) return true;
+		try {
+			var st = g.strumLines.members[1].members[0];
+			if (st != null && st.y > FlxG.height * 0.5) return true;
+		} catch (e) {}
+		return false;
+	}
+
 	public static function reset() {
 		shaderCache = new Map();
 		objects = [];
@@ -124,7 +136,11 @@ class PsychProps {
 		var parts = path.split(".");
 		switch (parts[0]) {
 			// propiedades de Psych sin equivalente directo
-			case "cameraSpeed" | "isCameraOnForcedPos": if (parts.length == 1) return vars.get(parts[0]);
+			case "cameraSpeed": if (parts.length == 1) return vars.exists("cameraSpeed") ? vars.get("cameraSpeed") : 1;
+			case "isCameraOnForcedPos": if (parts.length == 1) return vars.get(parts[0]);
+			case "playbackRate": if (parts.length == 1) return 1;
+			case "healthGain" | "healthLoss": if (parts.length == 1) return vars.exists(parts[0]) ? vars.get(parts[0]) : 1;
+			case "grpNoteSplashes": if (parts.length == 2 && parts[1] == "length") return 0;
 			case "cpuControlled": return game.strumLines.members[1].cpu;
 		}
 		switch (parts[0]) {
@@ -148,7 +164,10 @@ class PsychProps {
 				case "cpuControlled": game.strumLines.members[1].cpu = value;
 				default:
 					if (objects.exists(path) || vars.exists(path)) vars.set(path, value);
-					else Reflect.setProperty(game, path, value);
+					else {
+						try Reflect.setProperty(game, path, value) catch (e) {}
+						vars.set(path, value);
+					}
 			}
 			return;
 		}

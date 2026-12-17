@@ -22,7 +22,7 @@ class PsychShift {
 	public static function hudCam(s:FlxSprite):Bool {
 		var g = PsychProps.game;
 		if (g == null || s.cameras == null) return false;
-		for (c in s.cameras) if (c == g.camHUD || c == PsychProps.camOther) return true;
+		for (c in s.cameras) if (c != null && c != g.camGame) return true;
 		return false;
 	}
 }

@@ -70,6 +70,9 @@ class PsychLuaAPI {
 		PsychProps.objects.set(tag, s);
 	}
 
+	static var videoMake:Dynamic;
+	static var videoPlay:Dynamic;
+
 	static function shaderOf(tag:String):FunkinShader {
 		var o:Dynamic = obj(tag);
 		if (o == null) return null;
@@ -274,6 +277,13 @@ class PsychLuaAPI {
 		add("callScript", function(path:String, f:String, ?args:Dynamic):Dynamic {
 			var want = path.toLowerCase().replace("\\", "/");
 			if (want.endsWith(".lua")) want = want.substr(0, want.length - 4);
+			// VideoSpriteHandler.lua usa MP4Handler (vlc viejo): se atiende con el reproductor nativo
+			if (want.endsWith("videospritehandler") && f == "makeVideoSprite" && videoMake != null && (args is Array)) {
+				var a:Array<Dynamic> = cast args;
+				videoMake(a[0], a[2] == null ? 0 : a[2], a[3] == null ? 0 : a[3], a[4]);
+				videoPlay(a[0], a[1], false);
+				return null;
+			}
 			for (s in PsychLuaScript.all) {
 				var have = Std.string(s.path).toLowerCase().replace("\\", "/");
 				if (have.endsWith(".lua")) have = have.substr(0, have.length - 4);
@@ -348,11 +358,12 @@ class PsychLuaAPI {
 			var f = file.indexOf(".") >= 0 ? file : file + ".mp4";
 			var ok = false;
 			s.bitmap.onFormatSetup.add(function() fit(s));
-			s.bitmap.onEndReached.add(function() PsychLuaScript.callAll("onVideoEnded", [tag]));
+			s.bitmap.onEndReached.add(function() { PsychLuaScript.callAll("onVideoEnded", [tag]); PsychLuaScript.callAll("onVideoFinished", [tag]); });
 			try ok = s.load("assets/videos/" + f, loop == true ? ["input-repeat=65535"] : []) catch (e) {}
 			if (ok) ok = s.play();
 			return ok;
 		};
+		videoMake = mk; videoPlay = pl;
 		add("makeVideoSprite", mk);
 		add("playVideo", pl);
 		add("startVideo", function(file:String, ?canSkip:Bool):Bool {
@@ -378,6 +389,17 @@ class PsychLuaAPI {
 		add("startVideo", (f:String, ?s:Bool) -> false);
 		#end
 		add("precacheVideo", function(f:String) {});
+		add("addCharacterToList", function(n:String, ?t:String) {});
+		add("removeLuaScript", function(path:String, ?ignore:Bool):Bool {
+			var want = path.toLowerCase().replace("\\", "/");
+			if (want.endsWith(".lua")) want = want.substr(0, want.length - 4);
+			for (s in PsychLuaScript.all.copy()) {
+				var have = Std.string(s.path).toLowerCase().replace("\\", "/");
+				if (have.endsWith(".lua")) have = have.substr(0, have.length - 4);
+				if (have == want || have.endsWith("/" + want)) { s.active = false; return true; }
+			}
+			return false;
+		});
 
 	}
 }

@@ -117,7 +117,7 @@ class PsychLuaScript extends Script {
 		setVar("stepCrochet", Conductor.stepCrochet);
 		setVar("curBpm", Conductor.bpm);
 		if (PlayState.instance != null && PlayState.instance.camHUD != null)
-			setVar("downscroll", PlayState.instance.downscroll);
+			setVar("downscroll", PsychProps.isDownscroll());
 	}
 
 	static var errorCount:Map<String, Int> = [];
