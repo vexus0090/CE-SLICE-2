@@ -43,7 +43,7 @@ class PsychProps {
 	}
 
 	static var notesCache:Array<Dynamic> = null;
-	static var notesCacheTick:Int = -1;
+	static var notesCacheTick:Float = -1;
 
 	public static function group(name:String):Array<Dynamic> {
 		if (name == "notes" || name == "unspawnNotes") {
@@ -248,7 +248,7 @@ class PsychGame implements IHScriptCustomBehaviour {
 			case "setOnLuas": (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v);
 			case "initLuaShader": (n:String, ?v:Int) -> true;
 			case "createRuntimeShader": function(n:String):Dynamic {
-				return shaderFor(n);
+				return PsychProps.shaderFor(n);
 			};
 			case "camOther": PsychProps.camOther;
 			case "add": (o:FlxBasic) -> PlayState.instance.add(o);
