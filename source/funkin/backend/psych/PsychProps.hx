@@ -26,7 +26,20 @@ class PsychProps {
 		camOther.bgColor = 0;
 	}
 
+	static var notesCache:Array<Dynamic> = null;
+	static var notesCacheTick:Int = -1;
+
 	public static function group(name:String):Array<Dynamic> {
+		if (name == "notes" || name == "unspawnNotes") {
+			var t = FlxG.game.ticks;
+			if (notesCache == null || t != notesCacheTick) {
+				var all:Array<Dynamic> = [];
+				for (s in game.strumLines.members) s.notes.forEach((n:Note) -> all.push(n));
+				notesCache = all;
+				notesCacheTick = t;
+			}
+			return notesCache;
+		}
 		return switch (name) {
 			case "opponentStrums": cast game.strumLines.members[0].members;
 			case "playerStrums": cast game.strumLines.members[1].members;
@@ -97,6 +110,10 @@ class PsychProps {
 			// propiedades de Psych sin equivalente directo
 			case "cameraSpeed" | "isCameraOnForcedPos": if (parts.length == 1) return vars.get(parts[0]);
 			case "cpuControlled": return game.strumLines.members[1].cpu;
+		}
+		switch (parts[0]) {
+			case "notes" | "unspawnNotes" | "playerStrums" | "opponentStrums" | "strumLineNotes":
+				if (parts.length == 2 && parts[1] == "length") return group(parts[0]).length;
 		}
 		var o:Dynamic = object(parts[0].split("[")[0]);
 		if (parts[0].indexOf("[") >= 0) o = o == null ? null : o[Std.parseInt(parts[0].split("[")[1])];
@@ -213,6 +230,11 @@ class PsychGame implements IHScriptCustomBehaviour {
 			case "getLuaObject": (tag:String, ?a:Bool) -> PsychProps.objects.get(tag);
 			case "callOnLuas": (f:String, ?args:Array<Dynamic>) -> PsychLuaScript.callAll(f, args);
 			case "setOnLuas": (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v);
+			case "initLuaShader": (n:String, ?v:Int) -> true;
+			case "createRuntimeShader": function(n:String):Dynamic {
+				var src = openfl.utils.Assets.getText(Paths.fragShader(n));
+				return src == null ? null : new funkin.backend.shaders.FunkinShader(src);
+			};
 			case "camOther": PsychProps.camOther;
 			case "add": (o:FlxBasic) -> PlayState.instance.add(o);
 			case "remove": (o:FlxBasic) -> PlayState.instance.remove(o, true);

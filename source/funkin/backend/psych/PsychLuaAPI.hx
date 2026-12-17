@@ -251,6 +251,19 @@ class PsychLuaAPI {
 		});
 		add("cancelTimer", function(t:String) { if (timers.exists(t)) timers.get(t).cancel(); });
 
+		add("callScript", function(path:String, f:String, ?args:Dynamic):Dynamic {
+			var want = path.toLowerCase().replace("\\", "/");
+			if (want.endsWith(".lua")) want = want.substr(0, want.length - 4);
+			for (s in PsychLuaScript.all) {
+				var have = Std.string(s.path).toLowerCase().replace("\\", "/");
+				if (have.endsWith(".lua")) have = have.substr(0, have.length - 4);
+				if (have == want || have.endsWith("/" + want)) {
+					s.lcall(f, (args is Array) ? cast args : null);
+					return null;
+				}
+			}
+			return null;
+		});
 		// shaders
 		add("initLuaShader", (n:String, ?v:Int) -> true);
 		add("setSpriteShader", function(tag:String, n:String) {

@@ -72,6 +72,11 @@ class PsychFolderLibrary extends ModsFolderLibrary {
 					var d:Dynamic = Json.parse(raw);
 					if (d.song != null && !(d.song is String)) d = d.song;
 					write('songs/$song/meta.json', Json.stringify({name: song, bpm: d.bpm, needsVoices: d.needsVoices != false}));
+				} else if ((p.length == 2 && p[0] == "images" || p.length == 3 && p[0] == "images" && p[1] == "noteSkins") && base == "NOTE_assets" && (name.endsWith(".png") || name.endsWith(".xml"))) {
+					// Psych carga NOTE_assets como skin por defecto; Codename usa game/notes/default
+					var ext = name.substr(name.lastIndexOf("."));
+					if (p.length == 2 || !mapped.exists('images/game/notes/default$ext'.toLowerCase()))
+						map('images/game/notes/default$ext', '${this.basePath}/$f');
 				} else if (p.length == 3 && p[0] == "images" && p[1] == "icons" && name.startsWith("icon-"))
 					map('images/icons/${name.substr(5)}', '${this.basePath}/$f');
 			} catch (e) Logs.warn('[Psych] no se pudo convertir "$f": ${Std.string(e)}');
