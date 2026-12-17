@@ -75,6 +75,19 @@ class PsychProps {
 			return arr == null ? null : arr[Std.parseInt(part.substr(i + 1))];
 		}
 		if (o is Note) return noteProp(o, part);
+		if (o is funkin.game.Character) {
+			var c:funkin.game.Character = o;
+			switch (part) {
+				case "healthColorArray":
+					var col:flixel.util.FlxColor = c.iconColor != null ? c.iconColor : 0xFFA1A1A1;
+					return [col.red, col.green, col.blue];
+				case "imageFile":
+					var s = c.sprite == null ? "" : c.sprite;
+					return s.startsWith("../") ? s.substr(3) : "characters/" + s;
+				case "specialAnim" | "stunned" | "heyTimer" | "danceIdle": return false;
+				case "healthIcon": return c.getIcon();
+			}
+		}
 		return Reflect.getProperty(o, part);
 	}
 
@@ -132,7 +145,23 @@ class PsychProps {
 			}
 			return;
 		}
+		// campos de Psych que Codename no tiene: se ignoran en vez de dar error en cada cuadro
+		if ((o is funkin.game.Character) && (field == "specialAnim" || field == "stunned" || field == "heyTimer")) return;
+		if (field == "texture" && !(o is Note)) return;
 		Reflect.setProperty(o, field, value);
+	}
+
+	/** Lee una propiedad de una clase, p. ej. "flixel.FlxG" + "scaleMode.scale.x". */
+	public static function classProp(cls:String, path:String):Dynamic {
+		var c = Type.resolveClass(cls);
+		if (c == null) return null;
+		var parts = path.split(".");
+		var o:Dynamic = Reflect.getProperty(c, parts[0]);
+		for (i in 1...parts.length) {
+			if (o == null) return null;
+			o = Reflect.getProperty(o, parts[i]);
+		}
+		return o;
 	}
 
 	public static function camera(name:String):FlxCamera {

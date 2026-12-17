@@ -123,7 +123,7 @@ class PsychLuaAPI {
 			if (c.endsWith("ClientPrefs")) return f == "downScroll" ? PsychProps.game.downscroll : true;
 			if (c.endsWith("Conductor")) return Reflect.getProperty(funkin.backend.system.Conductor, f);
 			if (f == "SONG.notes") return [{mustHitSection: false}];
-			return null;
+			return PsychProps.classProp(c, f);
 		});
 		add("setPropertyFromClass", function(c:String, f:String, v:Dynamic) {});
 		add("getObjectOrder", (t:String) -> game().members.indexOf(obj(t)));
@@ -155,15 +155,16 @@ class PsychLuaAPI {
 		});
 		add("addAnimationByPrefix", function(tag:String, anim:String, prefix:String, ?fps:Float, ?loop:Bool) {
 			var s:FlxSprite = obj(tag);
-			if (s == null) return;
+			if (s == null || s.frames == null || prefix == null || prefix == "") return;
+			if (s.animation.exists(anim)) return; // Psych lo vuelve a agregar en cada cuadro: no hace falta
 			s.animation.addByPrefix(anim, prefix, fps == null ? 24 : fps, loop != false);
-			if (s.animation.curAnim == null) s.animation.play(anim);
+			if (s.animation.curAnim == null && s.animation.exists(anim)) s.animation.play(anim);
 		});
 		var play = function(tag:String, anim:String, ?forced:Bool) {
 			var s:Dynamic = obj(tag);
 			if (s == null) return;
 			if (s is funkin.game.Character) s.playAnim(anim, forced == true);
-			else s.animation.play(anim, forced == true);
+			else if (s.animation != null && s.animation.exists(anim)) s.animation.play(anim, forced == true);
 		};
 		add("objectPlayAnimation", play);
 		add("playAnim", play);

@@ -119,9 +119,33 @@ class PsychLuaScript extends Script {
 			setVar("downscroll", PlayState.instance.downscroll);
 	}
 
+	static var errorCount:Map<String, Int> = [];
+
+	/** Un error que se repite en cada cuadro se escribe la 1.a vez y luego cada 1000, para no llenar el log ni causar lag. */
 	function luaError(where:String) {
-		Logs.warn('[Psych Lua] $fileName ($where): ${Lua.tostring(lua, -1)}');
+		var msg = '[Psych Lua] $fileName ($where): ${Lua.tostring(lua, -1)}';
 		Lua.pop(lua, 1);
+		var n = (errorCount.exists(msg) ? errorCount.get(msg) : 0) + 1;
+		errorCount.set(msg, n);
+		if (n == 1) Logs.warn(msg);
+		else if (n % 1000 == 0) Logs.warn(msg + " (x" + n + ")");
+	}
+
+	/** Psych define defaultPlayerStrumX0.. y defaultOpponentStrumX0.. al crear el juego. */
+	function setDefaultStrums() {
+		var g = PlayState.instance;
+		if (g == null || g.strumLines == null) return;
+		var sides:Array<{n:String, i:Int}> = [{n: "Opponent", i: 0}, {n: "Player", i: 1}];
+		for (side in sides) {
+			var sl = g.strumLines.members[side.i];
+			if (sl == null) continue;
+			for (i in 0...sl.members.length) {
+				setVar("default" + side.n + "StrumX" + i, sl.members[i].x);
+				setVar("default" + side.n + "StrumY" + i, sl.members[i].y);
+			}
+		}
+	}
+		}
 	}
 
 	public function lcall(f:String, ?args:Array<Dynamic>) {
@@ -146,7 +170,9 @@ class PsychLuaScript extends Script {
 		var e:Dynamic = p != null && p.length > 0 ? p[0] : null;
 		switch (func) {
 			case "create": lcall("onCreate");
-			case "postCreate": lcall("onCreatePost");
+			case "postCreate":
+				setDefaultStrums();
+				lcall("onCreatePost");
 			case "update": lcall("onUpdate", [e]);
 			case "postUpdate": lcall("onUpdatePost", [e]);
 			case "beatHit": lcall("onBeatHit");
