@@ -66,7 +66,7 @@ class Script extends FlxBasic implements IFlxDestroyable
 
 			// Flixel related stuff
 			"FlxG" => flixel.FlxG,
-			"FlxSprite" => flixel.FlxSprite,
+			"FlxSprite" => funkin.backend.utils.ShiftSprite,
 			"FlxBasic" => flixel.FlxBasic,
 			"FlxCamera" => flixel.FlxCamera,
 			"FlxEase" => flixel.tweens.FlxEase,
@@ -207,6 +207,8 @@ class Script extends FlxBasic implements IFlxDestroyable
 		redirects[events + "PlayAnimEvent"] = events + "sprite.PlayAnimEvent";
 		redirects[events + "StageNodeEvent"] = events + "stage.StageNodeEvent";
 		redirects[events + "StageXMLEvent"] = events + "stage.StageXMLEvent";
+
+		redirects["flixel.FlxSprite"] = "funkin.backend.utils.ShiftSprite";
 
 		// Old State Names
 		redirects["funkin.menus.BetaWarningState"] = "funkin.menus.WarningState";

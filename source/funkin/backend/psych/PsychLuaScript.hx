@@ -95,6 +95,7 @@ class PsychLuaScript extends Script {
 			Logs.warn("[Psych] 8a no se pudo leer el texto de: " + rawPath);
 		} else {
 			Logs.warn("[Psych] 8a texto leido, " + src.length + " caracteres");
+			PsychProps.collectShaders(src);
 			if (!vmProbed) {
 				vmProbed = true;
 				probeVM();
@@ -116,6 +117,14 @@ class PsychLuaScript extends Script {
 		setVar("crochet", Conductor.crochet);
 		setVar("stepCrochet", Conductor.stepCrochet);
 		setVar("curBpm", Conductor.bpm);
+		try {
+			var g = PlayState.instance;
+			if (g != null && g.strumLines != null) {
+				setVar("dadName", g.strumLines.members[0].characters[0].curCharacter);
+				setVar("boyfriendName", g.strumLines.members[1].characters[0].curCharacter);
+				if (g.strumLines.members[2] != null) setVar("gfName", g.strumLines.members[2].characters[0].curCharacter);
+			}
+		} catch (e) {}
 		if (PlayState.instance != null && PlayState.instance.camHUD != null)
 			setVar("downscroll", PsychProps.isDownscroll());
 	}

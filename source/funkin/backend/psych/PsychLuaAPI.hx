@@ -70,6 +70,7 @@ class PsychLuaAPI {
 		PsychProps.objects.set(tag, s);
 	}
 
+	static var animPrefix:Map<String, String> = new Map();
 	static var videoMake:Dynamic;
 	static var videoPlay:Dynamic;
 
@@ -81,6 +82,7 @@ class PsychLuaAPI {
 	}
 
 	static function uniform(tag:String, name:String, value:Dynamic) {
+		PsychProps.ownShader(tag, obj(tag));
 		var s = shaderOf(tag);
 		if (s != null) s.hset(name, value);
 	}
@@ -161,7 +163,10 @@ class PsychLuaAPI {
 		add("addAnimationByPrefix", function(tag:String, anim:String, prefix:String, ?fps:Float, ?loop:Bool) {
 			var s:FlxSprite = obj(tag);
 			if (s == null || s.frames == null || prefix == null || prefix == "") return;
-			if (s.animation.exists(anim)) return; // Psych lo vuelve a agregar en cada cuadro: no hace falta
+			var key = tag + "|" + anim;
+			if (s.animation.exists(anim) && animPrefix.get(key) == prefix) return; // Psych lo vuelve a agregar en cada cuadro
+			if (s.animation.exists(anim)) s.animation.remove(anim);
+			animPrefix.set(key, prefix);
 			s.animation.addByPrefix(anim, prefix, fps == null ? 24 : fps, loop != false);
 			if (s.animation.curAnim == null && s.animation.exists(anim)) s.animation.play(anim);
 		});
@@ -301,8 +306,8 @@ class PsychLuaAPI {
 			if (s == null) return;
 			if (n == null || n == "") { s.shader = null; return; }
 			// una instancia por objeto+nombre (los uniforms son por objeto), y se reutiliza
-			var sh = PsychProps.shaderFor(n, tag);
-			if (sh != null) s.shader = sh;
+			var sh = PsychProps.shaderFor(n);
+			if (sh != null) { s.shader = sh; PsychProps.sharedTags.set(tag, n); }
 		});
 		add("removeSpriteShader", function(tag:String) {
 			var s:FlxSprite = obj(tag);
@@ -358,7 +363,20 @@ class PsychLuaAPI {
 			var f = file.indexOf(".") >= 0 ? file : file + ".mp4";
 			var ok = false;
 			s.bitmap.onFormatSetup.add(function() fit(s));
-			s.bitmap.onEndReached.add(function() { PsychLuaScript.callAll("onVideoEnded", [tag]); PsychLuaScript.callAll("onVideoFinished", [tag]); });
+			s.bitmap.onEndReached.add(function() {
+				PsychLuaScript.callAll("onVideoEnded", [tag]);
+				PsychLuaScript.callAll("onVideoFinished", [tag]);
+				if (loop == true) return;
+				// al terminar el video se quita, como hace el MP4Handler de Psych
+				new flixel.util.FlxTimer().start(0.05, function(_) {
+					if (vids.get(tag) != s) return;
+					PsychProps.game.remove(s, true);
+					s.visible = false;
+					vids.remove(tag);
+					PsychProps.objects.remove(tag);
+					try s.destroy() catch (e) {}
+				});
+			});
 			try ok = s.load("assets/videos/" + f, loop == true ? ["input-repeat=65535"] : []) catch (e) {}
 			if (ok) ok = s.play();
 			return ok;
@@ -370,7 +388,6 @@ class PsychLuaAPI {
 			var tag = "__psychCutscene";
 			mk(tag, 0, 0, "camOther");
 			var s = vids.get(tag);
-			s.bitmap.onEndReached.add(function() { PsychProps.game.remove(s, true); s.destroy(); vids.remove(tag); PsychProps.objects.remove(tag); });
 			return pl(tag, file, false);
 		});
 		add("pausaVideo", function(tag:String) { var s = vids.get(tag); if (s != null) s.pause(); });

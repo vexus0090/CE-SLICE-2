@@ -4,6 +4,7 @@ package funkin.backend.psych;
 import flixel.FlxBasic;
 import flixel.FlxCamera;
 import flixel.FlxG;
+import flixel.FlxSprite;
 import funkin.game.Note;
 import funkin.game.PlayState;
 import hscript.IHScriptCustomBehaviour;
@@ -13,18 +14,68 @@ using StringTools;
 /** Traduce los nombres de propiedades de Psych a los objetos de Codename. */
 class PsychProps {
 	static var shaderCache:Map<String, funkin.backend.shaders.FunkinShader> = new Map();
-	/** Un solo FunkinShader por nombre: compilar en el movil cuesta cientos de ms. */
+	static var shaderSrc:Map<String, String> = new Map();
+	/** etiquetas de objetos que comparten el shader por nombre (se clona al darles uniforms propios) */
+	public static var sharedTags:Map<String, String> = new Map();
+
+	/** Un solo FunkinShader por nombre: compilar en el movil cuesta ~100 ms cada vez, asi que se comparte y se precalienta. */
 	public static function shaderFor(n:String, ?tag:String):funkin.backend.shaders.FunkinShader {
 		if (n == null || n == "") return null;
-		var key = tag == null ? n : tag + "|" + n;
-		var c = shaderCache.get(key);
+		var c = shaderCache.get(n);
 		if (c != null) return c;
 		var src:String = null;
 		try src = openfl.utils.Assets.getText(Paths.fragShader(n)) catch (e) {}
 		if (src == null) return null;
 		c = new funkin.backend.shaders.FunkinShader(src);
-		shaderCache.set(key, c);
+		shaderCache.set(n, c);
+		shaderSrc.set(n, src);
+		prewarm(c);
 		return c;
+	}
+
+	static var wanted:Array<String> = [];
+	static var shaderRe = new EReg("(?:initLuaShader|createRuntimeShader|setSpriteShader)\\s*\\(\\s*(?:[^,'\"()]+,\\s*)?['\"]([A-Za-z0-9_\\- ]+)['\"]", "g");
+
+	/** Busca en el texto de un script los nombres de shaders que va a usar, para compilarlos al inicio. */
+	public static function collectShaders(src:String):Void {
+		var pos = 0;
+		while (shaderRe.matchSub(src, pos)) {
+			var n = shaderRe.matched(1);
+			if (n != "" && wanted.indexOf(n) < 0) wanted.push(n);
+			var mp = shaderRe.matchedPos();
+			pos = mp.pos + mp.len;
+		}
+	}
+
+	/** Compila (precalienta) ya los shaders que los scripts usaran. */
+	public static function warmShaders():Void {
+		var list = wanted;
+		wanted = [];
+		for (n in list) shaderFor(n);
+	}
+
+	/** Si el objeto comparte shader con otros y un script le pone un uniform, se le da su propia copia. */
+	public static function ownShader(tag:String, o:Dynamic):Void {
+		var n = sharedTags.get(tag);
+		if (n == null || o == null) return;
+		sharedTags.remove(tag);
+		var src = shaderSrc.get(n);
+		if (src != null && o.shader == shaderCache.get(n)) o.shader = new funkin.backend.shaders.FunkinShader(src);
+	}
+
+	/** Dibuja un sprite casi invisible con el shader un instante para que se compile ahora y no a mitad de cancion. */
+	static function prewarm(sh:funkin.backend.shaders.FunkinShader):Void {
+		try {
+			if (game == null || camOther == null) return;
+			var s = new FlxSprite(0, 0);
+			s.makeGraphic(2, 2, 0x01FFFFFF);
+			s.scrollFactor.set(0, 0);
+			s.shader = sh;
+			s.cameras = [camOther];
+			var g = game;
+			g.add(s);
+			new flixel.util.FlxTimer().start(0.4, function(_) { g.remove(s, true); s.destroy(); });
+		} catch (e) {}
 	}
 
 	public static var objects:Map<String, Dynamic> = [];
@@ -46,8 +97,14 @@ class PsychProps {
 		return false;
 	}
 
+	/** true cuando la cancion carga scripts de un mod de Psych. */
+	public static var active:Bool = false;
+
 	public static function reset() {
+		active = false;
 		shaderCache = new Map();
+		shaderSrc = new Map();
+		sharedTags = new Map();
 		objects = [];
 		vars = [];
 		FlxG.cameras.add(camOther = new FlxCamera(), false);
@@ -262,7 +319,18 @@ class PsychGame implements IHScriptCustomBehaviour {
 
 	public function hget(name:String):Dynamic {
 		return switch (name) {
-			case "getLuaObject": (tag:String, ?a:Bool) -> PsychProps.objects.get(tag);
+			case "getLuaObject": function(tag:String, ?a:Bool):Dynamic {
+				var o = PsychProps.objects.get(tag);
+				if (o == null) { // Psych devolveria null y el script fallaria; un sprite suelto evita abortar el resto
+					var d = new FlxSprite();
+					PsychProps.objects.set(tag, d);
+					return d;
+				}
+				return o;
+			};
+			case "notes": {members: PsychProps.group("notes"), length: PsychProps.group("notes").length};
+			case "unspawnNotes": {members: PsychProps.group("unspawnNotes"), length: PsychProps.group("unspawnNotes").length};
+			case "callOnHScript": (f:String, ?a:Array<Dynamic>) -> null;
 			case "callOnLuas": (f:String, ?args:Array<Dynamic>) -> PsychLuaScript.callAll(f, args);
 			case "setOnLuas": (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v);
 			case "initLuaShader": (n:String, ?v:Int) -> true;

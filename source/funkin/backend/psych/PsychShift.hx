@@ -21,7 +21,10 @@ class PsychShift {
 
 	public static function hudCam(s:FlxSprite):Bool {
 		var g = PsychProps.game;
-		if (g == null || s.cameras == null) return false;
+		if (g == null) return false;
+		// fijo en pantalla (scrollFactor 0) = capa de HUD/overlay aunque este en la camara del juego
+		if (s.scrollFactor.x == 0 && s.scrollFactor.y == 0) return true;
+		if (s.cameras == null) return false;
 		for (c in s.cameras) if (c != null && c != g.camGame) return true;
 		return false;
 	}
