@@ -85,10 +85,11 @@ class StageFormats {
 		d.defaultZoom = num(st.get("zoom"), 0.9);
 		if (d.isPixelStage == null) d.isPixelStage = false;
 		if (d.camera_speed == null) d.camera_speed = 1;
-		for (m in [["boyfriend", "boyfriend", "camera_boyfriend", 770, 100], ["opponent", "dad", "camera_opponent", 100, 100], ["girlfriend", "girlfriend", "camera_girlfriend", 400, 130]]) {
+		var chs:Array<Array<Dynamic>> = [["boyfriend", "boyfriend", "camera_boyfriend", 770, 100], ["opponent", "dad", "camera_opponent", 100, 100], ["girlfriend", "girlfriend", "camera_girlfriend", 400, 130]];
+		for (m in chs) {
 			var c = charNode(st, m[1]);
 			if (c == null) continue;
-			Reflect.setField(d, m[0], [r(num(c.get("x"), m[3])), r(num(c.get("y"), m[4]))]);
+			Reflect.setField(d, m[0], [r(num(c.get("x"), (m[3] : Float))), r(num(c.get("y"), (m[4] : Float)))]);
 			Reflect.setField(d, m[2], [r(num(c.get("camxoffset"), 0)), r(num(c.get("camyoffset"), 0))]);
 			if (m[0] == "girlfriend") d.hide_girlfriend = c.get("alpha") == "0";
 		}

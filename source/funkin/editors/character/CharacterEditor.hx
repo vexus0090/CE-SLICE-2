@@ -432,16 +432,14 @@ class CharacterEditor extends UIState {
 		infoBar.alignment = CENTER;
 		uiGroup.add(infoBar);
 
-		for (h in [
-			{f: "window_header_blue", t: "Character Data", w: characterPropertiesWindow, d: 22},
-			{f: "window_header_gray", t: "Animation Info", w: characterAnimsWindow, d: 18}
-		]) {
-			var hb = new NovaButton(h.f, Std.int(h.w.bWidth), h.d, null);
-			hb.setPosition(h.w.x, h.w.y - h.d);
+		function addHeader(f:String, t:String, wx:Float, wy:Float, ww:Float, d:Int) {
+			var hb = new NovaButton(f, Std.int(ww), d, null);
+			hb.setPosition(wx, wy - d);
 			uiGroup.add(hb);
-			var ht = new UIText(h.w.x + 10, h.w.y - h.d + 2, 0, h.t, 14);
-			uiGroup.add(ht);
+			uiGroup.add(new UIText(wx + 10, wy - d + 2, 0, t, 14));
 		}
+		addHeader("window_header_blue", "Character Data", characterPropertiesWindow.x, characterPropertiesWindow.y, characterPropertiesWindow.bWidth, 22);
+		addHeader("window_header_gray", "Animation Info", characterAnimsWindow.x, characterAnimsWindow.y, characterAnimsWindow.bWidth, 18);
 
 		// Icon Info (Nova): icono de vida + id
 		{
