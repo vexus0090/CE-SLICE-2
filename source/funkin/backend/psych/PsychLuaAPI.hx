@@ -368,11 +368,10 @@ class PsychLuaAPI {
 			if (!openfl.utils.Assets.exists(full)) { Logs.warn("[Psych] addLuaScript: no existe " + base); return; }
 			PsychProps.game.scripts.add(new PsychLuaScript(full));
 		});
-		add("runHaxeFunction",, function(fn:String, ?args:Array<Dynamic>):Dynamic {
+		add("runHaxeFunction", function(fn:String, ?args:Array<Dynamic>):Dynamic {
 			var script = PsychLuaScript.running;
 			if (script == null || script.hs == null) return null;
-			@:privateAccess
-			var f:Dynamic = script.hs.interp.variables.get(fn);
+			var f:Dynamic = @:privateAccess script.hs.interp.variables.get(fn);
 			return f == null ? null : Reflect.callMethod(null, f, args == null ? [] : args);
 		});
 		add("callMethod", function(path:String, ?args:Array<Dynamic>):Dynamic {
