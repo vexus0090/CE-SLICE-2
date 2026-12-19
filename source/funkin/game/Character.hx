@@ -37,6 +37,8 @@ using StringTools;
 @:allow(funkin.game.PlayState)
 class Character extends FunkinSprite implements IBeatReceiver implements IOffsetCompatible implements IPrePostDraw {
 	public var isPlayer:Bool = false;
+	/** Personaje convertido de Psych: camera_position.x se resta en el lado del jugador (por rol, no por flip_x). */
+	public var __psy:Bool = false;
 	public var curCharacter:String = Flags.DEFAULT_CHARACTER;
 	public var sprite:String = Flags.DEFAULT_CHARACTER;
 
@@ -125,6 +127,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		__autoInterval = autoInterval;
 
 		// personajes V-Slice: se voltean como en V-Slice (BF = !flipX del json, GF/Dad = flipX), sin intercambiar animaciones ni espejar offsets
+		__psy = xml != null && xml.x.get("psych") == "true";
 		__vs = xml != null && (xml.x.get("vslice") == "true" || xml.x.get("psych") == "true"); // Psych voltea igual que V-Slice
 		if (__vs) {
 			var dataFlip:Bool = flipX;
@@ -379,7 +382,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		var baseX:Float = det ? (cast detX : Float) + (x - (cast bsX : Float)) : midpoint.x - shX;
 		var baseY:Float = det ? (cast detY : Float) + (y - (cast bsY : Float)) : midpoint.y - shY;
 		var event = EventManager.get(PointEvent).recycle(
-			baseX + (isVs ? 0 : (isPlayer ? -100 : 150)) + gx + cameraOffset.x,
+			baseX + (isVs ? 0 : (isPlayer ? -100 : 150)) + gx + ((__psy && isPlayer) ? -cameraOffset.x : cameraOffset.x),
 			baseY + (isVs ? 0 : -100) + gy + cameraOffset.y);
 		scripts.event("onGetCamPos", event);
 

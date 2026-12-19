@@ -93,14 +93,25 @@ class ScreenUtil
 		#end
 	}
 
+	/** En Full las camaras de PlayState deben ocupar todo el ancho (si se quedan en 1280 el juego se ve pegado a la izquierda). */
+	public static function fitPlayCameras():Void
+	{
+		if (!isFull || !(FlxG.state is funkin.game.PlayState))
+			return;
+		var ps:funkin.game.PlayState = cast FlxG.state;
+		for (c in [ps.camGame, ps.camHUD])
+			if (c != null && c.x == 0 && c.y == 0 && (c.width != FlxG.width || c.height != FlxG.height))
+				c.setSize(FlxG.width, FlxG.height);
+	}
+
 	public static function init()
 	{
 		if (registered)
 			return;
 		registered = true;
 		FlxG.signals.preStateCreate.add(onPreStateCreate);
-		FlxG.signals.postStateSwitch.add(() -> {adaptState(FlxG.state); updateBars();});
-		FlxG.signals.gameResized.add((_, _) -> {adaptState(FlxG.state); updateBars();});
+		FlxG.signals.postStateSwitch.add(() -> {adaptState(FlxG.state); updateBars(); fitPlayCameras();});
+		FlxG.signals.gameResized.add((_, _) -> {adaptState(FlxG.state); updateBars(); fitPlayCameras();});
 	}
 
 	/** Ancho (en px de juego) de las barras negras extra en menus de mods con pantalla Original. */

@@ -721,6 +721,7 @@ class PlayState extends MusicBeatState
 		camGame = camera;
 		FlxG.cameras.add(camHUD = new HudCamera(), false);
 		camHUD.bgColor.alpha = 0;
+		funkin.backend.utils.ScreenUtil.fitPlayCameras();
 
 		downscroll = Options.downscroll #if mobile || funkin.mobile.Hitbox.isArrowsMode() #end;
 

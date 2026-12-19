@@ -75,6 +75,11 @@ class StageSelectionScreen extends EditorTreeMenuScreen {
 		#if sys
 		// Save File
 		CoolUtil.safeSaveFile('${Paths.getAssetsRoot()}/data/stages/${creation.name}.xml', '<!DOCTYPE codename-engine-stage>\n<stage folder="${creation.path}">\n</stage>');
+		var xmlStr = '<!DOCTYPE codename-engine-stage>\n<stage folder="${creation.path}">\n</stage>';
+		if (StageFormats.newFormat != "xml") {
+			StageFormats.pending.set(creation.name, StageFormats.newFormat);
+			StageFormats.save(StageFormats.newFormat, xmlStr, creation.name, null, null);
+		}
 		#end
 
 		// Add to List

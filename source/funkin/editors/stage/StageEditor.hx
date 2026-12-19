@@ -11,6 +11,7 @@ import funkin.editors.stage.elements.*;
 import funkin.editors.stage.elements.StageSpriteButton.StageSpriteEditScreen;
 import funkin.editors.ui.UIContextMenu.UIContextMenuOption;
 import funkin.editors.extra.AxisGizmo;
+import funkin.editors.ui.UIText;
 import funkin.game.Character;
 import funkin.game.Stage;
 import haxe.xml.Access;
@@ -63,6 +64,17 @@ class StageEditor extends UIState {
 
 	public var showCharacters:Bool = true;
 
+	public var saveFormat:String = "xml";
+	public var stageSrc:String = null;
+	public var stageCached:String = null;
+	public var infoBar:UIText;
+	public var titleText:UIText;
+	public var mobilePanel:StageMobilePanel;
+	public var uiSwapped:Bool = false;
+	var nudgeStep:Float = 1;
+	public var showLines:Bool = false;
+	public var showBounds:Array<Bool> = [false, false, false];
+
 	public static inline var SPRITE_WINDOW_WIDTH:Int = 400;
 	public static inline var SPRITE_WINDOW_BUTTON_HEIGHT:Int = 64;
 
@@ -87,6 +99,11 @@ class StageEditor extends UIState {
 		SaveWarning.selectionClass = StageSelection;
 		SaveWarning.saveFunc = () -> {_file_save(null);};
 
+		var fmt = StageFormats.detect(__stage);
+		saveFormat = fmt.format;
+		stageSrc = fmt.src;
+		stageCached = fmt.cached;
+
 		topMenu = [
 			{
 				label: translate("topBar.file"),
@@ -100,6 +117,12 @@ class StageEditor extends UIState {
 						label: translate("file.saveAs"),
 						keybind: [CONTROL, SHIFT, S],
 						onSelect: _file_saveas,
+					},
+					null,
+					{
+						label: "Delete Stage",
+						color: 0xFFFF4444,
+						onSelect: _file_delete
 					},
 					null,
 					{
@@ -212,6 +235,47 @@ class StageEditor extends UIState {
 					}
 				]
 			},
+			{
+				label: "Nova View",
+				childs: [
+					{label: "Show X and Y lines", onSelect: (_) -> showLines = !showLines},
+					null,
+					{label: "Show Player camera bounds", onSelect: (_) -> showBounds[0] = !showBounds[0]},
+					{label: "Show Opponent camera bounds", onSelect: (_) -> showBounds[1] = !showBounds[1]},
+					{label: "Show Spectator camera bounds", onSelect: (_) -> showBounds[2] = !showBounds[2]}
+				]
+			},
+			{
+				label: "Preferences",
+				childs: [
+					{label: "Toggle pretty-print XML", onSelect: (_) -> Options.editorStagePrettyPrint = !Options.editorStagePrettyPrint}
+				]
+			},
+			{
+				label: "Audio",
+				childs: [
+					{label: "Music volume 100%", onSelect: (_) -> setMusicVol(1)},
+					{label: "Music volume 50%", onSelect: (_) -> setMusicVol(0.5)},
+					{label: "Music volume 25%", onSelect: (_) -> setMusicVol(0.25)},
+					{label: "Mute music", onSelect: (_) -> setMusicVol(0)}
+				]
+			},
+			{
+				label: "Converters",
+				childs: [
+					{label: "Save as Codename XML", onSelect: (_) -> convertSave("xml")},
+					{label: "Save as Psych JSON", onSelect: (_) -> convertSave("psych")},
+					{label: "Save as V-Slice JSON", onSelect: (_) -> convertSave("vslice")},
+					null,
+					{label: "Swap UI side", onSelect: (_) -> swapUISide()}
+				]
+			},
+			{
+				label: "Help",
+				childs: [
+					{label: "User Guide", keybind: [F1], onSelect: (_) -> showGuide()}
+				]
+			},
 		];
 
 		stageCamera = FlxG.camera;
@@ -268,6 +332,22 @@ class StageEditor extends UIState {
 			}
 		}
 		uiGroup.add(stageSpritesWindow);
+
+		var sb = new FlxSprite(0, FlxG.height - 28);
+		sb.frames = Paths.getSparrowAtlas("editors/nova/nova_ui_atlas");
+		sb.animation.frameName = "statusbar";
+		sb.setGraphicSize(FlxG.width, 28);
+		sb.updateHitbox();
+		sb.scrollFactor.set();
+		uiGroup.add(sb);
+		infoBar = new UIText(0, FlxG.height - 24, FlxG.width, "", 14);
+		infoBar.alignment = CENTER;
+		uiGroup.add(infoBar);
+		titleText = new UIText(FlxG.width - 260, 4, 0, "Nova Stage Editor v3.0.1", 14);
+		uiGroup.add(titleText);
+
+		mobilePanel = new StageMobilePanel(this);
+		for (b in mobilePanel.buttons) uiGroup.add(b);
 
 		add(topMenuSpr);
 		add(uiGroup);
@@ -430,6 +510,7 @@ class StageEditor extends UIState {
 
 	public override function update(elapsed:Float) {
 		super.update(elapsed);
+		updateInfoBar();
 
 		if (true) {
 			if(FlxG.keys.justPressed.ANY)
@@ -513,9 +594,95 @@ class StageEditor extends UIState {
 		else FlxG.switchState(new StageSelection());
 	}
 
+	function _file_delete(_) {
+		openSubState(new UIWarningSubstate("Delete Stage", 'Delete "${__stage}" permanently? This cannot be undone.', [
+			{
+				label: "Delete",
+				color: 0xFFFF0000,
+				onClick: (t) -> {
+					#if sys
+					for (p in [stageSrc, stageCached, '${Paths.getAssetsRoot()}/data/stages/${__stage}.xml'])
+						try {
+							if (p != null && sys.FileSystem.exists(p)) sys.FileSystem.deleteFile(p);
+						} catch (e) {}
+					#end
+					undos.save();
+					FlxG.switchState(new StageSelection());
+				}
+			},
+			{label: TU.translate("editor.cancel"), color: 0xFF00AA00, onClick: (t) -> {}}
+		]));
+	}
+
+	function convertSave(f:String) {
+		saveFormat = f;
+		_file_save(null);
+	}
+
+	function setMusicVol(v:Float) {
+		if (FlxG.sound.music != null) FlxG.sound.music.volume = v;
+	}
+
+	function showGuide() {
+		if (infoBar != null) infoBar.text = "Guia: toca un sprite en la lista para elegirlo, flechas = mover (centro: paso 1/5), 1/2/3 = ver desde BF/Dad/GF, S = guardar";
+	}
+
+	public function swapUISide() {
+		uiSwapped = !uiSwapped;
+		if (mobilePanel != null) mobilePanel.place();
+	}
+
+	function updateInfoBar() {
+		if (infoBar == null) return;
+		var t = "";
+		if (selection.length > 0) t = 'X: ${selection[0].x} | Y: ${selection[0].y} | ';
+		infoBar.text = t + (saveFormat == "psych" ? "Psych JSON" : (saveFormat == "vslice" ? "V-Slice JSON" : "Codename XML"));
+	}
+
+	public function mobileSave() _file_save(null);
+	public function zoomBy(d:Float) {
+		zoom += d;
+		updateZoom();
+	}
+	public function focusView(which:String) {
+		var c = charMap["NO_DELETE_" + which];
+		if (c != null) focusCharacter(c);
+	}
+	public function toggleChars() {
+		showCharacters = !showCharacters;
+		for (char in chars) {
+			var button:StageCharacterButton = char.extra.get(exID("button"));
+			button.isHidden = !showCharacters;
+			button.updateInfo();
+		}
+	}
+	public function undoMobile() _edit_undo(null);
+	public function redoMobile() _edit_redo(null);
+	public function resetZoom() _view_zoomreset(null);
+	public function exitMobile() _file_exit(null);
+
+	function sprInfo(sprite:FunkinSprite):StageSprInfo
+		return {x: sprite.x, y: sprite.y, scaleX: sprite.scale.x, scaleY: sprite.scale.y, skewX: sprite.skew.x, skewY: sprite.skew.y, angle: sprite.angle};
+
+	public function nudge(dx:Float, dy:Float) {
+		for (sprite in selection) {
+			if (!(sprite is FunkinSprite) || !sprite.extra.exists(exID("button"))) continue;
+			var old = sprInfo(sprite);
+			sprite.setPosition(sprite.x + dx, sprite.y + dy);
+			storeSpriteTransform(sprite);
+			undos.addToUndo(CTransform(sprite, old, sprInfo(sprite)));
+		}
+	}
+
 	function _file_save(_) {
 		#if sys
 		UIState.playEditorSound(Flags.DEFAULT_EDITOR_SAVE_SOUND);
+		if (saveFormat != "xml") {
+			var out = StageFormats.save(saveFormat, buildStage(), __stage, stageSrc, stageCached);
+			if (out != null) stageSrc = out;
+			undos.save();
+			return;
+		}
 		CoolUtil.safeSaveFile(
 			'${Paths.getAssetsRoot()}/data/stages/${__stage}.xml',
 			buildStage()
@@ -898,6 +1065,36 @@ class StageEditor extends UIState {
 
 		for(sprite in selection)
 			if(sprite is FunkinSprite) drawGuides(cast sprite);
+		drawNovaOverlays();
+	}
+
+	function drawNovaOverlays() {
+		if (!showLines && !showBounds[0] && !showBounds[1] && !showBounds[2]) return;
+		var cam = stageCamera;
+		var z = cam.zoom <= 0 ? 1 : cam.zoom;
+		// mundo -> pantalla (el zoom de Flixel gira alrededor del centro de la camara)
+		var tx = function(wx:Float):Float return (wx - cam.scroll.x - cam.width / 2) * z + cam.width / 2;
+		var ty = function(wy:Float):Float return (wy - cam.scroll.y - cam.height / 2) * z + cam.height / 2;
+		try {
+			if (DrawUtil.line == null) DrawUtil.createDrawers();
+			DrawUtil.line.cameras = [gizmosCamera]; DrawUtil.line.alpha = 0.85;
+			if (showLines) {
+				DrawUtil.drawLine(FlxPoint.weak(0, ty(0)), FlxPoint.weak(cam.width, ty(0)), 1, 0xFFFF4444);
+				DrawUtil.drawLine(FlxPoint.weak(tx(0), 0), FlxPoint.weak(tx(0), cam.height), 1, 0xFF44FF44);
+			}
+			var names = ["boyfriend", "dad", "girlfriend"];
+			var cols:Array<Int> = [0xFF4488FF, 0xFFFF8844, 0xFFFF44FF];
+			for (i in 0...3) {
+				if (!showBounds[i]) continue;
+				var c = charMap["NO_DELETE_" + names[i]];
+				if (c == null) continue;
+				var p = c.getCameraPosition();
+				var bw = FlxG.width / stage.defaultZoom, bh = FlxG.height / stage.defaultZoom;
+				var r = FlxRect.get(tx(p.x - bw / 2), ty(p.y - bh / 2), bw * z, bh * z);
+				DrawUtil.drawRect(r, 1, cols[i]);
+				r.put();
+			}
+		} catch (e) {}
 	}
 
 	function drawGuides(sprite:FunkinSprite) {

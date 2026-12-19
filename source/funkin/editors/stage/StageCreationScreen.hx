@@ -14,6 +14,7 @@ class StageCreationScreen extends UISubstateWindow {
 
 	public var saveButton:UIButton;
 	public var closeButton:UIButton;
+	public var fmtButton:UIButton;
 
 	public function new(?onSave:StageCreationData->Void) {
 		super();
@@ -27,7 +28,7 @@ class StageCreationScreen extends UISubstateWindow {
 		winTitle = translate("win-title");
 
 		winWidth = 748 - 32 + 40;
-		winHeight = 220;
+		winHeight = 270;
 
 		super.create();
 
@@ -45,6 +46,11 @@ class StageCreationScreen extends UISubstateWindow {
 
 		add(stagePathTextBox = new UITextBox(stageNameTextBox.x + 320 + 26, stageNameTextBox.y, translate("stagePath")));
 		addLabelOn(stagePathTextBox, translate("stagePath"));
+
+		add(fmtButton = new UIButton(stageNameTextBox.x, stageNameTextBox.y + 50, "Format: " + StageFormats.label(StageFormats.newFormat), function() {
+			StageFormats.newFormat = StageFormats.next(StageFormats.newFormat);
+			fmtButton.field.text = "Format: " + StageFormats.label(StageFormats.newFormat);
+		}, 220));
 
 		add(saveButton = new UIButton(windowSpr.x + windowSpr.bWidth - 20 - 125, windowSpr.y + windowSpr.bHeight - 16 - 32, TU.translate("editor.saveClose"), function() {
 			saveStageInfo();

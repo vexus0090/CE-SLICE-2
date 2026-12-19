@@ -57,7 +57,7 @@ class CharFormats {
 		return res;
 	}
 
-	static function findOriginal(norm:String, marker:String, _:String, folder:String, name:String):String {
+	public static function findOriginal(norm:String, marker:String, _:String, folder:String, name:String):String {
 		var after = norm.substr(norm.indexOf(marker) + marker.length);
 		var modDir = after.split("/")[0];
 		var root = funkin.backend.assets.ModsFolder.modsPath;
@@ -150,7 +150,7 @@ class CharFormats {
 		d.scale = scale;
 		d.flip_x = flip;
 		d.position = [r(num(c.get("x"), 0)), r(num(c.get("y"), 0))];
-		d.camera_position = [r((flip ? -1 : 1) * num(c.get("camx"), 0)), r(num(c.get("camy"), 0))];
+		d.camera_position = [r(num(c.get("camx"), 0)), r(num(c.get("camy"), 0))];
 		d.healthicon = c.exists("icon") ? c.get("icon") : name;
 		d.sing_duration = num(c.get("holdTime"), 4);
 		d.no_antialiasing = c.get("antialiasing") == "false";

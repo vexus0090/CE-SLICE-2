@@ -37,7 +37,7 @@ class CharacterEditor extends UIState {
 		return FlxG.state is CharacterEditor ? cast FlxG.state : null;
 
 	public var topMenu:Array<UIContextMenuOption>;
-	@:noCompletion private var animationIndex:Int = 6;
+	@:noCompletion private var animationIndex:Int = 9;
 	@:noCompletion private var stageIndex:Int = 3;
 
 	public var topMenuSpr:UITopMenu;
@@ -74,6 +74,9 @@ class CharacterEditor extends UIState {
 	var charCached:String = null;
 	public var mobilePanel:CharacterMobilePanel;
 	public var infoBar:UIText;
+	public var iconPreview:FlxSprite;
+	public var iconBox:UITextBox;
+	public var titleText:UIText;
 	public var uiSwapped:Bool = false;
 
 	public function new(character:String) {
@@ -282,6 +285,46 @@ class CharacterEditor extends UIState {
 				]
 			},
 			{
+				label: "View",
+				childs: [
+					{
+						label: "Swap UI Side",
+						onSelect: (_) -> swapUISide()
+					}
+				]
+			},
+			{
+				label: "Audio",
+				childs: [
+					{
+						label: "Music volume 100%",
+						onSelect: (_) -> setMusicVol(1)
+					},
+					{
+						label: "Music volume 50%",
+						onSelect: (_) -> setMusicVol(0.5)
+					},
+					{
+						label: "Music volume 25%",
+						onSelect: (_) -> setMusicVol(0.25)
+					},
+					{
+						label: "Mute music",
+						onSelect: (_) -> setMusicVol(0)
+					}
+				]
+			},
+			{
+				label: "Help",
+				childs: [
+					{
+						label: "User Guide",
+						keybind: [F1],
+						onSelect: (_) -> showGuide()
+					}
+				]
+			},
+			{
 				label: translate("topBar.animation") + " >",
 				childs: [
 					{
@@ -376,9 +419,50 @@ class CharacterEditor extends UIState {
 		characterAnimsWindow = new CharacterAnimsWindow((FlxG.width-(500-16)-16), characterPropertiesWindow.y+224+16, character);
 		uiGroup.add(characterPropertiesWindow.animsWindow = characterAnimsWindow);
 
+		var sb = new flixel.FlxSprite(0, FlxG.height - 28);
+		sb.frames = Paths.getSparrowAtlas("editors/nova/nova_ui_atlas");
+		sb.animation.frameName = "statusbar";
+		sb.setGraphicSize(FlxG.width, 28);
+		sb.updateHitbox();
+		uiGroup.add(sb);
+		titleText = new UIText(0, 4, 0, "Nova Character Editor v3.0.1", 14);
+		titleText.x = FlxG.width - 260;
+		uiGroup.add(titleText);
 		infoBar = new UIText(0, FlxG.height - 24, FlxG.width, "", 14);
 		infoBar.alignment = CENTER;
 		uiGroup.add(infoBar);
+
+		for (h in [
+			{f: "window_header_blue", t: "Character Data", w: characterPropertiesWindow, d: 22},
+			{f: "window_header_gray", t: "Animation Info", w: characterAnimsWindow, d: 18}
+		]) {
+			var hb = new NovaButton(h.f, Std.int(h.w.bWidth), h.d, null);
+			hb.setPosition(h.w.x, h.w.y - h.d);
+			uiGroup.add(hb);
+			var ht = new UIText(h.w.x + 10, h.w.y - h.d + 2, 0, h.t, 14);
+			uiGroup.add(ht);
+		}
+
+		// Icon Info (Nova): icono de vida + id
+		{
+			var iw = 230, ix = 14, iy = 70;
+			var ih = new NovaButton("window_header_blue", iw, 22, null);
+			ih.setPosition(ix, iy);
+			uiGroup.add(ih);
+			uiGroup.add(new UIText(ix + 10, iy + 2, 0, "Icon Info", 14));
+			var bg = new NovaButton("window_body", iw, 100, null);
+			bg.setPosition(ix, iy + 22);
+			uiGroup.add(bg);
+			iconPreview = new FlxSprite(ix + 10, iy + 30);
+			uiGroup.add(iconPreview);
+			iconBox = new UITextBox(ix + 90, iy + 40, character.icon != null ? character.icon : character.curCharacter, 130, 32);
+			iconBox.onChange = (t:String) -> {
+				character.icon = t;
+				refreshIconPreview();
+			};
+			uiGroup.add(iconBox);
+			refreshIconPreview();
+		}
 
 		mobilePanel = new CharacterMobilePanel(this);
 		for (b in mobilePanel.buttons) uiGroup.add(b);
@@ -590,6 +674,34 @@ class CharacterEditor extends UIState {
 
 	public function singAnim(name:String) {
 		if (characterAnimsWindow.animsList.contains(name)) playAnimation(name);
+	}
+
+	function setMusicVol(v:Float) {
+		if (FlxG.sound.music != null) FlxG.sound.music.volume = v;
+	}
+
+	function showGuide() {
+		if (infoBar != null) infoBar.text = "Guia: botones abajo = mover offset (centro: paso 1/5), cam = arrastrar, S = guardar, Converters = cambiar formato";
+	}
+
+	function refreshIconPreview() {
+		try {
+			var id = iconBox.label.text;
+			var path = Paths.image('icons/$id');
+			if (!Assets.exists(path)) path = Paths.image('icons/icon-$id');
+			if (!Assets.exists(path)) {
+				iconPreview.visible = false;
+				return;
+			}
+			var bmp = Assets.getBitmapData(path);
+			var sz = Std.int(bmp.height);
+			iconPreview.loadGraphic(path, true, bmp.width >= sz * 2 ? sz : bmp.width, sz);
+			iconPreview.setGraphicSize(70, 70);
+			iconPreview.updateHitbox();
+			iconPreview.visible = true;
+		} catch (e) {
+			iconPreview.visible = false;
+		}
 	}
 
 	public function swapUISide() {

@@ -30,8 +30,8 @@ class PsychConverters {
 		var x = el("character", [
 			["psych", true], ["flipX", playerSide], ["sprite", sprite], ["scale", scale],
 			["x", at(d.position, 0)], ["y", at(d.position, 1)],
-			// Psych resta camera_position.x en el lado del jugador
-			["camx", (playerSide ? -1 : 1) * at(d.camera_position, 0)], ["camy", at(d.camera_position, 1)],
+			// camera_position crudo; Character lo resta si juega de jugador
+			["camx", at(d.camera_position, 0)], ["camy", at(d.camera_position, 1)],
 			["icon", d.healthicon != null ? d.healthicon : id], ["holdTime", num(d.sing_duration, 4)]
 		]);
 		if (d.no_antialiasing == true) x.set("antialiasing", "false");
