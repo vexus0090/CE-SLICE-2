@@ -231,7 +231,9 @@ class CharFormats {
 		if (format == XML) return null;
 		var path = src != null ? src : defaultPath(format, name);
 		var existing:String = null;
-		try if (FileSystem.exists(path)) existing = File.getContent(path) catch (e) {}
+		try {
+			if (FileSystem.exists(path)) existing = File.getContent(path);
+		} catch (e) {}
 		CoolUtil.safeSaveFile(path, fromXml(format, xmlStr, name, existing));
 		// actualiza el XML de cache para ver los cambios sin reabrir el mod
 		if (cached != null) {

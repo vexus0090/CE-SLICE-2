@@ -254,8 +254,9 @@ class PsychProps {
 
 	public static function totalNotes():Int {
 		var n = 0;
-		try for (sl in PlayState.SONG.strumLines) if (sl.notes != null) n += sl.notes.length;
-		catch (e) {}
+		try {
+			for (sl in PlayState.SONG.strumLines) if (sl.notes != null) n += sl.notes.length;
+		} catch (e) {}
 		return n;
 	}
 
