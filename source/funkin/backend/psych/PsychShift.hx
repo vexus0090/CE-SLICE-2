@@ -19,6 +19,10 @@ class PsychShift {
 		return d > 0.5 ? d : 0;
 	}
 
+	/** true si la camara por nombre es de HUD (no la del juego). */
+	public static function hudCamName(n:String):Bool
+		return n != null && n.toLowerCase() != "camgame" && n.toLowerCase() != "game";
+
 	public static function hudCam(s:FlxSprite):Bool {
 		var g = PsychProps.game;
 		if (g == null) return false;

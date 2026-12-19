@@ -34,3 +34,12 @@ El motor de LuaJIT (ensamblador) se cae en el celular al compilar cualquier codi
 `PsychLuaFix` cambia durante la compilacion la libreria de linc_luajit por Lua 5.1 compilado desde el codigo fuente
 (`building/lua51`, C puro, licencia MIT). El codigo de Haxe es el mismo. En el log de Haxe debe salir
 "[PsychLuaFix] Lua 5.1 incluido en ...". Los mods no pueden usar la libreria `jit` ni `ffi` (casi ninguno lo hace).
+
+## Compatibilidad con varias versiones de Psych (0.6.3 / 0.7.x / 1.0.x)
+- Variables que los mods consultan: `shadersEnabled`, `lowQuality`, `flashingLights`, `version`, etc.
+- Camara: `isCameraOnForcedPos` y escribir `camFollow.x/y` bloquean el movimiento automatico de Codename hasta el siguiente cambio de seccion (como Psych).
+- `unspawnNotes.length` devuelve el total de notas del chart; `texture` puesto sobre `unspawnNotes` se aplica como skin global y `onSpawnNote` se llama por cada nota creada.
+- Funciones agregadas: addLuaScript, runHaxeFunction, luaSpriteExists, getMidpointX/Y, characterPlayAnim, soundFadeOut/In, screenCenter, callMethod, callMethodFromClass, precacheSound.
+- Videos de inicio/fin (Psych 1.0): `startVideo(file, canSkip, forMidSong, loop, playOnLoad)`; el video queda como `videoCutscene`. Si `onStartCountdown`/`onEndSong` devuelven Function_Stop, al terminar el video (o con Atras/Esc) se vuelve a llamar a startCountdown()/endSong() como en Psych. `startCountdown()` ahora arranca de verdad la cuenta.
+- Los scripts `.hx` sueltos de Psych 1.0 (p. ej. menus de pausa con CustomSubstate) NO se cargan: se usa la pausa de Codename.
+- Mas funciones: addHealth, getShaderFloat, stringSplit/StartsWith/EndsWith/Trim, setGraphicSize, updateHitbox, getMouseX/Y, mousePressed/Clicked/Released, keyJustPressed/keyPressed/keyReleased; callback onSectionHit; cameraSetTarget ahora mantiene la camara.

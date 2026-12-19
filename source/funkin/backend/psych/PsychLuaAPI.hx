@@ -121,6 +121,7 @@ class PsychLuaAPI {
 		});
 		add("setPropertyFromGroup", function(g:String, i:Int, f:String, v:Dynamic) {
 			var o:Dynamic = PsychProps.group(g)[i];
+			if (g == "unspawnNotes" && f == "texture") PsychProps.noteSkin = Std.string(v);
 			var parts = f.split(".");
 			var last = parts.pop();
 			for (part in parts) if (o != null) o = Reflect.getProperty(o, part);
@@ -169,6 +170,14 @@ class PsychLuaAPI {
 			animPrefix.set(key, prefix);
 			s.animation.addByPrefix(anim, prefix, fps == null ? 24 : fps, loop != false);
 			if (s.animation.curAnim == null && s.animation.exists(anim)) s.animation.play(anim);
+		});
+		add("addAnimationByIndices", function(tag:String, anim:String, prefix:String, indices:Dynamic, ?fps:Float, ?loop:Bool) {
+			var s:FlxSprite = obj(tag);
+			if (s == null || s.frames == null) return;
+			var idx:Array<Int> = [];
+			if (indices is String) { for (x in (indices : String).split(",")) { var n = Std.parseInt(StringTools.trim(x)); if (n != null) idx.push(n); } }
+			else if (indices is Array) idx = [for (x in (indices : Array<Dynamic>)) Std.int(x)];
+			s.animation.addByIndices(anim, prefix, idx, "", fps == null ? 24 : fps, loop == true);
 		});
 		var play = function(tag:String, anim:String, ?forced:Bool) {
 			var s:Dynamic = obj(tag);
@@ -230,6 +239,7 @@ class PsychLuaAPI {
 			var o:Dynamic = PsychProps.get(who == "dad" ? "dad" : who);
 			var g = game();
 			if (o == null || g == null || g.camFollow == null) return;
+			PsychProps.camTaken = true;
 			if (o is funkin.game.Character) {
 				var pt = cast(o, funkin.game.Character).getCameraPosition();
 				g.camFollow.setPosition(pt.x, pt.y);
@@ -269,6 +279,9 @@ class PsychLuaAPI {
 			var s:FlxSprite = obj(o);
 			if (s != null) FlxTween.color(s, d, s.color, color(c), {ease: ease(e), onComplete: (_) -> PsychLuaScript.callAll("onTweenCompleted", [t])});
 		});
+		add("noteTweenX", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {x: v}, d, e));
+		add("noteTweenAngle", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {angle: v}, d, e));
+		add("noteTweenDirection", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {direction: v}, d, e));
 		add("noteTweenY", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {y: v}, d, e));
 		add("noteTweenAlpha", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {alpha: v}, d, e));
 		add("cancelTween", function(t:String) { if (tweens.exists(t)) tweens.get(t).cancel(); });
@@ -320,12 +333,106 @@ class PsychLuaAPI {
 		add("getRandomInt", (a:Int, b:Int) -> FlxG.random.int(a, b));
 		add("getRandomFloat", (a:Float, b:Float) -> FlxG.random.float(a, b));
 		add("getRandomBool", (?c:Float) -> FlxG.random.bool(c == null ? 50 : c));
-		add("playSound", function(n:String, ?v:Float) { FlxG.sound.play(Paths.sound(n), v == null ? 1 : v); });
+		var sounds:Map<String, flixel.sound.FlxSound> = new Map();
+		add("playSound", function(n:String, ?v:Float, ?tag:String, ?loop:Bool) {
+			var snd = FlxG.sound.play(Paths.sound(n), v == null ? 1 : v, loop == true);
+			if (tag != null && tag != "") sounds.set(tag, snd);
+		});
+		add("stopSound", function(tag:String) { var sn = sounds.get(tag); if (sn != null) { sn.stop(); sounds.remove(tag); } });
+		add("soundFadeOut", function(tag:String, ?dur:Float, ?to:Float) { var sn = sounds.get(tag); if (sn != null) sn.fadeOut(dur == null ? 1 : dur, to == null ? 0 : to); });
+		add("soundFadeIn", function(tag:String, ?dur:Float, ?from:Float, ?to:Float) { var sn = sounds.get(tag); if (sn != null) sn.fadeIn(dur == null ? 1 : dur, from == null ? 0 : from, to == null ? 1 : to); });
+		add("precacheSound", function(n:String) {});
+		add("luaSpriteExists", (tag:String) -> PsychProps.objects.exists(tag));
+		add("luaTextExists", (tag:String) -> PsychProps.objects.exists(tag));
+		add("luaSoundExists", (tag:String) -> sounds.exists(tag));
+		add("getMidpointX", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getMidpoint(); var r = m.x; m.put(); return r; });
+		add("getMidpointY", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getMidpoint(); var r = m.y; m.put(); return r; });
+		add("getGraphicMidpointX", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getGraphicMidpoint(); var r = m.x; m.put(); return r; });
+		add("getGraphicMidpointY", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getGraphicMidpoint(); var r = m.y; m.put(); return r; });
+		add("screenCenter", function(tag:String, ?axes:String) {
+			var o:Dynamic = PsychProps.object(tag);
+			if (o == null) return;
+			var a = axes == null ? "xy" : axes.toLowerCase();
+			if (a.indexOf("x") >= 0) o.x = (1280 - o.width) / 2;
+			if (a.indexOf("y") >= 0) o.y = (FlxG.height - o.height) / 2;
+		});
+		add("characterPlayAnim", function(who:String, anim:String, ?force:Bool) {
+			var o:Dynamic = PsychProps.object(who);
+			if (o != null && o.playAnim != null) o.playAnim(anim, force == true);
+		});
+		add("startCountdown", () -> PsychLuaScript.doStartCountdown());
+		add("addLuaScript", function(path:String, ?ignoreAlreadyRunning:Bool):Void {
+			var base = path.endsWith(".lua") ? path : path + ".lua";
+			for (sc in PsychLuaScript.all) if (sc.path != null && sc.path.endsWith(base)) return;
+			var full = Paths.file(base);
+			if (!openfl.utils.Assets.exists(full)) { Logs.warn("[Psych] addLuaScript: no existe " + base); return; }
+			PsychProps.game.scripts.add(new PsychLuaScript(full));
+		});
+		add("runHaxeFunction",, function(fn:String, ?args:Array<Dynamic>):Dynamic {
+			var script = PsychLuaScript.running;
+			if (script == null || script.hs == null) return null;
+			@:privateAccess
+			var f:Dynamic = script.hs.interp.variables.get(fn);
+			return f == null ? null : Reflect.callMethod(null, f, args == null ? [] : args);
+		});
+		add("callMethod", function(path:String, ?args:Array<Dynamic>):Dynamic {
+			var i = path.lastIndexOf(".");
+			if (i < 0) return null;
+			var o:Dynamic = PsychProps.get(path.substr(0, i));
+			var f:Dynamic = o == null ? null : Reflect.getProperty(o, path.substr(i + 1));
+			return f == null ? null : Reflect.callMethod(o, f, args == null ? [] : args);
+		});
+		add("callMethodFromClass", function(cls:String, fn:String, ?args:Array<Dynamic>):Dynamic {
+			if (cls.endsWith("Paths") && fn == "video") return Paths.file("videos/" + (args == null ? "" : Std.string(args[0])) + ".mp4");
+			var c = Type.resolveClass(cls.startsWith("backend.") ? "funkin." + cls : cls);
+			if (c == null) return null;
+			var f:Dynamic = Reflect.field(c, fn);
+			return f == null ? null : Reflect.callMethod(c, f, args == null ? [] : args);
+		});
 		add("getSongPosition", () -> funkin.backend.system.Conductor.songPosition);
 		add("keyboardJustPressed", (k:String) -> Reflect.getProperty(FlxG.keys.justPressed, k.toUpperCase()));
 		add("keyboardPressed", (k:String) -> Reflect.getProperty(FlxG.keys.pressed, k.toUpperCase()));
 		add("keyboardReleased", (k:String) -> Reflect.getProperty(FlxG.keys.justReleased, k.toUpperCase()));
-		add("keyPressed", (k:String) -> false);
+		add("addHealth", function(v:Float) { var g = game(); g.health += v; });
+		add("getShaderFloat", function(tag:String, n:String):Dynamic { var sh = shaderOf(tag); return sh == null ? null : sh.hget(n); });
+		add("stringSplit", (s:String, sep:String) -> s.split(sep));
+		add("stringStartsWith", (s:String, p:String) -> StringTools.startsWith(s, p));
+		add("stringEndsWith", (s:String, p:String) -> StringTools.endsWith(s, p));
+		add("stringTrim", (s:String) -> StringTools.trim(s));
+		add("setGraphicSize", function(tag:String, x:Float, ?y:Float, ?upd:Bool) {
+			var o:Dynamic = PsychProps.object(tag);
+			if (o == null) return;
+			o.setGraphicSize(x, y == null ? 0 : y);
+			if (upd != false) o.updateHitbox();
+		});
+		add("updateHitbox", function(tag:String) { var o:Dynamic = PsychProps.object(tag); if (o != null) o.updateHitbox(); });
+		// raton / toque (en coordenadas de 1280 para los mods de Psych)
+		add("getMouseX", function(cam:String):Float {
+			var c = PsychProps.camera(cam);
+			var x = FlxG.mouse.getScreenPosition(c).x;
+			return PsychShift.hudCamName(cam) ? x - PsychShift.offset() : x;
+		});
+		add("getMouseY", function(cam:String):Float return FlxG.mouse.getScreenPosition(PsychProps.camera(cam)).y);
+		add("mousePressed", (?b:String) -> b == "right" ? FlxG.mouse.pressedRight : FlxG.mouse.pressed);
+		add("mouseClicked", (?b:String) -> b == "right" ? FlxG.mouse.justPressedRight : FlxG.mouse.justPressed);
+		add("mouseReleased", (?b:String) -> b == "right" ? FlxG.mouse.justReleasedRight : FlxG.mouse.justReleased);
+		var keyOf = function(k:String, mode:Int):Bool {
+			var g = game();
+			var c = g.controls;
+			var kk = k.toLowerCase();
+			switch (kk) {
+				case "left": return mode == 0 ? c.LEFT_P : mode == 1 ? c.LEFT : c.LEFT_R;
+				case "down": return mode == 0 ? c.DOWN_P : mode == 1 ? c.DOWN : c.DOWN_R;
+				case "up": return mode == 0 ? c.UP_P : mode == 1 ? c.UP : c.UP_R;
+				case "right": return mode == 0 ? c.RIGHT_P : mode == 1 ? c.RIGHT : c.RIGHT_R;
+				case "accept": return c.ACCEPT;
+			}
+			var f = Reflect.getProperty(mode == 0 ? FlxG.keys.justPressed : mode == 1 ? FlxG.keys.pressed : FlxG.keys.justReleased, k.toUpperCase());
+			return f == true;
+		};
+		add("keyJustPressed", (k:String) -> keyOf(k, 0));
+		add("keyPressed", (k:String) -> keyOf(k, 1));
+		add("keyReleased", (k:String) -> keyOf(k, 2));
 		add("cameraShake", (c:String, i:Float, d:Float) -> PsychProps.camera(c).shake(i, d));
 		add("cameraFlash", (c:String, col:String, d:Float, ?force:Bool) -> PsychProps.camera(c).flash(color(col), d, null, force == true));
 		add("triggerEvent", function(n:String, ?a:String, ?b:String) {
@@ -356,7 +463,7 @@ class PsychLuaAPI {
 			PsychProps.game.add(s);
 			return true;
 		};
-		var pl = function(tag:String, file:String, ?loop:Bool):Bool {
+		var pl = function(tag:String, file:String, ?loop:Bool, ?onDone:Void->Void):Bool {
 			var s = vids.get(tag);
 			if (s == null) { mk(tag, 0, 0, "camHUD"); s = vids.get(tag); }
 			if (file == null) return false;
@@ -375,6 +482,7 @@ class PsychLuaAPI {
 					vids.remove(tag);
 					PsychProps.objects.remove(tag);
 					try s.destroy() catch (e) {}
+					if (onDone != null) onDone();
 				});
 			});
 			try ok = s.load("assets/videos/" + f, loop == true ? ["input-repeat=65535"] : []) catch (e) {}
@@ -384,11 +492,40 @@ class PsychLuaAPI {
 		videoMake = mk; videoPlay = pl;
 		add("makeVideoSprite", mk);
 		add("playVideo", pl);
-		add("startVideo", function(file:String, ?canSkip:Bool):Bool {
-			var tag = "__psychCutscene";
+		add("startVideo", function(file:String, ?canSkip:Bool, ?forMidSong:Bool, ?loop:Bool, ?playOnLoad:Bool):Bool {
+			// como PlayState.startVideo de Psych: el sprite queda como "videoCutscene" y, si no es a mitad de cancion,
+			// al terminar se sigue con la cuenta regresiva (o con el final de la cancion)
+			var tag = "videoCutscene";
 			mk(tag, 0, 0, "camOther");
-			var s = vids.get(tag);
-			return pl(tag, file, false);
+			var sp = vids.get(tag);
+			var finished = false;
+			var skipper:Void->Void = null;
+			var done = function() {
+				if (finished) return;
+				finished = true;
+				if (skipper != null) FlxG.signals.postUpdate.remove(skipper);
+				if (forMidSong != true) PsychLuaScript.resumeAfterVideo();
+			};
+			var ok = pl(tag, file, loop == true, done);
+			if (!ok) return false;
+			// tecla/boton Atras (Android) o Esc: saltar el video
+			skipper = function() {
+				if (finished || vids.get(tag) != sp) return;
+				var back = false;
+				#if android back = FlxG.android.justReleased.BACK || FlxG.android.justPressed.BACK; #end
+				if (back || FlxG.keys.justPressed.ESCAPE) {
+					PsychLuaScript.callAll("onVideoFinished", [tag]);
+					try sp.stop() catch (e) {}
+					PsychProps.game.remove(sp, true);
+					sp.visible = false;
+					vids.remove(tag);
+					PsychProps.objects.remove(tag);
+					try sp.destroy() catch (e) {}
+					done();
+				}
+			};
+			FlxG.signals.postUpdate.add(skipper);
+			return true;
 		});
 		add("pausaVideo", function(tag:String) { var s = vids.get(tag); if (s != null) s.pause(); });
 		add("reanudaVideo", function(tag:String) { var s = vids.get(tag); if (s != null) s.resume(); });

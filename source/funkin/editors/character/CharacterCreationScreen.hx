@@ -67,6 +67,13 @@ class CharacterCreationScreen extends UISubstateWindow {
 		}, 125);
 		add(closeButton);
 		closeButton.color = 0xFFFF0000;
+
+		var fmtButton:UIButton = null;
+		fmtButton = new UIButton(characterNameTextBox.x + 340, characterNameTextBox.y, "Format: " + CharFormats.label(CharFormats.newFormat), function() {
+			CharFormats.newFormat = CharFormats.next(CharFormats.newFormat);
+			fmtButton.field.text = "Format: " + CharFormats.label(CharFormats.newFormat);
+		}, 220);
+		add(fmtButton);
 	}
 
 	public function checkRequired() {

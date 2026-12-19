@@ -71,7 +71,12 @@ class CharacterSelectionScreen extends EditorTreeMenuScreen {
 
 		// Save Data file
 		var characterPath:String = '${Paths.getAssetsRoot()}/data/characters/${name}.xml';
-		CoolUtil.safeSaveFile(characterPath, "<!DOCTYPE codename-engine-character>\n" + Printer.print(xml, true));
+		var xmlText = "<!DOCTYPE codename-engine-character>\n" + Printer.print(xml, true);
+		CoolUtil.safeSaveFile(characterPath, xmlText); // el editor trabaja siempre con el XML
+		if (CharFormats.newFormat != "xml") {
+			CharFormats.pending.set(name, CharFormats.newFormat);
+			CoolUtil.safeSaveFile(CharFormats.defaultPath(CharFormats.newFormat, name), CharFormats.fromXml(CharFormats.newFormat, xmlText, name), false);
+		}
 
 		// Save Image files 
 		for(data in imageSaveDatas)

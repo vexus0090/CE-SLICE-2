@@ -102,6 +102,10 @@ class PsychProps {
 
 	public static function reset() {
 		active = false;
+		camTaken = false;
+		noteSkin = null;
+		pendingEnd = false;
+		spawned = [];
 		shaderCache = new Map();
 		shaderSrc = new Map();
 		sharedTags = new Map();
@@ -184,6 +188,7 @@ class PsychProps {
 					return s.startsWith("../") ? s.substr(3) : "characters/" + s;
 				case "specialAnim" | "stunned" | "heyTimer" | "danceIdle": return false;
 				case "healthIcon": return c.getIcon();
+				case "cameraPosition": return [c.cameraOffset.x, c.cameraOffset.y];
 			}
 		}
 		return Reflect.getProperty(o, part);
@@ -196,13 +201,20 @@ class PsychProps {
 			case "cameraSpeed": if (parts.length == 1) return vars.exists("cameraSpeed") ? vars.get("cameraSpeed") : 1;
 			case "isCameraOnForcedPos": if (parts.length == 1) return vars.get(parts[0]);
 			case "playbackRate": if (parts.length == 1) return 1;
+
 			case "healthGain" | "healthLoss": if (parts.length == 1) return vars.exists(parts[0]) ? vars.get(parts[0]) : 1;
 			case "grpNoteSplashes": if (parts.length == 2 && parts[1] == "length") return 0;
 			case "cpuControlled": return game.strumLines.members[1].cpu;
 		}
+		var root = parts[0].split("[")[0];
+		if ((root == "boyfriendCameraOffset" || root == "opponentCameraOffset" || root == "girlfriendCameraOffset") && !vars.exists(root))
+			vars.set(root, [0.0, 0.0]);
 		switch (parts[0]) {
 			case "notes" | "unspawnNotes" | "playerStrums" | "opponentStrums" | "strumLineNotes":
-				if (parts.length == 2 && parts[1] == "length") return group(parts[0]).length;
+				if (parts.length == 2 && parts[1] == "length") {
+					var len = group(parts[0]).length;
+					return parts[0] == "unspawnNotes" ? Std.int(Math.max(len, totalNotes())) : len;
+				}
 		}
 		var o:Dynamic = object(parts[0].split("[")[0]);
 		if (parts[0].indexOf("[") >= 0) o = o == null ? null : o[Std.parseInt(parts[0].split("[")[1])];
@@ -231,8 +243,25 @@ class PsychProps {
 		setField(get(path.substr(0, i)), path.substr(i + 1), value);
 	}
 
+	/** Un script de Lua movio camFollow: Codename no debe recolocarlo cada cuadro (en Psych solo cambia al cambiar de seccion). */
+	public static var camTaken:Bool = false;
+	/** Skin global de notas que un mod puso sobre `unspawnNotes` (todas las notas aun no creadas). */
+	public static var noteSkin:String = null;
+	/** onEndSong devolvio Function_Stop (video de final): al terminar se vuelve a llamar endSong(). */
+	public static var pendingEnd:Bool = false;
+	/** Notas recien creadas que esperan su onSpawnNote de Lua. */
+	public static var spawned:Array<Note> = [];
+
+	public static function totalNotes():Int {
+		var n = 0;
+		try for (sl in PlayState.SONG.strumLines) if (sl.notes != null) n += sl.notes.length;
+		catch (e) {}
+		return n;
+	}
+
 	public static function setField(o:Dynamic, field:String, value:Dynamic) {
 		if (o == null) return;
+		if (game != null && o == game.camFollow) camTaken = true;
 		if (field == "color" && (value is String)) value = flixel.util.FlxColor.fromString(value);
 		if (o is Note) {
 			var n:Note = o;
@@ -246,6 +275,7 @@ class PsychProps {
 					n.animation.addByPrefix("scroll", c + "0");
 					n.animation.addByPrefix("hold", c + " hold piece");
 					n.animation.addByPrefix("holdend", c + " hold end");
+					if (n.animation.exists("holdend") != true) n.animation.addByPrefix("holdend", "pruple end hold");
 					n.animation.play(n.isSustainNote ? (n.nextSustain == null ? "holdend" : "hold") : "scroll");
 					n.angle = angle;
 				default:
@@ -329,7 +359,7 @@ class PsychGame implements IHScriptCustomBehaviour {
 				return o;
 			};
 			case "notes": {members: PsychProps.group("notes"), length: PsychProps.group("notes").length};
-			case "unspawnNotes": {members: PsychProps.group("unspawnNotes"), length: PsychProps.group("unspawnNotes").length};
+			case "unspawnNotes": PsychProps.group("unspawnNotes");
 			case "callOnHScript": (f:String, ?a:Array<Dynamic>) -> null;
 			case "callOnLuas": (f:String, ?args:Array<Dynamic>) -> PsychLuaScript.callAll(f, args);
 			case "setOnLuas": (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v);

@@ -84,6 +84,14 @@ class PsychLuaScript extends Script {
 		setVar("screenWidth", 1280);
 		setVar("screenHeight", flixel.FlxG.height);
 		setVar("playbackRate", 1);
+		setVar("shadersEnabled", true);
+		setVar("lowQuality", false);
+		setVar("flashingLights", true);
+		setVar("cameraZoomOnBeat", true);
+		setVar("middlescroll", false);
+		setVar("framerate", 60);
+		setVar("version", "0.7.3");
+		setVar("luaDebugMode", false);
 		setVar("buildTarget", #if android "android" #else "linux" #end);
 		setVar("songName", PlayState.SONG.meta.name);
 		Logs.warn("[Psych] 7 variables ok");
@@ -173,6 +181,48 @@ class PsychLuaScript extends Script {
 		running = old;
 	}
 
+	/** Como lcall, pero devuelve lo que la funcion de Lua retorno si fue un texto (p. ej. Function_Stop). */
+	public function lcallRet(f:String, ?args:Array<Dynamic>):String {
+		if (lua == null || !active) return null;
+		Lua.getglobal(lua, f);
+		if (Lua.type(lua, -1) != Lua.LUA_TFUNCTION) {
+			Lua.pop(lua, 1);
+			return null;
+		}
+		var old = running;
+		running = this;
+		refresh();
+		if (args != null) for (a in args) Convert.toLua(lua, a);
+		var res:String = null;
+		if (Lua.pcall(lua, args == null ? 0 : args.length, 1, 0) != 0) luaError(f);
+		else {
+			if (Lua.type(lua, -1) == Lua.LUA_TSTRING) res = Lua.tostring(lua, -1);
+			Lua.pop(lua, 1);
+		}
+		running = old;
+		return res;
+	}
+
+	static inline var STOP = "##FUNCTION_STOP";
+
+	/** startCountdown() de Psych: vuelve a preguntar a los scripts (onStartCountdown) y solo arranca si nadie lo frena. */
+	public static function doStartCountdown():Bool {
+		var stop = false;
+		for (s in all.copy()) if (s.lcallRet("onStartCountdown") == STOP) stop = true;
+		if (stop) return false;
+		callAll("onCountdownStarted");
+		PlayState.instance.startCountdown();
+		return true;
+	}
+
+	/** Lo que Psych hace al terminar un video de inicio/fin de cancion. */
+	public static function resumeAfterVideo() {
+		if (PsychProps.pendingEnd) {
+			PsychProps.pendingEnd = false;
+			PlayState.instance.endSong();
+		} else doStartCountdown();
+	}
+
 	/** Codename llama con sus nombres; aqui se convierten a los de Psych. */
 	override function onCall(func:String, p:Array<Dynamic>):Dynamic {
 		var e:Dynamic = p != null && p.length > 0 ? p[0] : null;
@@ -185,10 +235,17 @@ class PsychLuaScript extends Script {
 			case "postUpdate": lcall("onUpdatePost", [e]);
 			case "beatHit": lcall("onBeatHit");
 			case "stepHit": lcall("onStepHit");
-			case "onStartCountdown": lcall("onStartCountdown");
+			case "measureHit": lcall("onSectionHit");
+			case "onStartCountdown":
+				if (lcallRet("onStartCountdown") == STOP) { if (e != null) e.cancel(); }
+				else lcall("onCountdownStarted");
 			case "onCountdown": lcall("onCountdownTick", [e.swagCounter]);
 			case "onSongStart": lcall("onSongStart");
-			case "onSongEnd": lcall("onEndSong");
+			case "onSongEnd":
+				if (lcallRet("onEndSong") == STOP) {
+					PsychProps.pendingEnd = true;
+					if (e != null) e.cancel();
+				}
 			case "onGamePause": lcall("onPause");
 			case "onSubstateClose": lcall("onResume");
 			case "onGameOver": lcall("onGameOverStart");

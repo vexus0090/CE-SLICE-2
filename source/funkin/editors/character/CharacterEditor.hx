@@ -37,7 +37,7 @@ class CharacterEditor extends UIState {
 		return FlxG.state is CharacterEditor ? cast FlxG.state : null;
 
 	public var topMenu:Array<UIContextMenuOption>;
-	@:noCompletion private var animationIndex:Int = 5;
+	@:noCompletion private var animationIndex:Int = 6;
 	@:noCompletion private var stageIndex:Int = 3;
 
 	public var topMenuSpr:UITopMenu;
@@ -67,6 +67,14 @@ class CharacterEditor extends UIState {
 	public static var undos:UndoList<CharacterEditorChange>;
 
 	var dragTypeMenu:UIContextMenuOptionSpr = null;
+
+	// ---- formato (xml / psych / vslice) ----
+	public var saveFormat:String = "xml";
+	var charSrc:String = null;
+	var charCached:String = null;
+	public var mobilePanel:CharacterMobilePanel;
+	public var infoBar:UIText;
+	public var uiSwapped:Bool = false;
 
 	public function new(character:String) {
 		super();
@@ -252,6 +260,28 @@ class CharacterEditor extends UIState {
 				]
 			},
 			{
+				label: "Converters",
+				childs: [
+					{
+						label: "Save as Codename XML",
+						onSelect: (_) -> convertSave("xml")
+					},
+					{
+						label: "Save as Psych JSON",
+						onSelect: (_) -> convertSave("psych")
+					},
+					{
+						label: "Save as V-Slice JSON",
+						onSelect: (_) -> convertSave("vslice")
+					},
+					null,
+					{
+						label: "Swap UI side",
+						onSelect: (_) -> swapUISide()
+					}
+				]
+			},
+			{
 				label: translate("topBar.animation") + " >",
 				childs: [
 					{
@@ -283,6 +313,19 @@ class CharacterEditor extends UIState {
 				]
 			},
 		];
+
+		FlxG.camera.bgColor = 0xFF3A3C3F;
+		var novaBg = new FlxSprite().loadGraphic(Paths.image("menus/menuTransparent"));
+		novaBg.setGraphicSize(FlxG.width, FlxG.height);
+		novaBg.updateHitbox();
+		novaBg.scrollFactor.set();
+		novaBg.alpha = 0.35;
+		add(novaBg);
+
+		var det = CharFormats.detect(__character);
+		saveFormat = det.format;
+		charSrc = det.src;
+		charCached = det.cached;
 
 		charCamera = FlxG.camera;
 
@@ -332,6 +375,13 @@ class CharacterEditor extends UIState {
 
 		characterAnimsWindow = new CharacterAnimsWindow((FlxG.width-(500-16)-16), characterPropertiesWindow.y+224+16, character);
 		uiGroup.add(characterPropertiesWindow.animsWindow = characterAnimsWindow);
+
+		infoBar = new UIText(0, FlxG.height - 24, FlxG.width, "", 14);
+		infoBar.alignment = CENTER;
+		uiGroup.add(infoBar);
+
+		mobilePanel = new CharacterMobilePanel(this);
+		uiGroup.add(mobilePanel);
 
 		add(uiGroup);
 
@@ -424,6 +474,7 @@ class CharacterEditor extends UIState {
 			animationText.y = Std.int((animationTopButton.bHeight - animationText.height) / 2);
 		}
 		animationText.text = '"${characterFakeAnim}"';
+		updateInfoBar();
 
 		StageEditor.calcSpriteBounds(character);
 
@@ -489,23 +540,71 @@ class CharacterEditor extends UIState {
 	function _file_save(_) {
 		#if sys
 		UIState.playEditorSound(Flags.DEFAULT_EDITOR_SAVE_SOUND);
-		CoolUtil.safeSaveFile(
-			Paths.assetsTree.getPath(Paths.xml('characters/${character.curCharacter}'))
-				?? '${Paths.getAssetsRoot()}/data/characters/${character.curCharacter}.xml',
-			buildCharacter()
-		);
+		writeAs(saveFormat);
 		#else
 		_file_saveas(_);
 		#end
 		undos.save();
 	}
 
+	function writeAs(format:String) {
+		var name = character.curCharacter;
+		if (format == "xml") {
+			CoolUtil.safeSaveFile(
+				Paths.assetsTree.getPath(Paths.xml('characters/${name}'))
+					?? '${Paths.getAssetsRoot()}/data/characters/${name}.xml',
+				buildCharacter()
+			);
+		} else {
+			CharFormats.save(format, buildCharacter(), name, charSrc, charCached);
+		}
+	}
+
 	function _file_saveas(_) {
 		UIState.playEditorSound(Flags.DEFAULT_EDITOR_SAVE_SOUND);
-		openSubState(new SaveSubstate(buildCharacter(), {
-			defaultSaveFile: '${character.curCharacter}.xml'
+		var name = character.curCharacter;
+		var data = saveFormat == "xml" ? buildCharacter() : CharFormats.fromXml(saveFormat, buildCharacter(), name);
+		openSubState(new SaveSubstate(data, {
+			defaultSaveFile: '${name}.${CharFormats.extension(saveFormat)}'
 		}));
 		undos.save();
+	}
+
+	/** Convierte y guarda en otro formato (el archivo original no se toca). */
+	function convertSave(format:String) {
+		var name = character.curCharacter;
+		var data = CharFormats.fromXml(format, buildCharacter(), name);
+		openSubState(new SaveSubstate(data, {
+			defaultSaveFile: '${name}.${CharFormats.extension(format)}'
+		}));
+	}
+
+	public function zoomBy(v:Float) {
+		zoom += v;
+		__camZoom = Math.pow(2, zoom);
+	}
+
+	public function mobileSave() _file_save(null);
+
+	public function nudge(x:Float, y:Float) _change_offset(x, y);
+
+	public function singAnim(name:String) {
+		if (characterAnimsWindow.animsList.contains(name)) playAnimation(name);
+	}
+
+	public function swapUISide() {
+		uiSwapped = !uiSwapped;
+		if (mobilePanel != null) mobilePanel.place();
+	}
+
+	function updateInfoBar() {
+		if (infoBar == null || character == null) return;
+		var ox:Float = 0, oy:Float = 0;
+		if (characterFakeAnim != null && character.animOffsets.exists(characterFakeAnim)) {
+			ox = character.animOffsets[characterFakeAnim].x;
+			oy = character.animOffsets[characterFakeAnim].y;
+		}
+		infoBar.text = 'X: ${ox} | Y: ${oy} | ${CharFormats.label(saveFormat)}';
 	}
 
 	function _file_exit(_) {
