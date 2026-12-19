@@ -9,6 +9,9 @@ using StringTools;
 class PsychMod {
 	public static var cacheRoot:String = "./.psych_cache/";
 
+	/** arrowSkin / splashSkin del chart de cada cancion (en minusculas). */
+	public static var skins:Map<String, String> = [];
+
 	public static function isPsychFolder(path:String):Bool {
 		if (!FileSystem.exists(path) || !FileSystem.isDirectory(path)) return false;
 		if (FileSystem.exists('$path/_polymod_meta.json')) return false;

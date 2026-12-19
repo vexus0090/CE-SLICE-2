@@ -111,6 +111,8 @@ class PsychProps {
 		sharedTags = new Map();
 		objects = [];
 		vars = [];
+		vnotes = null;
+		noteOv = [];
 		FlxG.cameras.add(camOther = new FlxCamera(), false);
 		camOther.bgColor = 0;
 	}
@@ -118,8 +120,37 @@ class PsychProps {
 	static var notesCache:Array<Dynamic> = null;
 	static var notesCacheTick:Float = -1;
 
+	/** Notas del chart aun sin crear (Psych `unspawnNotes`): se leen/escriben aqui y se aplican al crearse la nota real. */
+	static var vnotes:Array<Dynamic> = null;
+	public static var noteOv:Map<String, Dynamic> = [];
+
+	public static function noteKey(sl:Int, time:Float, id:Int):String
+		return sl + ":" + Std.int(time * 10) + ":" + id;
+
+	static function buildVNotes():Array<Dynamic> {
+		var list:Array<VNote> = [];
+		try {
+			var sls = PlayState.SONG.strumLines;
+			for (i in 0...sls.length) {
+				var sl = sls[i];
+				if (sl.notes == null) continue;
+				for (cn in sl.notes) {
+					var tname:String = cn.type > 0 ? PlayState.SONG.noteTypes[cn.type - 1] : "";
+					var t:Int = cast sl.type;
+					list.push(new VNote(noteKey(i, cn.time, cn.id), tname == null ? "" : tname, t == 1, t == 2 || tname == "GF Sing", cn.id % 4, cn.time, cn.sLen, i));
+				}
+			}
+		} catch (e) {}
+		list.sort((a, b) -> a.strumTime < b.strumTime ? -1 : (a.strumTime > b.strumTime ? 1 : 0));
+		return cast list;
+	}
+
 	public static function group(name:String):Array<Dynamic> {
-		if (name == "notes" || name == "unspawnNotes") {
+		if (name == "unspawnNotes") {
+			if (vnotes == null) vnotes = buildVNotes();
+			return vnotes;
+		}
+		if (name == "notes") {
 			var t = FlxG.game.ticks;
 			if (notesCache == null || t != notesCacheTick) {
 				var all:Array<Dynamic> = [];
@@ -177,6 +208,7 @@ class PsychProps {
 			return arr == null ? null : arr[Std.parseInt(part.substr(i + 1))];
 		}
 		if (o is Note) return noteProp(o, part);
+		if (o is VNote) return (o : VNote).get(part);
 		if (o is funkin.game.Character) {
 			var c:funkin.game.Character = o;
 			switch (part) {
@@ -205,6 +237,9 @@ class PsychProps {
 			case "healthGain" | "healthLoss": if (parts.length == 1) return vars.exists(parts[0]) ? vars.get(parts[0]) : 1;
 			case "grpNoteSplashes": if (parts.length == 2 && parts[1] == "length") return 0;
 			case "cpuControlled": return game.strumLines.members[1].cpu;
+			case "songMisses": if (parts.length == 1) return Reflect.getProperty(game, "misses") ?? 0;
+			case "songScore": if (parts.length == 1) return Reflect.getProperty(game, "songScore") ?? 0;
+			case "songHits": if (parts.length == 1) return Reflect.getProperty(game, "songHits") ?? 0;
 		}
 		var root = parts[0].split("[")[0];
 		if ((root == "boyfriendCameraOffset" || root == "opponentCameraOffset" || root == "girlfriendCameraOffset") && !vars.exists(root))
@@ -260,8 +295,42 @@ class PsychProps {
 		return n;
 	}
 
+	/** arrowSkin del chart (Psych) de la cancion actual, ya resuelto a una ruta que existe. */
+	public static function songSkin():Null<String> {
+		try {
+			var k = PsychMod.skins.get(PlayState.SONG.meta.name.toLowerCase());
+			if (k == null) return null;
+			var r = resolveSkin(k);
+			return skinExists(r) ? r : null;
+		} catch (e) {}
+		return null;
+	}
+
+	static function skinExists(k:String):Bool {
+		try {
+			var p = Paths.image(k, null, false);
+			return p != null && openfl.utils.Assets.exists(p);
+		} catch (e) {}
+		return false;
+	}
+
+	/** Psych acepta skins en images/ o en images/noteSkins/; Codename necesita la ruta exacta. */
+	public static function resolveSkin(v:String):String {
+		if (v == null || skinExists(v)) return v;
+		var b = v.substr(v.lastIndexOf("/") + 1);
+		for (c in [b, "noteSkins/" + b]) if (skinExists(c)) return c;
+		return v;
+	}
+
+	/** Cambios de Lua pendientes para una nota real (las piezas de hold usan los de su nota padre). */
+	public static function overridesOf(n:Note, strumLineID:Int):Dynamic {
+		var p:Note = (n.isSustainNote && n.sustainParent != null) ? n.sustainParent : n;
+		return noteOv.get(noteKey(strumLineID, p.strumTime, p.noteData));
+	}
+
 	public static function setField(o:Dynamic, field:String, value:Dynamic) {
 		if (o == null) return;
+		if (o is VNote) { (o : VNote).set(field, value); return; }
 		if (game != null && o == game.camFollow) camTaken = true;
 		if (field == "color" && (value is String)) value = flixel.util.FlxColor.fromString(value);
 		if (o is Note) {
@@ -269,9 +338,12 @@ class PsychProps {
 			switch (field) {
 				case "ignoreNote": n.avoid = value == true || value == "true";
 				case "texture":
+					value = resolveSkin(Std.string(value));
 					n.extra.set(field, value);
 					var angle = n.angle;
-					n.frames = Paths.getFrames(value);
+					var nf = Paths.getFrames(value);
+					if (nf == null) return;
+					n.frames = nf;
 					var c = ["purple", "blue", "green", "red"][n.strumID % 4];
 					n.animation.addByPrefix("scroll", c + "0");
 					n.animation.addByPrefix("hold", c + " hold piece");
@@ -290,7 +362,7 @@ class PsychProps {
 			var st:funkin.game.Strum = o;
 			var cur = st.animation.curAnim != null ? st.animation.curAnim.name : "static";
 			var sx = st.scale.x, sy = st.scale.y;
-			var fr = Paths.getFrames(value);
+			var fr = Paths.getFrames(resolveSkin(Std.string(value)));
 			if (fr == null) return;
 			st.frames = fr;
 			var dir = ["left", "down", "up", "right"][st.ID % 4];
@@ -344,6 +416,58 @@ class PsychProps {
 	}
 }
 
+/** Nota del chart que todavia no existe como objeto. */
+class VNote {
+	public var key:String;
+	public var noteType:String;
+	public var mustPress:Bool;
+	public var gfNote:Bool;
+	public var noteData:Int;
+	public var strumTime:Float;
+	public var sustainLength:Float;
+	public var isSustainNote:Bool = false;
+	public var strumLine:Int;
+	public var noteSplashData:Dynamic = {};
+	public var rgbShader:Dynamic = {enabled: true};
+
+	public function new(key:String, type:String, must:Bool, gf:Bool, data:Int, time:Float, sLen:Float, sl:Int) {
+		this.key = key;
+		noteType = type;
+		mustPress = must;
+		gfNote = gf;
+		noteData = data;
+		strumTime = time;
+		sustainLength = sLen;
+		strumLine = sl;
+	}
+
+	public function get(f:String):Dynamic {
+		var ov = PsychProps.noteOv.get(key);
+		if (ov != null && Reflect.hasField(ov, f)) return Reflect.field(ov, f);
+		return switch (f) {
+			case "noteType": noteType;
+			case "mustPress": mustPress;
+			case "gfNote": gfNote;
+			case "noteData": noteData;
+			case "strumTime": strumTime;
+			case "sustainLength": sustainLength;
+			case "isSustainNote": false;
+			case "noteSplashData": noteSplashData;
+			case "rgbShader": rgbShader;
+			case "visible": true;
+			case "ignoreNote" | "noAnimation" | "hitCausesMiss" | "lowPriority": false;
+			case "texture" | "animSuffix": "";
+			default: null;
+		}
+	}
+
+	public function set(f:String, v:Dynamic) {
+		var ov = PsychProps.noteOv.get(key);
+		if (ov == null) PsychProps.noteOv.set(key, ov = {});
+		Reflect.setField(ov, f, v);
+	}
+}
+
 /** El `game` que ven los runHaxeCode de Psych. */
 class PsychGame implements IHScriptCustomBehaviour {
 	public function new() {}
@@ -361,6 +485,12 @@ class PsychGame implements IHScriptCustomBehaviour {
 			};
 			case "notes": {members: PsychProps.group("notes"), length: PsychProps.group("notes").length};
 			case "unspawnNotes": PsychProps.group("unspawnNotes");
+			case "variables": {
+				get: (k:String) -> PsychProps.vars.get(k),
+				set: (k:String, v:Dynamic) -> { PsychProps.vars.set(k, v); return v; },
+				exists: (k:String) -> PsychProps.vars.exists(k),
+				remove: (k:String) -> PsychProps.vars.remove(k)
+			};
 			case "callOnHScript": (f:String, ?a:Array<Dynamic>) -> null;
 			case "callOnLuas": (f:String, ?args:Array<Dynamic>) -> PsychLuaScript.callAll(f, args);
 			case "setOnLuas": (k:String, v:Dynamic) -> PsychLuaScript.setAll(k, v);

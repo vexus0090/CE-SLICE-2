@@ -14,13 +14,46 @@ class PsychBuiltinEvents extends Script {
 	public override function onCreate(path:String) {}
 
 	var lastCamTarget:Int = -99;
+	var lastDown:Bool = false;
 
 	override function onCall(func:String, p:Array<Dynamic>):Dynamic {
+		if (func == "postCreate") {
+			var sk = PsychProps.songSkin();
+			if (sk != null) for (sl in PlayState.instance.strumLines.members) for (st in sl.members) PsychProps.setField(st, "texture", sk);
+			return null;
+		}
 		if (func == "onNoteCreation" && p != null && p[0] != null) {
 			var ev:Dynamic = p[0];
-			if (PsychProps.noteSkin != null && ev.noteSprite == "game/notes/default") ev.noteSprite = PsychProps.noteSkin;
+			var skin = PsychProps.songSkin();
+			if (skin != null && ev.noteSprite == "game/notes/default") ev.noteSprite = skin;
+			var ov:Dynamic = PsychProps.overridesOf(ev.note, ev.strumLineID);
+			if (ov != null) {
+				var nt:funkin.game.Note = ev.note;
+				if (ov.texture != null && Std.string(ov.texture) != "") ev.noteSprite = PsychProps.resolveSkin(Std.string(ov.texture));
+				if (ov.animSuffix != null) ev.animSuffix = Std.string(ov.animSuffix);
+				if (ov.ignoreNote != null) nt.avoid = ov.ignoreNote == true || ov.ignoreNote == "true";
+				if (ov.noAnimation == true) nt.extra.set("psych_noAnim", true);
+				if (ov.visible == false) nt.visible = false;
+			}
 			PsychProps.spawned.push(ev.note);
 			return null;
+		}
+		if ((func == "onPlayerHit" || func == "onDadHit") && p != null && p[0] != null) {
+			var hit:Dynamic = p[0];
+			var hn:funkin.game.Note = hit.note;
+			if (hn != null) {
+				var src:funkin.game.Note = (hn.isSustainNote && hn.sustainParent != null) ? hn.sustainParent : hn;
+				if (hn.extra.get("psych_noAnim") == true || src.extra.get("psych_noAnim") == true) hit.animCancelled = true;
+			}
+			return null;
+		}
+		if (func == "postUpdate") {
+			// el downscroll puede cambiar despues de cargar los scripts (controles de V-Slice, opciones): se les avisa
+			var dn = PsychProps.isDownscroll();
+			if (dn != lastDown) {
+				lastDown = dn;
+				PsychLuaScript.setAll("downscroll", dn);
+			}
 		}
 		if (func == "postUpdate" && PsychProps.spawned.length > 0) {
 			var list = PsychProps.spawned;

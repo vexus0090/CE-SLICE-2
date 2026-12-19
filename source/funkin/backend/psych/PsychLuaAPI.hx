@@ -110,18 +110,21 @@ class PsychLuaAPI {
 		inline function add(n:String, f:Dynamic) Lua_helper.add_callback(l, n, f);
 		var game = () -> PsychProps.game;
 
+		// variables compartidas entre scripts (game.variables de Psych)
+		add("setVar", (k:String, v:Dynamic) -> { PsychProps.vars.set(k, v); return v; });
+		add("getVar", (k:String) -> PsychProps.vars.get(k));
+
 		// propiedades
 		add("getProperty", (p:String) -> PsychProps.get(p));
 		add("setProperty", (p:String, v:Dynamic) -> PsychProps.set(p, v));
 		add("getPropertyFromGroup", function(g:String, i:Int, f:String):Dynamic {
 			var o:Dynamic = PsychProps.group(g)[i];
 			if (o == null) return null;
-			for (part in f.split(".")) o = (o is funkin.game.Note) ? PsychProps.noteProp(o, part) : Reflect.getProperty(o, part);
+			for (part in f.split(".")) o = (o is funkin.game.Note) ? PsychProps.noteProp(o, part) : ((o is PsychProps.VNote) ? o.get(part) : Reflect.getProperty(o, part));
 			return o;
 		});
 		add("setPropertyFromGroup", function(g:String, i:Int, f:String, v:Dynamic) {
 			var o:Dynamic = PsychProps.group(g)[i];
-			if (g == "unspawnNotes" && f == "texture") PsychProps.noteSkin = Std.string(v);
 			var parts = f.split(".");
 			var last = parts.pop();
 			for (part in parts) if (o != null) o = Reflect.getProperty(o, part);
@@ -279,11 +282,11 @@ class PsychLuaAPI {
 			var s:FlxSprite = obj(o);
 			if (s != null) FlxTween.color(s, d, s.color, color(c), {ease: ease(e), onComplete: (_) -> PsychLuaScript.callAll("onTweenCompleted", [t])});
 		});
-		add("noteTweenX", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {x: v}, d, e));
-		add("noteTweenAngle", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {angle: v}, d, e));
-		add("noteTweenDirection", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {direction: v}, d, e));
-		add("noteTweenY", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {y: v}, d, e));
-		add("noteTweenAlpha", (t:String, i:Int, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[i], {alpha: v}, d, e));
+		add("noteTweenX", (t:String, i:Dynamic, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[Std.parseInt(Std.string(i))], {x: v}, d, e));
+		add("noteTweenAngle", (t:String, i:Dynamic, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[Std.parseInt(Std.string(i))], {angle: v}, d, e));
+		add("noteTweenDirection", (t:String, i:Dynamic, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[Std.parseInt(Std.string(i))], {direction: v}, d, e));
+		add("noteTweenY", (t:String, i:Dynamic, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[Std.parseInt(Std.string(i))], {y: v}, d, e));
+		add("noteTweenAlpha", (t:String, i:Dynamic, v:Float, d:Float, ?e:String) -> tween(t, PsychProps.group("strumLineNotes")[Std.parseInt(Std.string(i))], {alpha: v}, d, e));
 		add("cancelTween", function(t:String) { if (tweens.exists(t)) tweens.get(t).cancel(); });
 		add("runTimer", function(tag:String, ?time:Float, ?loops:Int) {
 			if (timers.exists(tag)) timers.get(tag).cancel();
@@ -447,19 +450,38 @@ class PsychLuaAPI {
 		// ---- video (hxvlc, via el VSVideoSprite del motor) ----
 		#if VIDEO_CUTSCENES
 		var vids:Map<String, funkin.backend.vslice.api.VSVideo.VSVideoSprite> = new Map();
+		// fondo negro detras de cada video (para que no se vea lo de atras sin estirar el video)
+		var bgs:Map<String, FlxSprite> = new Map();
+		var dropBg = function(tag:String) {
+			var b = bgs.get(tag);
+			if (b == null) return;
+			PsychProps.game.remove(b, true);
+			b.destroy();
+			bgs.remove(tag);
+		};
+		// el video se queda en su tamano original (sin agrandar ni estirar), centrado
 		var fit = function(s:funkin.backend.vslice.api.VSVideo.VSVideoSprite) {
-			s.setGraphicSize(FlxG.width, FlxG.height);
+			s.scale.set(1, 1);
 			s.updateHitbox();
-			s.setPosition(0, 0);
+			s.setPosition((FlxG.width - s.width) / 2, (FlxG.height - s.height) / 2);
 		};
 		var mk = function(tag:String, x:Float, y:Float, cam:String):Bool {
 			var old = vids.get(tag);
 			if (old != null) { PsychProps.game.remove(old, true); old.destroy(); }
+			dropBg(tag);
 			var s = new funkin.backend.vslice.api.VSVideo.VSVideoSprite(x, y);
-			s.cameras = [PsychProps.camera(cam == null || cam == "" ? "camHUD" : cam)];
+			// siempre en la HUD y por detras de las notas, para que el video no las tape
+			s.cameras = [PsychProps.game.camHUD];
+			var bg = new FlxSprite(0, 0).makeGraphic(1, 1, 0xFF000000);
+			bg.setGraphicSize(FlxG.width, FlxG.height);
+			bg.updateHitbox();
+			bg.scrollFactor.set();
+			bg.cameras = [PsychProps.game.camHUD];
+			bgs.set(tag, bg);
 			vids.set(tag, s);
 			PsychProps.objects.set(tag, s);
-			PsychProps.game.add(s);
+			PsychProps.insertSprite(bg, false);
+			PsychProps.insertSprite(s, false);
 			return true;
 		};
 		var pl = function(tag:String, file:String, ?loop:Bool, ?onDone:Void->Void):Bool {
@@ -477,6 +499,7 @@ class PsychLuaAPI {
 				new flixel.util.FlxTimer().start(0.05, function(_) {
 					if (vids.get(tag) != s) return;
 					PsychProps.game.remove(s, true);
+					dropBg(tag);
 					s.visible = false;
 					vids.remove(tag);
 					PsychProps.objects.remove(tag);
@@ -495,7 +518,7 @@ class PsychLuaAPI {
 			// como PlayState.startVideo de Psych: el sprite queda como "videoCutscene" y, si no es a mitad de cancion,
 			// al terminar se sigue con la cuenta regresiva (o con el final de la cancion)
 			var tag = "videoCutscene";
-			mk(tag, 0, 0, "camOther");
+			mk(tag, 0, 0, "camHUD");
 			var sp = vids.get(tag);
 			var finished = false;
 			var skipper:Void->Void = null;
@@ -516,6 +539,7 @@ class PsychLuaAPI {
 					PsychLuaScript.callAll("onVideoFinished", [tag]);
 					try sp.stop() catch (e) {}
 					PsychProps.game.remove(sp, true);
+					dropBg(tag);
 					sp.visible = false;
 					vids.remove(tag);
 					PsychProps.objects.remove(tag);
@@ -532,6 +556,7 @@ class PsychLuaAPI {
 			var s = vids.get(tag);
 			if (s == null) return;
 			PsychProps.game.remove(s, true);
+			dropBg(tag);
 			s.destroy();
 			vids.remove(tag);
 			PsychProps.objects.remove(tag);

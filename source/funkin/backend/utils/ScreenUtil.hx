@@ -83,9 +83,8 @@ class ScreenUtil
 		var isMs = (state is funkin.backend.scripting.ModState);
 		var ln = funkin.backend.scripting.ModState.lastName;
 		var isEd = isMs && ln != null && ln.indexOf("Mi") == 0 && ln.indexOf("Editor") > 0;
-		// La pantalla Full solo se usa en el gameplay (PlayState): menus, editores y demas estados van en Original.
-		var notGameplay = !(state is funkin.game.PlayState);
-		var want = notGameplay || (funkin.options.Options.modMenusOriginal && isMs) || isEd || Type.getClassName(Type.getClass(state)).indexOf("funkin.editors.") == 0;
+		// Full en todo el juego (menus y editores incluidos); solo los menus de mod van en Original si esa opcion esta activa.
+		var want = funkin.options.Options.modMenusOriginal && isMs;
 		if (funkin.backend.system.FunkinRatioScaleMode.forceOriginal != want)
 		{
 			funkin.backend.system.FunkinRatioScaleMode.forceOriginal = want;

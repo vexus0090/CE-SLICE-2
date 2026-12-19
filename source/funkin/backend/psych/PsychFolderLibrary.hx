@@ -71,6 +71,7 @@ class PsychFolderLibrary extends ModsFolderLibrary {
 					write('songs/$song/events.json', PsychConverters.events(raw, ev != null ? read(ev) : null));
 					var d:Dynamic = Json.parse(raw);
 					if (d.song != null && !(d.song is String)) d = d.song;
+					if (d.arrowSkin != null && Std.string(d.arrowSkin) != "") PsychMod.skins.set(song.toLowerCase(), Std.string(d.arrowSkin));
 					write('songs/$song/meta.json', Json.stringify({name: song, bpm: d.bpm, needsVoices: d.needsVoices != false}));
 				} else if ((p.length == 2 && p[0] == "images" || p.length == 3 && p[0] == "images" && p[1] == "noteSkins") && base == "NOTE_assets" && (name.endsWith(".png") || name.endsWith(".xml"))) {
 					// Psych carga NOTE_assets como skin por defecto; Codename usa game/notes/default

@@ -21,12 +21,10 @@ class EditorLauncher {
 	}
 
 	public static function character(name:String):FlxState {
-		if (has("MiCharacterEditor")) return new ModState("MiCharacterEditor", {character: name});
 		return new CharacterEditor(name);
 	}
 
 	public static function stage(name:String):FlxState {
-		if (has("MiStageEditor")) return new ModState("MiStageEditor", {stage: name});
 		return new StageEditor(name);
 	}
 }
