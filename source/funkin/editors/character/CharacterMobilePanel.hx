@@ -3,7 +3,8 @@ package funkin.editors.character;
 /**
  * Panel tactil con la apariencia de Nova (botones del atlas): CAM, zoom, guardar, cantar, flechas de offset.
  */
-class CharacterMobilePanel extends FlxTypedGroup<FlxSprite> {
+class CharacterMobilePanel {
+	public var buttons:Array<NovaButton> = [];
 	var ed:CharacterEditor;
 	var items:Array<{b:NovaButton, x:Float, y:Float}> = [];
 	var step:Float = 1;
@@ -12,7 +13,6 @@ class CharacterMobilePanel extends FlxTypedGroup<FlxSprite> {
 	var camBtn:NovaButton;
 
 	public function new(ed:CharacterEditor) {
-		super();
 		this.ed = ed;
 
 		camBtn = put("btn_cam", 0, 0, 64, 64, toggleCam);
@@ -38,7 +38,7 @@ class CharacterMobilePanel extends FlxTypedGroup<FlxSprite> {
 	function put(frame:String, x:Float, y:Float, w:Int, h:Int, cb:Void->Void):NovaButton {
 		var b = new NovaButton(frame, w, h, cb);
 		b.uiCam = ed.uiCamera;
-		add(b);
+		buttons.push(b);
 		items.push({b: b, x: x, y: y});
 		return b;
 	}

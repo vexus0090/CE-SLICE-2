@@ -381,7 +381,7 @@ class CharacterEditor extends UIState {
 		uiGroup.add(infoBar);
 
 		mobilePanel = new CharacterMobilePanel(this);
-		uiGroup.add(mobilePanel);
+		for (b in mobilePanel.buttons) uiGroup.add(b);
 
 		add(uiGroup);
 
