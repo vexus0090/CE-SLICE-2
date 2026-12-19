@@ -1961,8 +1961,8 @@ function warmUp() {
 function onFrameInner() {
 	warmUp();
 	perfTick();
-	charEditorRedirect();
-	stageEditorRedirect();
+	// charEditorRedirect(); (editores Nova nativos)
+	// stageEditorRedirect(); (editores Nova nativos)
 	if (btn == null) return;
 	if (cooldown > 0) cooldown -= 1 / 60;
 	// el nombre del mod puede tardar en fijarse al arrancar: se re-sincroniza los primeros 3 segundos
