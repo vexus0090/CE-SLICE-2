@@ -712,6 +712,38 @@ class StageEditor extends UIState {
 		return pointBlocked(_bp.x, _bp.y);
 	}
 
+	/** Cambia el personaje de un slot por otro del mod (solo vista previa: el stage no guarda que personaje hay). */
+	public function swapCharacter(old:Character, name:String) {
+		if (old == null || old.curCharacter == name) return;
+		var button:StageCharacterButton = cast old.extra.get(exID("button"));
+		if (button == null) return;
+		var nc:Character = null;
+		try nc = new Character(old.x, old.y, name, old.isPlayer, true) catch (e) {
+			displayNotification(new funkin.editors.ui.notifications.UIBaseNotification("No se pudo cargar el personaje " + name, 2, BOTTOM_LEFT));
+			return;
+		}
+		nc.name = old.name;
+		nc.debugMode = true;
+		nc.useRenderTexture = true;
+		var a = nc.getAnimOrder()[0];
+		nc.playAnim(a, true, NONE, true, 0);
+		nc.stopAnim();
+		nc.visible = true;
+		nc.alpha = 0.75;
+		for (k in old.extra.keys()) nc.extra.set(k, old.extra.get(k));
+		var idx = members.indexOf(old);
+		if (idx >= 0) insert(idx, nc);
+		remove(old, true);
+		var ci = chars.indexOf(old);
+		if (ci >= 0) chars[ci] = nc;
+		charMap[old.name] = nc;
+		_select_deselect(null);
+		button.char = nc;
+		button.updateInfo();
+		selectSprite(nc);
+		old.destroy();
+	}
+
 	/** Cambia posicion / escala / angulo desde Sprite Info (con undo y guardado en el XML). */
 	public function applyTransform(sprite:FunkinSprite, ?px:Float, ?py:Float, ?sx:Float, ?sy:Float, ?ang:Float) {
 		if (sprite == null || !sprite.extra.exists(exID("button"))) return;
