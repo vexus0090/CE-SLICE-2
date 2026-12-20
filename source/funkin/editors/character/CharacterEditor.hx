@@ -351,6 +351,8 @@ class CharacterEditor extends UIState {
 		novaBg = new FlxSprite().loadGraphic(Paths.image("menus/menuTransparent"));
 		novaBg.setGraphicSize(FlxG.width, FlxG.height);
 		novaBg.updateHitbox();
+		bgSX = novaBg.scale.x;
+		bgSY = novaBg.scale.y;
 		novaBg.scrollFactor.set();
 		novaBg.alpha = 0.35;
 		add(novaBg);
@@ -432,11 +434,11 @@ class CharacterEditor extends UIState {
 		// Animation Info de Nova (la lista de Codename queda oculta como respaldo de los cambios)
 		characterAnimsWindow.visible = false;
 		characterAnimsWindow.x = -5000;
-		novaAnim = new NovaAnimWindow(this, characterAnimsWindow);
-		novaAnim.place(characterPropertiesWindow.x - novaAnim.width - 12, NovaTopBar.H + 8);
+		novaAnim = new NovaAnimWindow(this, characterAnimsWindow, 440);
+		placeNovaPanels();
 		for (i in novaAnim.items) uiGroup.add(i);
 		novaIcon = new NovaIconWindow(this);
-		novaIcon.place(novaAnim.x, novaAnim.y + novaAnim.height + 8);
+		novaIcon.place(14, NovaTopBar.H + 8);
 		for (i in novaIcon.items) uiGroup.add(i);
 
 		add(uiGroup);
@@ -561,6 +563,10 @@ class CharacterEditor extends UIState {
 		if (novaAnim != null) novaAnim.update();
 		updateInfoBar();
 
+		if (focusFrames > 0 && --focusFrames == 0) focusLeft();
+		character.alpha = 1;
+		if (novaBg != null) novaBg.scale.set(bgSX / Math.max(0.05, charCamera.zoom), bgSY / Math.max(0.05, charCamera.zoom));
+
 		StageEditor.calcSpriteBounds(character);
 
 		if (Options.characterDragging != NONE)
@@ -570,6 +576,33 @@ class CharacterEditor extends UIState {
 		SaveWarning.showWarning = undos.unsaved;
 
 		super.update(elapsed);
+	}
+
+	var focusFrames:Int = 4;
+	var bgSX:Float = 1;
+	var bgSY:Float = 1;
+
+	/** Anim Info debajo de Character Data (misma columna); Icon Info a la izquierda. */
+	function placeNovaPanels() {
+		if (novaAnim != null && characterPropertiesWindow != null)
+			novaAnim.place(characterPropertiesWindow.x, characterPropertiesWindow.y + characterPropertiesWindow.bHeight + 36);
+		if (novaIcon != null) novaIcon.place(14, NovaTopBar.H + 8);
+	}
+
+	/** Busca al personaje y lo deja en la zona libre de la izquierda (entre Icon Info y las ventanas de la derecha). */
+	function focusLeft() {
+		if (character == null) return;
+		var mid = character.getMidpoint();
+		var left:Float = (novaIcon != null ? novaIcon.x + novaIcon.width : 0) + 10;
+		var right:Float = novaAnim != null ? novaAnim.x - 10 : FlxG.width;
+		var sx:Float = (left + right) / 2;
+		var sy:Float = (NovaTopBar.H + FlxG.height - 28) / 2;
+		var z:Float = Math.max(0.05, __camZoom * _cameraZoomMulti);
+		var tx = mid.x + character.globalOffset.x - FlxG.width / 2 - (sx - FlxG.width / 2) / z;
+		var ty = mid.y + character.globalOffset.y - FlxG.height / 2 - (sy - FlxG.height / 2) / z;
+		mid.put();
+		_nextScroll.set(tx, ty);
+		charCamera.scroll.set(tx, ty);
 	}
 
 	var canvasOK:Bool = true;
@@ -642,9 +675,8 @@ class CharacterEditor extends UIState {
 		}
 
 		characterPropertiesWindow.x = (FlxG.width-(440)-16) - (((500-16)-(440))/2);
-		dragModeWindow.y = (FlxG.height - 32 - 12);
-		if (novaAnim != null) novaAnim.place(characterPropertiesWindow.x - novaAnim.width - 12, NovaTopBar.H + 8);
-		if (novaIcon != null) novaIcon.place(novaAnim.x, novaAnim.y + novaAnim.height + 8);
+		dragModeWindow.y = FlxG.height - 28 - 32 - 6;
+		placeNovaPanels();
 		if (topBar != null) topBar.resize();
 	}
 
@@ -1145,13 +1177,7 @@ class CharacterEditor extends UIState {
 	}
 
 	function _view_focus_character(_) {
-		if (character == null) return;
-
-		var characterMidpoint:FlxPoint = character.getMidpoint();
-		characterMidpoint.x -= (FlxG.width/2)-character.globalOffset.x;
-		characterMidpoint.y -= (FlxG.height/2)-character.globalOffset.y;
-		_nextScroll.set(characterMidpoint.x, characterMidpoint.y);
-		characterMidpoint.put();
+		focusLeft();
 	}
 
 	var zoom(default, set):Float = 0;

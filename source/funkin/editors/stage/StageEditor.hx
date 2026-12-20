@@ -70,6 +70,15 @@ class StageEditor extends UIState {
 	public var infoBar:UIText;
 	public var titleText:UIText;
 	public var mobilePanel:StageMobilePanel;
+	public var topBar:funkin.editors.character.NovaTopBar;
+	public var spriteWin:NovaSpriteWindow;
+	var listHeader:funkin.editors.character.NovaButton;
+	var listHeaderText:UIText;
+	var pinchOn:Bool = false;
+	var pinchDist:Float = 0;
+	var pinchCx:Float = 0;
+	var pinchCy:Float = 0;
+	var _bp:FlxPoint = FlxPoint.get();
 	public var uiSwapped:Bool = false;
 	var nudgeStep:Float = 1;
 	public var showLines:Bool = false;
@@ -307,7 +316,9 @@ class StageEditor extends UIState {
 		topMenuSpr = new UITopMenu(topMenu);
 		topMenuSpr.cameras = uiGroup.cameras = [uiCamera];
 
-		stageSpritesWindow = new StageSpritesWindow(Std.int(FlxG.width - 400), 25);
+		stageSpritesWindow = new StageSpritesWindow(Std.int(FlxG.width - 400 - 16), funkin.editors.character.NovaTopBar.H + 8 + 22);
+		stageSpritesWindow.collapsable = false;
+		stageSpritesWindow.bHeight = FlxG.height - 28 - 6 - Std.int(stageSpritesWindow.y);
 		for (i=>sprite in order) {
 			var xml = (sprite != null) ? xmlMap.get(sprite) : orderNodes[i];
 			if (xml != null) {
@@ -332,6 +343,15 @@ class StageEditor extends UIState {
 			}
 		}
 		uiGroup.add(stageSpritesWindow);
+		listHeader = new funkin.editors.character.NovaButton("window_header_blue", 400, 22, null);
+		listHeader.setPosition(stageSpritesWindow.x, stageSpritesWindow.y - 22);
+		listHeaderText = new UIText(stageSpritesWindow.x + 10, stageSpritesWindow.y - 20, 0, "Stage Sprites", 14);
+		uiGroup.add(listHeader); uiGroup.add(listHeaderText);
+		spriteWin = new NovaSpriteWindow(this);
+		spriteWin.place(14, funkin.editors.character.NovaTopBar.H + 8);
+		for (i in spriteWin.items) uiGroup.add(i);
+		topBar = new funkin.editors.character.NovaTopBar(this, topMenuSpr);
+		for (i in topBar.items) uiGroup.add(i);
 
 		var sb = new FlxSprite(0, FlxG.height - 28);
 		sb.frames = Paths.getSparrowAtlas("editors/nova/nova_ui_atlas");
@@ -343,11 +363,6 @@ class StageEditor extends UIState {
 		infoBar = new UIText(0, FlxG.height - 24, FlxG.width, "", 14);
 		infoBar.alignment = CENTER;
 		uiGroup.add(infoBar);
-		titleText = new UIText(FlxG.width - 260, 4, 0, "Nova Stage Editor v3.0.1", 14);
-		uiGroup.add(titleText);
-
-		mobilePanel = new StageMobilePanel(this);
-		for (b in mobilePanel.buttons) uiGroup.add(b);
 
 		add(topMenuSpr);
 		add(uiGroup);
@@ -523,7 +538,26 @@ class StageEditor extends UIState {
 		currentCursor = ARROW;
 
 		FlxG.mouse.getWorldPosition(stageCamera, mousePoint);
-		if ((!stageSpritesWindow.hovered && !stageSpritesWindow.dragging) && !topMenuSpr.hovered) {
+		if (spriteWin != null) spriteWin.update();
+
+		var ts:Array<flixel.input.touch.FlxTouch> = [for (t in FlxG.touches.list) if (t.pressed) t];
+		if (ts.length >= 2) {
+			var ta = ts[0], tb = ts[1];
+			var dist = Math.sqrt((ta.screenX - tb.screenX) * (ta.screenX - tb.screenX) + (ta.screenY - tb.screenY) * (ta.screenY - tb.screenY));
+			var cx = (ta.screenX + tb.screenX) / 2, cy = (ta.screenY + tb.screenY) / 2;
+			if (!pinchOn) {
+				pinchOn = !pointBlocked(cx, cy);
+				pinchDist = dist; pinchCx = cx; pinchCy = cy;
+			} else if (pinchDist > 8 && dist > 8) {
+				zoom += Math.log(dist / pinchDist) / Math.log(2);
+				updateZoom();
+				nextScroll.set(nextScroll.x - (cx - pinchCx) / Math.max(0.05, stageCamera.zoom), nextScroll.y - (cy - pinchCy) / Math.max(0.05, stageCamera.zoom));
+				pinchDist = dist; pinchCx = cx; pinchCy = cy;
+			}
+		} else
+			pinchOn = false;
+
+		if (!pinchOn && !overBlockers() && !stageSpritesWindow.dragging) {
 			if (FlxG.mouse.wheel != 0) {
 				zoom += 0.25 * FlxG.mouse.wheel;
 				updateZoom();
@@ -550,7 +584,7 @@ class StageEditor extends UIState {
 					var x = FlxG.mouse.deltaScreenX;
 					var y = FlxG.mouse.deltaScreenY;
 					movedTillRel.x += x; movedTillRel.y += y;
-					nextScroll.set(nextScroll.x - x, nextScroll.y - y);
+					nextScroll.set(nextScroll.x - x / Math.max(0.05, stageCamera.zoom), nextScroll.y - y / Math.max(0.05, stageCamera.zoom));
 					currentCursor = HAND;
 				}
 
@@ -663,6 +697,65 @@ class StageEditor extends UIState {
 
 	function sprInfo(sprite:FunkinSprite):StageSprInfo
 		return {x: sprite.x, y: sprite.y, scaleX: sprite.scale.x, scaleY: sprite.scale.y, skewX: sprite.skew.x, skewY: sprite.skew.y, angle: sprite.angle};
+
+	function pointBlocked(px:Float, py:Float):Bool {
+		if (py < funkin.editors.character.NovaTopBar.H || py > FlxG.height - 28) return true;
+		if (curContextMenu != null) return true;
+		var w = stageSpritesWindow;
+		if (w != null && px >= w.x && px <= w.x + w.bWidth && py >= w.y - 22 && py <= w.y + w.bHeight) return true;
+		if (spriteWin != null && px >= spriteWin.x && px <= spriteWin.x + spriteWin.width && py >= spriteWin.y && py <= spriteWin.y + spriteWin.height) return true;
+		return false;
+	}
+
+	function overBlockers():Bool {
+		FlxG.mouse.getScreenPosition(uiCamera, _bp);
+		return pointBlocked(_bp.x, _bp.y);
+	}
+
+	/** Cambia el personaje de un slot por otro del mod (solo vista previa: el stage no guarda que personaje hay). */
+	public function swapCharacter(old:Character, name:String) {
+		if (old == null || old.curCharacter == name) return;
+		var button:StageCharacterButton = cast old.extra.get(exID("button"));
+		if (button == null) return;
+		var nc:Character = null;
+		try nc = new Character(old.x, old.y, name, old.isPlayer, true) catch (e) {
+			displayNotification(new funkin.editors.ui.notifications.UIBaseNotification("No se pudo cargar el personaje " + name, 2, BOTTOM_LEFT));
+			return;
+		}
+		nc.name = old.name;
+		nc.debugMode = true;
+		nc.useRenderTexture = true;
+		var a = nc.getAnimOrder()[0];
+		nc.playAnim(a, true, NONE, true, 0);
+		nc.stopAnim();
+		nc.visible = true;
+		nc.alpha = 0.75;
+		for (k in old.extra.keys()) nc.extra.set(k, old.extra.get(k));
+		var idx = members.indexOf(old);
+		if (idx >= 0) insert(idx, nc);
+		remove(old, true);
+		var ci = chars.indexOf(old);
+		if (ci >= 0) chars[ci] = nc;
+		charMap[old.name] = nc;
+		_select_deselect(null);
+		button.char = nc;
+		button.updateInfo();
+		selectSprite(nc);
+		old.destroy();
+	}
+
+	/** Cambia posicion / escala / angulo desde Sprite Info (con undo y guardado en el XML). */
+	public function applyTransform(sprite:FunkinSprite, ?px:Float, ?py:Float, ?sx:Float, ?sy:Float, ?ang:Float) {
+		if (sprite == null || !sprite.extra.exists(exID("button"))) return;
+		var old = sprInfo(sprite);
+		if (px != null) sprite.x = px;
+		if (py != null) sprite.y = py;
+		if (sx != null) sprite.scale.x = sx;
+		if (sy != null) sprite.scale.y = sy;
+		if (ang != null) sprite.angle = ang;
+		storeSpriteTransform(sprite);
+		undos.addToUndo(CTransform(sprite, old, sprInfo(sprite)));
+	}
 
 	public function nudge(dx:Float, dy:Float) {
 		for (sprite in selection) {

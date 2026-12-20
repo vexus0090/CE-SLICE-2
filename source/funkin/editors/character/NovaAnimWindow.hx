@@ -9,7 +9,7 @@ package funkin.editors.character;
  */
 class NovaAnimWindow {
 	public var items:Array<FlxSprite> = [];
-	public var width:Int = 340;
+	public var width:Int = 440;
 	public var height:Int = 318;
 	public var x:Float = 0;
 	public var y:Float = 0;
@@ -21,7 +21,7 @@ class NovaAnimWindow {
 
 	var header:NovaButton;
 	var headerText:UIText;
-	var body:NovaButton;
+	var body:UISliceSprite;
 	var nameLabel:UIText;
 	var prevBtn:NovaButton;
 	var nextBtn:NovaButton;
@@ -38,12 +38,13 @@ class NovaAnimWindow {
 	var loopBox:UICheckbox;
 	var labels:Array<{t:UIText, dx:Float, dy:Float}> = [];
 
-	public function new(ed:CharacterEditor, win:CharacterAnimsWindow) {
+	public function new(ed:CharacterEditor, win:CharacterAnimsWindow, ?w:Int) {
+		if (w != null) width = w;
 		this.ed = ed;
 		this.win = win;
 
-		header = new NovaButton("window_header_gray", width, 22, null);
-		body = new NovaButton("window_body", width, height - 22, null);
+		header = new NovaButton("window_header_blue", width, 22, null);
+		body = new UISliceSprite(0, 0, width, height - 22, "editors/ui/normal-popup");
 		headerText = new UIText(0, 0, 0, "Animation Info", 14);
 		add(body); add(header); add(headerText);
 
@@ -216,8 +217,9 @@ class NovaAnimWindow {
 		put(indicesBox, x + 12, py);
 		py += 44;
 		put(offX, x + 12, py);
-		put(offY, x + 12 + 114, py);
-		put(fpsStep, x + 12 + 228, py);
+		var third = (width - 24) / 3;
+		put(offY, x + 12 + third, py);
+		put(fpsStep, x + 12 + third * 2, py);
 		loopBox.setPosition(x + 12, py + 38);
 	}
 

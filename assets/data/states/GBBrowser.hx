@@ -499,10 +499,10 @@ function buildHeader() {
 	label(M + 108, 52, 300, "Friday Night Funkin'", 13, "left", uiCam, hdrObjs, C_DIM);
 
 	accW = 190;
-	var salirW:Float = 66;
+	var salirW:Float = 118;
 	accX = W - M - salirW - 14 - accW;
 	var searchW:Float = 230;
-	var startX:Float = M + 380;
+	var startX:Float = M + 300;
 	var avail:Float = accX - 16 - searchW - 16 - startX;
 	var tabW:Float = Math.max(100, Math.min(170, (avail - 12) / 3));
 	var groupW:Float = tabW * 3 + 12;
@@ -530,21 +530,12 @@ function buildHeader() {
 	var dot = rr(accX + 36, 52, 10, 10, 5, online ? 0xFF3DDC84 : 0xFF777B88, uiCam, hdrObjs);
 	hdrBtns.push([accX, 18, accW, 48, function() { openAccount(); }, null, null]);
 
-	// boton de regreso con el sprite del atlas backButton (reposo / presionado)
-	var bs:Int = 66;
-	var bx:Float = W - M - bs;
-	backBuild();
-	backSpr = new FlxSprite(bx, 9);
-	backSpr.loadGraphic(backIdle);
-	backSpr.setGraphicSize(bs, Std.int(bs * 270 / 297));
-	backSpr.updateHitbox();
-	backSpr.setPosition(bx, 9);
-	backSpr.cameras = [uiCam];
-	backSpr.scrollFactor.set(0, 0);
-	add(backSpr);
-	hdrObjs.push(backSpr);
-	backRect = [bx - 8, 4, bs + 16, bs + 12];
-	hdrBtns.push([bx - 8, 4, bs + 16, bs + 12, function() { exitState(); }, null, null]);
+	// boton de salida dibujado por codigo (no depende de ninguna imagen)
+	var bw:Float = salirW;
+	var bx:Float = W - M - bw;
+	backSpr = null;
+	var sbk = mkBtn(bx, 18, bw, 48, "‹ Salir", function() { exitState(); }, C_RED, hdrBtns, hdrObjs, 18, uiCam);
+	backRect = null;
 }
 
 // =====================================================================
