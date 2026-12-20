@@ -54,15 +54,16 @@ var uiScaled:Bool = false;
 var MODES:Array<Dynamic> = [];
 var mode:Int = 0;
 var cat:Int = 0;
-var CATS:Array<String> = ["Todos", "V-Slice", "Codename Engine", "Skins"];
-var CAT_Q:Array<String> = ["", "V-Slice", "Codename Engine", "Skin"];
-var INST:Int = 4; // cat == INST -> vista de instalados
+var CATS:Array<String> = ["Todos", "V-Slice", "Codename", "Psych Engine", "Skins"];
+var CAT_Q:Array<String> = ["", "V-Slice", "Codename Engine", "Psych Engine", "Skin"];
+var INST:Int = 5; // cat == INST -> vista de instalados
 var updMap:Dynamic = {};
 var updPending:Int = 0;
 var updCount:Int = 0;
 var updChecked:Bool = false;
 var dlJob:Dynamic = null;
-var DLV:Int = 5; // cat == DLV -> vista de descargas (activa, en cola, historial)
+var DLV:Int = 6;
+var SAV:Int = 7; // vista de mods guardados
 var dlViewT:Float = 0;
 var query:String = "";
 var page:Int = 1;
@@ -271,9 +272,30 @@ function clip(s:String, n:Int):String {
 }
 
 // boton con fondo redondeado: [x, y, w, h, cb, fondo, texto]
+function tint(c:Int, k:Float):Int {
+	var r:Int = Std.int(Math.min(255, ((c >> 16) & 0xFF) * k));
+	var g:Int = Std.int(Math.min(255, ((c >> 8) & 0xFF) * k));
+	var b:Int = Std.int(Math.min(255, (c & 0xFF) * k));
+	return 0xFF000000 | (r << 16) | (g << 8) | b;
+}
+
+// panel con borde fino: fondo + marco
+function panel(x:Float, y:Float, w:Float, h:Float, c:Int, cam:Dynamic, store:Array<Dynamic>):Dynamic {
+	box(x, y, w, h, 0xFF2A2F42, cam, store);
+	return box(x + 2, y + 2, w - 4, h - 4, c, cam, store);
+}
+
+// boton al estilo de los editores: marco negro, mitad de arriba clara y la de abajo oscura
+// [x, y, w, h, cb, fondo(arriba), texto]
 function mkBtn(x:Float, y:Float, w:Float, h:Float, text:String, cb:Dynamic, color:Int, btns:Array<Dynamic>, store:Array<Dynamic>, size:Int, cam:Dynamic):Array<Dynamic> {
-	var bg = rr(x, y, w, h, Std.int(Math.min(h / 2, 14)), color, cam, store);
-	// el texto se achica para caber en una sola linea dentro del boton
+	var topC:Int = 0xFF34363E;
+	var botC:Int = 0xFF1F2026;
+	if (color != C_CHIP && color != 0xFF12141C) { topC = tint(color, 1.0); botC = tint(color, 0.68); }
+	if (color == 0xFF12141C) { topC = 0xFF1A1B20; botC = 0xFF121317; }
+	box(x, y, w, h, 0xFF050608, cam, store);
+	var hh:Float = Math.floor((h - 4) / 2);
+	var bg = box(x + 2, y + 2, w - 4, hh, topC, cam, store);
+	box(x + 2, y + 2 + hh, w - 4, h - 4 - hh, botC, cam, store);
 	var fs:Int = size;
 	while (fs > 9 && text.length * fs * 0.86 > w - 14) fs--;
 	var t = label(x, y + (h - fs * 1.25) / 2, w, text, fs, "center", cam, store, 0xFFFFFFFF);
@@ -381,14 +403,14 @@ function create() {
 	FlxG.camera.bgColor = C_BG;
 
 	M = 34;
-	bodyY = HDR + 12;
-	bodyH = H - HDR - FOOT - 24;
+	bodyY = HDR + 10;
+	bodyH = H - HDR - FOOT - 20;
 	leftX = M;
-	leftW = Math.floor((W - M * 2 - 20) * 0.42);
+	leftW = Math.floor((W - M * 2 - 20) * 0.45);
 	rightX = leftX + leftW + 20;
 	rightW = W - M - rightX;
-	listY = bodyY + 100;
-	listH = bodyH - 100 - 8;
+	listY = bodyY + 130;
+	listH = bodyH - 130 - 8;
 
 	// orden de dibujo: fondo/UI -> lista (encima de su panel) -> ventanas y avisos
 	uiCam = new FlxCamera();
@@ -444,98 +466,92 @@ var backPressed:Bool = false;
 var accX:Float = 0;
 var accW:Float = 190;
 
-function backBuild() {
-	if (backIdle != null && backIdle.bitmap != null) return;
-	backIdle = null;
-	try {
-		var at:Dynamic = Assets.getBitmapData(Paths.image("gamebanana/backButton"));
-		// [x, y, ancho, alto, frameX, frameY] del atlas (backButton.xml): reposo = back0000, presionado = back0005
-		var fr:Array<Array<Int>> = [[0, 0, 227, 207, -35, -31], [232, 0, 255, 232, -21, -19]];
-		var outs:Array<Dynamic> = [];
-		for (f in fr) {
-			var bd = new BitmapData(297, 270, true, 0x00000000);
-			bd.copyPixels(at, new openfl.geom.Rectangle(f[0], f[1], f[2], f[3]), new Point(-f[4], -f[5]));
-			var gg:Dynamic = FlxG.bitmap.add(bd, false, "gbback_" + f[0]);
-			gg.persist = true;
-			gg.destroyOnNoUse = false;
-			outs.push(gg);
-		}
-		backIdle = outs[0];
-		backDown = outs[1];
-	} catch (ex:Dynamic) {
-		trace("[GB] no se pudo cargar backButton: " + Std.string(ex));
-		var sh = new Shape();
-		sh.graphics.beginFill(0xFFFFFF, 1);
-		sh.graphics.drawRoundRect(0, 0, 297, 270, 60, 60);
-		var bd2 = new BitmapData(297, 270, true, 0x00000000);
-		bd2.draw(sh);
-		backIdle = FlxG.bitmap.add(bd2, false, "gbback_fallback");
-		backIdle.persist = true;
-		backIdle.destroyOnNoUse = false;
-		backDown = backIdle;
-	}
-}
 
 function buildHeader() {
 	clearObjs(hdrObjs);
 	hdrBtns = [];
 	box(0, 0, W, HDR, C_HDR, uiCam, hdrObjs);
-	box(0, HDR - 1, W, 1, 0xFF1E2230, uiCam, hdrObjs);
-	// logo + titulo
+	box(0, HDR - 1, W, 1, 0xFF2A2F42, uiCam, hdrObjs);
+	var hm:Float = 24;
 	try {
-		var lp:String = Paths.image("gamebanana/logo");
-		var lg = new FlxSprite(M, 6);
-		lg.loadGraphic(lp);
-		var ks:Float = 72 / lg.frameHeight;
-		lg.setGraphicSize(Std.int(lg.frameWidth * ks), 72);
+		var lg = new FlxSprite(hm, 12);
+		lg.loadGraphic(Paths.image("gamebanana/logo"));
+		var ks:Float = 58 / lg.frameHeight;
+		lg.setGraphicSize(Std.int(lg.frameWidth * ks), 58);
 		lg.updateHitbox();
-		lg.x = M - 4;
+		lg.setPosition(hm, 13);
 		lg.cameras = [uiCam];
 		lg.scrollFactor.set(0, 0);
 		add(lg);
 		hdrObjs.push(lg);
 	} catch (ex:Dynamic) {}
-	label(M + 108, 20, 300, "Descargador", 24, "left", uiCam, hdrObjs, 0xFFFFFFFF);
-	label(M + 108, 52, 300, "Friday Night Funkin'", 13, "left", uiCam, hdrObjs, C_DIM);
+	label(hm + 66, 20, 220, "Descargador", 22, "left", uiCam, hdrObjs, 0xFFFFFFFF);
+	label(hm + 66, 48, 220, "Friday Night Funkin'", 12, "left", uiCam, hdrObjs, C_DIM);
 
-	accW = 190;
-	var salirW:Float = 118;
-	accX = W - M - salirW - 14 - accW;
-	var searchW:Float = 230;
-	var startX:Float = M + 300;
-	var avail:Float = accX - 16 - searchW - 16 - startX;
-	var tabW:Float = Math.max(100, Math.min(170, (avail - 12) / 3));
-	var groupW:Float = tabW * 3 + 12;
-	rr(startX, 18, groupW, 48, 24, 0xFF171A26, uiCam, hdrObjs);
+	var by:Float = 20;
+	var bh:Float = 44;
+	var gap:Float = 8;
+	var rx:Float = W - hm;
+	// --- salir: imagen del boton de regreso
+	var bs:Float = 66;
+	rx -= bs;
+	var bx:Float = rx;
+	backSpr = new FlxSprite(bx, 12);
+	try backSpr.loadGraphic(Paths.image("gamebanana/back_idle")) catch (ex:Dynamic) { trace("[GB] back_idle: " + Std.string(ex)); }
+	if (backSpr.graphic != null && backSpr.frameWidth > 8) {
+		backSpr.setGraphicSize(Std.int(bs), Std.int(bs * 270 / 297));
+		backSpr.updateHitbox();
+		backSpr.setPosition(bx, 12);
+		backSpr.cameras = [uiCam];
+		backSpr.scrollFactor.set(0, 0);
+		add(backSpr);
+		hdrObjs.push(backSpr);
+		backRect = [bx - 6, 6, bs + 12, 74];
+		hdrBtns.push([bx - 6, 6, bs + 12, 74, function() { exitState(); }, null, null]);
+	} else {
+		backSpr = null;
+		backRect = null;
+		mkBtn(bx - 20, by, bs + 20, bh, "< Salir", function() { exitState(); }, C_RED, hdrBtns, hdrObjs, 16, uiCam);
+	}
+	rx -= gap + 20;
+	// --- cuenta
+	var online:Bool = acct != null;
+	var accBw:Float = 112;
+	rx -= accBw;
+	accX = rx;
+	var nm:String = online ? clip(Std.string(acct.name), 9) : "Cuenta";
+	mkBtn(rx, by, accBw, bh, nm, function() { openAccount(); }, online ? 0xFF1E5C3A : C_CHIP, hdrBtns, hdrObjs, 15, uiCam);
+	if (acctBmp != null) {
+		var ar:Dynamic = rr(rx + 6, by + 7, 30, 30, 15, 0xFF2A3350, uiCam, hdrObjs);
+		try { ar.loadGraphic(acctBmp); ar.color = 0xFFFFFFFF; ar.setGraphicSize(30, 30); ar.updateHitbox(); ar.setPosition(rx + 6, by + 7); } catch (ex:Dynamic) {}
+	} else rr(rx + 8, by + 17, 10, 10, 5, online ? 0xFF3DDC84 : 0xFF777B88, uiCam, hdrObjs);
+	rx -= gap;
+	// --- descargas (activas + historial)
+	var nAct:Int = GBClient.ui.queue.length + (dlId != "" ? 1 : 0);
+	var dW:Float = 150;
+	rx -= dW;
+	mkBtn(rx, by, dW, bh, nAct > 0 ? "Descargas (" + nAct + ")" : "Descargas", function() { cat = DLV; query = ""; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == DLV ? 0xFF1E3A5C : (nAct > 0 ? 0xFF1E5C3A : C_CHIP), hdrBtns, hdrObjs, 15, uiCam);
+	rx -= gap;
+	// --- guardados
+	var gW:Float = 118;
+	rx -= gW;
+	var nSav:Int = savedList().length;
+	mkBtn(rx, by, gW, bh, nSav > 0 ? "Guardados (" + nSav + ")" : "Guardados", function() { cat = SAV; query = ""; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == SAV ? 0xFF1E3A5C : C_CHIP, hdrBtns, hdrObjs, 14, uiCam);
+	var limit:Float = rx - gap;
+	// --- pestanas + buscador (a la izquierda de lo anterior)
+	var tabX:Float = hm + 232;
+	var tw:Array<Float> = [118, 92, 106];
 	for (i in 0...MODES.length) {
 		var k:Int = i;
 		var on:Bool = query == "" && mode == i && cat < INST;
-		var px:Float = startX + 6 + i * tabW;
-		var b = mkBtn(px, 23, tabW, 38, clip(MODES[i].name, 16), function() { query = ""; mode = k; if (cat >= INST) cat = 0; buildHeader(); buildLeftPanel(); loadList(true); }, on ? 0xFF1E2B44 : 0xFF171A26, hdrBtns, hdrObjs, 15, uiCam);
-		if (on) b[5].color = 0xFF1E3A5C;
+		mkBtn(tabX, by, tw[i], bh, MODES[i].name, function() { query = ""; mode = k; if (cat >= INST) cat = 0; buildHeader(); buildLeftPanel(); loadList(true); }, on ? 0xFF1E3A5C : C_CHIP, hdrBtns, hdrObjs, 15, uiCam);
+		tabX += tw[i] + 6;
 	}
-	var sx:Float = startX + groupW + 16;
-	rr(sx, 20, searchW, 44, 22, 0xFF171A26, uiCam, hdrObjs);
-	var sTxt:String = query == "" ? "Buscar" : clip(query, 14);
-	var sb = mkBtn(sx, 20, searchW, 44, sTxt, function() { openKeyboard("search"); }, query != "" ? 0xFF1E3A5C : 0xFF171A26, hdrBtns, hdrObjs, 15, uiCam);
+	var sx:Float = tabX + 8;
+	var searchW:Float = Math.max(90, limit - sx);
+	var sTxt:String = query == "" ? "Buscar..." : clip(query, 14);
+	var sb = mkBtn(sx, by, searchW, bh, sTxt, function() { openKeyboard("search"); }, query != "" ? 0xFF1E3A5C : 0xFF12141C, hdrBtns, hdrObjs, 15, uiCam);
 	sb[6].color = query == "" ? C_DIM : 0xFFFFFFFF;
-
-	// cuenta de GameBanana (icono + nombre, o "Offline")
-	var online:Bool = acct != null;
-	rr(accX, 18, accW, 48, 24, 0xFF171A26, uiCam, hdrObjs);
-	var ar:Dynamic = rr(accX + 4, 22, 40, 40, 20, online ? 0xFF2A3350 : 0xFF3A3F50, uiCam, hdrObjs);
-	if (acctBmp != null) { try { ar.loadGraphic(acctBmp); ar.color = 0xFFFFFFFF; ar.updateHitbox(); ar.setPosition(accX + 4, 22); } catch (ex:Dynamic) {} }
-	var nm:String = online ? clip(Std.string(acct.name), 11) : "Offline";
-	label(accX + 52, 31, accW - 58, nm, 15, "left", uiCam, hdrObjs, online ? 0xFFFFFFFF : C_DIM);
-	var dot = rr(accX + 36, 52, 10, 10, 5, online ? 0xFF3DDC84 : 0xFF777B88, uiCam, hdrObjs);
-	hdrBtns.push([accX, 18, accW, 48, function() { openAccount(); }, null, null]);
-
-	// boton de salida dibujado por codigo (no depende de ninguna imagen)
-	var bw:Float = salirW;
-	var bx:Float = W - M - bw;
-	backSpr = null;
-	var sbk = mkBtn(bx, 18, bw, 48, "‹ Salir", function() { exitState(); }, C_RED, hdrBtns, hdrObjs, 18, uiCam);
-	backRect = null;
 }
 
 // =====================================================================
@@ -544,33 +560,69 @@ function buildHeader() {
 function buildLeftPanel() {
 	clearObjs(leftObjs);
 	leftBtns = [];
-	rr(leftX, bodyY, leftW, bodyH, 14, C_PANEL, uiCam, leftObjs);
-	var x:Float = leftX + 12;
-	var cy:Float = bodyY + 12;
+	panel(leftX, bodyY, leftW, bodyH, C_PANEL, uiCam, leftObjs);
+	var chips:Array<Dynamic> = [];
 	for (i in 0...CATS.length) {
 		var k:Int = i;
-		var w:Float = CATS[i].length * 12 + 28;
-		if (x + w > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
-		mkBtn(x, cy, w, 36, CATS[i], function() { cat = k; query = ""; buildLeftPanel(); buildHeader(); loadList(true); }, cat == i ? 0xFF1E3A5C : C_CHIP, leftBtns, leftObjs, 14, uiCam);
-		x += w + 8;
+		chips.push([CATS[i], function() { cat = k; query = ""; buildLeftPanel(); buildHeader(); loadList(true); }, cat == i ? 0xFF1E3A5C : C_CHIP]);
 	}
-	if (x + 150 > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
-	mkBtn(x, cy, 140, 36, "Descargados", function() { cat = INST; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == INST ? 0xFF1E3A5C : C_CHIP, leftBtns, leftObjs, 14, uiCam);
-	x += 148;
-	if (x + 150 > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
-	var nAct:Int = GBClient.ui.queue.length + (dlId != "" ? 1 : 0);
-	mkBtn(x, cy, 150, 36, nAct > 0 ? "Descargas (" + nAct + ")" : "Descargas", function() { cat = DLV; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == DLV ? 0xFF1E3A5C : (nAct > 0 ? 0xFF1E5C3A : C_CHIP), leftBtns, leftObjs, 14, uiCam);
-	x += 158;
-	var tw:Float = 250;
-	if (x + tw > leftX + leftW - 8) { x = leftX + 12; cy += 42; }
+	chips.push(["Descargados", function() { cat = INST; buildLeftPanel(); applyFilter(); buildHeader(); }, cat == INST ? 0xFF1E3A5C : C_CHIP]);
 	if (cat == INST) {
 		if (!updChecked) { updChecked = true; checkUpdates(false); }
-		x = leftX + 12; cy += 42;
-		mkBtn(x, cy, 250, 36, updPending > 0 ? "Buscando... (" + updPending + ")" : "Buscar actualizaciones", function() { checkUpdates(true); }, C_CHIP, leftBtns, leftObjs, 14, uiCam);
-		if (updCount > 0) mkBtn(x + 258, cy, 250, 36, "Actualizar todo (" + updCount + ")", function() { updateAll(); }, 0xFF1E5C3A, leftBtns, leftObjs, 14, uiCam);
-		return;
+		chips.push([updPending > 0 ? "Buscando... (" + updPending + ")" : "Buscar actualizaciones", function() { checkUpdates(true); }, C_CHIP]);
+		if (updCount > 0) chips.push(["Actualizar todo (" + updCount + ")", function() { updateAll(); }, 0xFF1E5C3A]);
+	} else if (cat < INST) {
+		chips.push([onlyZip ? "Solo instalables: SI" : "Solo instalables: NO", function() { onlyZip = !onlyZip; buildLeftPanel(); applyFilter(); }, onlyZip ? 0xFF1E5C3A : C_CHIP]);
 	}
-	mkBtn(x, cy, tw, 36, onlyZip ? "Solo instalables: SI" : "Solo instalables: NO", function() { onlyZip = !onlyZip; buildLeftPanel(); applyFilter(); }, onlyZip ? 0xFF1E5C3A : C_CHIP, leftBtns, leftObjs, 14, uiCam);
+	var x:Float = leftX + 10;
+	var cy:Float = bodyY + 10;
+	for (c in chips) {
+		var w:Float = c[0].length * 11 + 26;
+		if (x + w > leftX + leftW - 8) { x = leftX + 10; cy += 38; }
+		mkBtn(x, cy, w, 32, c[0], c[1], c[2], leftBtns, leftObjs, 14, uiCam);
+		x += w + 6;
+	}
+	listY = cy + 42;
+	listH = bodyY + bodyH - listY - 6;
+	if (listCam != null) { listCam.setPosition(leftX, listY); listCam.setSize(Std.int(leftW), Std.int(listH)); }
+}
+
+function savedList():Array<Dynamic> {
+	var arr:Array<Dynamic> = [];
+	try {
+		var l:Dynamic = FlxG.save.data.gbSaved;
+		if (l != null) { for (e in cast(l, Array<Dynamic>)) arr.push(e); }
+	} catch (ex:Dynamic) {}
+	return arr;
+}
+
+function isSaved(id:String):Bool {
+	for (e in savedList()) { if (Std.string(e._idRow) == id) return true; }
+	return false;
+}
+
+function toggleSave() {
+	if (detRec == null) return;
+	try {
+		var cur:Array<Dynamic> = savedList();
+		var rest:Array<Dynamic> = [];
+		var had:Bool = false;
+		for (e in cur) { if (Std.string(e._idRow) == detId) had = true; else rest.push(e); }
+		if (!had) {
+			var by:String = "";
+			try by = Std.string(detRec._aSubmitter._sName) catch (ex:Dynamic) {}
+			var rc:String = "";
+			try rc = Std.string(detRec._aRootCategory._sName) catch (ex:Dynamic) {}
+			rest.push({_idRow: detId, _sName: Std.string(detRec._sName), _aSubmitter: {_sName: by}, _nLikeCount: detRec._nLikeCount, _aRootCategory: {_sName: rc}, thumb: thumbUrl(detRec) != null ? thumbUrl(detRec) : (detRec.thumb != null ? detRec.thumb : null)});
+			toast("Guardado en tu lista");
+		} else toast("Quitado de guardados");
+		FlxG.save.data.gbSaved = rest;
+		FlxG.save.flush();
+	} catch (ex:Dynamic) { toast("No se pudo guardar"); }
+	buildHeader();
+	if (cat == SAV) applyFilterKeepScroll();
+	buildDetail();
+	loadCarouselImage();
 }
 
 function installedList():Array<Dynamic> {
@@ -604,6 +656,8 @@ function applyFilter() {
 		for (q in GBClient.ui.queue) { qi++; shown.push({_idRow: "dlrow_q" + qi, _sName: q.name, _aSubmitter: {_sName: "En cola (puesto " + qi + ")"}, installed: true, dlRow: true}); }
 		var hi:Int = 0;
 		for (h in GBClient.ui.history) { hi++; shown.push({_idRow: "dlrow_h" + hi, _sName: h.name, _aSubmitter: {_sName: h.ok ? "Descargado e instalado" : "Error: " + clip(Std.string(h.msg), 24) + " - toca para reintentar"}, installed: true, dlRow: true, retry: h.ok ? null : h.job, hist: h}); }
+	} else if (cat == SAV) {
+		for (e in savedList()) shown.push(e);
 	} else if (cat == INST) {
 		for (e in installedList()) shown.push({_idRow: e.id, _sName: e.name, _aSubmitter: {_sName: "Instalado como " + e.mod + (mget(updMap, Std.string(e.id)) == true ? "  - ACTUALIZACION" : "")}, installed: true});
 	} else {
@@ -630,7 +684,9 @@ function clearList() {
 	listCam.scroll.y = 0;
 }
 
-var RH:Float = 84;
+var RH:Float = 146;
+var CW:Float = 230;
+var TH:Float = 92;
 
 function addCards(mods:Array<Dynamic>) {
 	if (moreBtn != null) { for (o in moreBtn[7]) { try { remove(o, true); o.destroy(); } catch (ex:Dynamic) {} } moreBtn = null; }
@@ -643,32 +699,48 @@ function addCards(mods:Array<Dynamic>) {
 function addCard(r:Dynamic) {
 	{
 		var i:Int = cards.length;
-		var y:Float = 8 + i * (RH + 8);
+		CW = Math.floor((leftW - 30) / 2);
+		var col:Int = i % 2;
+		var row:Int = Std.int(i / 2);
+		var x:Float = 10 + col * (CW + 10);
+		var y:Float = 8 + row * (RH + 8);
 		var objs:Array<Dynamic> = [];
-		rr(10, y, leftW - 20, RH, 12, C_ROW, listCam, objs);
-		var th = rr(20, y + 10, 64, 64, 10, 0xFF11131C, listCam, objs);
-		var nm:String = clip(Std.string(r._sName), 30);
-		label(96, y + 8, leftW - 170, nm, 17, "left", listCam, objs, 0xFFFFFFFF);
+		var cardBg = panel(x, y, CW, RH, C_ROW, listCam, objs);
+		var tw:Float = CW - 8;
+		var th = box(x + 4, y + 4, tw, TH, 0xFF11131C, listCam, objs);
+		var nm:String = clip(Std.string(r._sName), Std.int(CW / 8.6));
+		label(x + 8, y + TH + 8, CW - 16, nm, 15, "left", listCam, objs, 0xFFFFFFFF);
 		var by:String = "";
 		try by = Std.string(r._aSubmitter._sName) catch (ex:Dynamic) {}
-		label(96, y + 36, leftW - 170, "por " + clip(by, 28), 13, "left", listCam, objs, C_DIM);
+		label(x + 8, y + TH + 28, CW - 90, clip(by, 16), 12, "left", listCam, objs, C_DIM);
 		var lk:Dynamic = r._nLikeCount;
-		var info:String = r.installed == true ? "" : "Likes: " + (lk == null ? "-" : Std.string(lk));
 		var rid:String = Std.string(r._idRow);
-		if (mget(noZip, rid) == true) info += "   (sin archivo instalable)";
-		var infoT = label(96, y + 58, leftW - 170, info, 12, "left", listCam, objs, C_DIM);
-		// icono de descarga
-		var inst:Bool = isInstalled(Std.string(r._idRow));
-		var dl = rr(leftW - 66, y + 24, 38, 38, 19, inst ? C_OK : 0xFF2A3350, listCam, objs);
-		label(leftW - 66, y + 32, 38, inst ? "OK" : "v", 15, "center", listCam, objs, 0xFFFFFFFF);
-		var c:Dynamic = {y: y, id: Std.string(r._idRow), name: Std.string(r._sName), thumb: th, rec: r, info: infoT};
+		var info:String = (r.installed == true || lk == null) ? "" : "<3 " + fmtNum(lk);
+		var infoT = label(x + CW - 88, y + TH + 28, 80, info, 12, "right", listCam, objs, C_DIM);
+		if (mget(noZip, rid) == true) label(x + 8, y + TH + 44, CW - 16, "sin archivo instalable", 11, "left", listCam, objs, 0xFFE8B04A);
+		// etiqueta de categoria (arriba a la izquierda) e INSTALADO (arriba a la derecha)
+		var bt:String = "MOD";
+		try { var rc:String = Std.string(r._aRootCategory._sName); if (rc != null && rc != "null" && rc != "") bt = rc.toUpperCase(); } catch (ex:Dynamic) {}
+		if (bt.toLowerCase().indexOf("engine") >= 0) bt = "ENGINE";
+		bt = clip(bt, 9);
+		if (r.dlRow != true) {
+			var bb = box(x + 8, y + 8, bt.length * 7 + 12, 16, 0xFF000000, listCam, objs);
+			bb.alpha = 0.7;
+			label(x + 8, y + 10, bt.length * 7 + 12, bt, 10, "center", listCam, objs, 0xFFFFFFFF);
+		}
+		var inst:Bool = isInstalled(rid);
+		if (inst && r.dlRow != true) {
+			box(x + CW - 82, y + 8, 74, 16, 0xFF1E5C3A, listCam, objs);
+			label(x + CW - 82, y + 10, 74, "INSTALADO", 10, "center", listCam, objs, 0xFFFFFFFF);
+		}
+		var c:Dynamic = {x: x, y: y, id: rid, name: Std.string(r._sName), thumb: th, rec: r, info: infoT, tw: tw, th: TH};
 		cards.push(c);
 		for (o in objs) listObjs.push(o);
 		if (r.installed != true && !mhas(detCache, c.id) && mget(preAsked, c.id) != true) {
 			mset(preAsked, c.id, true);
 			GBClient.fetchText("pre:" + c.id, API + "Mod/" + c.id + "/ProfilePage");
 		}
-		var turl:String = thumbUrl(r);
+		var turl:String = (r.thumb != null) ? Std.string(r.thumb) : thumbUrl(r);
 		c.turl = turl;
 		if (turl != null) {
 			mset(thumbOf, "th:" + c.id, c);
@@ -678,14 +750,16 @@ function addCard(r:Dynamic) {
 }
 
 function addCardsTail() {
-	contentH = 8 + cards.length * (RH + 8);
+	contentH = 8 + Math.ceil(cards.length / 2) * (RH + 8);
 	if (hasMore && cat < INST) {
 		var objs2:Array<Dynamic> = [];
-		var bg = rr(leftW / 2 - 110, contentH + 4, 220, 48, 24, C_CHIP, listCam, objs2);
-		var tt = label(leftW / 2 - 110, contentH + 16, 220, "Cargar mas", 17, "center", listCam, objs2, 0xFFFFFFFF);
-		moreBtn = [leftW / 2 - 110, contentH + 4, 220, 48, null, bg, tt, objs2];
+		var bg = box(leftW / 2 - 110, contentH + 4, 220, 44, 0xFF050608, listCam, objs2);
+		box(leftW / 2 - 108, contentH + 6, 216, 20, 0xFF34363E, listCam, objs2);
+		box(leftW / 2 - 108, contentH + 26, 216, 20, 0xFF1F2026, listCam, objs2);
+		var tt = label(leftW / 2 - 110, contentH + 15, 220, "Cargar mas", 16, "center", listCam, objs2, 0xFFFFFFFF);
+		moreBtn = [leftW / 2 - 110, contentH + 4, 220, 44, null, bg, tt, objs2];
 		for (o in objs2) listObjs.push(o);
-		contentH += 64;
+		contentH += 60;
 	}
 	contentH += 12;
 }
@@ -693,10 +767,10 @@ function addCardsTail() {
 function highlight() {
 	if (selBar != null) { try { remove(selBar, true); selBar.destroy(); } catch (ex:Dynamic) {} listObjs.remove(selBar); selBar = null; }
 	if (selIdx < 0 || selIdx >= cards.length) return;
-	var y:Float = cards[selIdx].y;
-	var sb = rr(8, y - 2, leftW - 16, RH + 4, 14, C_ACC, listCam, null);
-	sb.alpha = 0.9;
-	// va detras del resto de la fila: se manda al fondo de la lista
+	var cx:Float = cards[selIdx].x;
+	var cy:Float = cards[selIdx].y;
+	var sb = box(cx - 3, cy - 3, CW + 6, RH + 6, C_ACC, listCam, null);
+	// va detras del resto de la tarjeta: se manda al fondo de la lista
 	try { remove(sb, true); insert(0, sb); } catch (ex:Dynamic) {}
 	selBar = sb;
 	listObjs.push(sb);
@@ -731,7 +805,7 @@ function thumbUrl(r:Dynamic):String {
 		var im:Dynamic = r._aPreviewMedia._aImages[0];
 		var base:String = Std.string(im._sBaseUrl);
 		var cand:Array<String> = [];
-		for (k in ["_sFile220", "_sFile100", "_sFile530", "_sFile"]) {
+		for (k in ["_sFile530", "_sFile220", "_sFile100", "_sFile"]) {
 			var f:Dynamic = Reflect.field(im, k);
 			if (f != null) cand.push(Std.string(f));
 		}
@@ -747,7 +821,7 @@ function onThumb(res:Dynamic) {
 	trace("[GB] miniatura recibida " + res.id + " bytes=" + (res.bytes == null ? -1 : res.bytes.length) + " err=" + Std.string(res.error));
 	if (res.error != null || res.bytes == null) {
 		trace("[GB] miniatura sin datos " + res.id + " " + Std.string(res.error));
-		if (c.turl != null && mget(thumbTried, c.id) != true) { mset(thumbTried, c.id, true); GBClient.fetchBytes("th:" + c.id, proxyUrl(c.turl, 128)); }
+		if (c.turl != null && mget(thumbTried, c.id) != true) { mset(thumbTried, c.id, true); GBClient.fetchBytes("th:" + c.id, proxyUrl(c.turl, 320)); }
 		return;
 	}
 	var src:Dynamic = decodeBmp(res.bytes);
@@ -755,23 +829,20 @@ function onThumb(res:Dynamic) {
 		if (mget(thumbTried, c.id) != true) {
 			mset(thumbTried, c.id, true);
 			trace("[GB] miniatura no decodifica (webp?), pidiendo version jpg: " + c.id);
-			GBClient.fetchBytes("th:" + c.id, proxyUrl(c.turl, 128));
+			GBClient.fetchBytes("th:" + c.id, proxyUrl(c.turl, 320));
 		}
 		return;
 	}
 	try {
-		var bd:Dynamic = null;
-		bd = null;
-		if (bd == null) bd = src;
 		var th:Dynamic = c.thumb;
+		var bd:Dynamic = fitBmp(src, Std.int(c.tw), Std.int(c.th), 0, false, 0);
 		th.loadGraphic(bd, false, 0, 0, true);
 		th.color = 0xFFFFFFFF;
 		th.alpha = 1;
 		th.visible = true;
-		var tk:Float = Math.min(64 / src.width, 64 / src.height);
-		th.setGraphicSize(Std.int(src.width * tk), Std.int(src.height * tk));
+		th.scale.set(1, 1);
 		th.updateHitbox();
-		th.setPosition(20 + (64 - th.width) / 2, c.y + 10 + (64 - th.height) / 2);
+		th.setPosition(c.x + 4, c.y + 4);
 		trace("[GB] miniatura ok " + c.id + " " + src.width + "x" + src.height);
 	} catch (ex:Dynamic) { trace("[GB] miniatura no se pudo decodificar (webp?) " + res.id + ": " + Std.string(ex)); }
 }
@@ -1115,47 +1186,47 @@ function chipRow(x:Float, y:Float, items:Array<String>, maxX:Float, store:Array<
 		if (t == null || t == "") continue;
 		var w:Float = t.length * 9 + 26;
 		if (x + w > maxX) break;
-		rr(x, y, w, 28, 14, C_CHIP, uiCam, store);
+		panel(x, y, w, 26, 0xFF222740, uiCam, store);
 		label(x, y + 5, w, t, 13, "center", uiCam, store, 0xFFFFFFFF);
 		x += w + 8;
 	}
+}
+
+function statBox(x:Float, y:Float, w:Float, h:Float, lab:String, val:String, store:Array<Dynamic>) {
+	panel(x, y, w, h, 0xFF11131C, uiCam, store);
+	label(x + 8, y + 5, w - 12, lab, 10, "left", uiCam, store, C_DIM);
+	label(x + 8, y + 20, w - 12, val, 15, "left", uiCam, store, 0xFFFFFFFF);
 }
 
 function buildDetail() {
 	clearObjs(detObjs);
 	detBtns = [];
 	imgSpr = null;
-	rr(rightX, bodyY, rightW, bodyH, 14, C_PANEL, uiCam, detObjs);
-	var px:Float = rightX + 24;
-	var pw:Float = rightW - 48;
+	panel(rightX, bodyY, rightW, bodyH, C_PANEL, uiCam, detObjs);
+	var px:Float = rightX + 18;
+	var pw:Float = rightW - 36;
 	if (detRec == null) {
 		label(px, bodyY + bodyH / 2 - 20, pw, loading ? "Cargando mods..." : "Elige un mod de la lista", 20, "center", uiCam, detObjs, C_DIM);
 		return;
 	}
 	var d:Dynamic = detJson != null ? detJson : detRec;
 	var title:String = Std.string(detRec._sName);
-	label(px, bodyY + 14, pw, clip(title, 38), 26, "left", uiCam, detObjs, 0xFFFFFFFF);
+	label(px, bodyY + 10, pw, clip(title, 40), 24, "left", uiCam, detObjs, 0xFFFFFFFF);
 	var by:String = "";
 	try by = Std.string(d._aSubmitter._sName) catch (ex:Dynamic) { try by = Std.string(detRec._aSubmitter._sName) catch (e2:Dynamic) {} }
-	label(px, bodyY + 52, pw, "por " + clip(by, 40), 15, "left", uiCam, detObjs, C_DIM);
-	// etiquetas
+	label(px, bodyY + 44, pw, "por " + clip(by, 40), 14, "left", uiCam, detObjs, C_DIM);
 	var tags:Array<String> = [];
 	try tags.push(Std.string(d._aCategory._sName)) catch (ex:Dynamic) {}
 	try { if (d._sVersion != null && Std.string(d._sVersion) != "") tags.push("v" + Std.string(d._sVersion)); } catch (ex:Dynamic) {}
-	if (zipFiles.length > 0) {
-		var fsz:Float = 0;
-		try fsz = zipFiles[Std.int(Math.min(fileIdx, zipFiles.length - 1))]._nFilesize catch (ex:Dynamic) {}
-		if (fsz > 0) tags.push(Std.string(Math.round(fsz / 104857.6) / 10) + " MB");
-	}
-	chipRow(px, bodyY + 82, tags, px + pw, detObjs);
+	chipRow(px, bodyY + 72, tags, px + pw, detObjs);
 
 	// carrusel
-	var iy:Float = bodyY + 120;
+	var iy:Float = bodyY + 108;
 	IMG_W = pw;
-	IMG_H = Math.max(150, Math.min(300, bodyH - 120 - 250));
+	IMG_H = Math.max(110, Math.min(260, bodyH - 108 - 60 - 90 - 118 - 14));
 	imgX = px;
 	imgY = iy;
-	rr(px, iy, IMG_W, IMG_H, 12, 0xFF0B0D13, uiCam, detObjs);
+	panel(px, iy, IMG_W, IMG_H, 0xFF0B0D13, uiCam, detObjs);
 	imgSpr = new FlxSprite(px, iy);
 	imgSpr.makeGraphic(1, 1, 0x00000000);
 	imgSpr.cameras = [uiCam];
@@ -1163,34 +1234,47 @@ function buildDetail() {
 	add(imgSpr);
 	detObjs.push(imgSpr);
 	if (detImgs.length > 1) {
-		mkBtn(px + 8, iy + IMG_H / 2 - 28, 52, 56, "<", function() { imgIdx = (imgIdx + detImgs.length - 1) % detImgs.length; loadCarouselImage(); }, 0xFF000000, detBtns, detObjs, 30, uiCam)[5].alpha = 0.45;
-		mkBtn(px + IMG_W - 60, iy + IMG_H / 2 - 28, 52, 56, ">", function() { imgIdx = (imgIdx + 1) % detImgs.length; loadCarouselImage(); }, 0xFF000000, detBtns, detObjs, 30, uiCam)[5].alpha = 0.45;
-		label(px, iy + IMG_H - 24, IMG_W, (imgIdx + 1) + " / " + detImgs.length, 12, "center", uiCam, detObjs, 0xFFFFFFFF);
+		mkBtn(px + 8, iy + IMG_H / 2 - 24, 44, 48, "<", function() { imgIdx = (imgIdx + detImgs.length - 1) % detImgs.length; loadCarouselImage(); }, C_CHIP, detBtns, detObjs, 24, uiCam);
+		mkBtn(px + IMG_W - 52, iy + IMG_H / 2 - 24, 44, 48, ">", function() { imgIdx = (imgIdx + 1) % detImgs.length; loadCarouselImage(); }, C_CHIP, detBtns, detObjs, 24, uiCam);
+		label(px, iy + IMG_H - 22, IMG_W, (imgIdx + 1) + " / " + detImgs.length, 12, "center", uiCam, detObjs, 0xFFFFFFFF);
 	}
 	if (detJson == null) label(px, iy + IMG_H / 2 - 12, IMG_W, "Cargando...", 18, "center", uiCam, detObjs, C_DIM);
 
-	// estadisticas
-	var sy:Float = iy + IMG_H + 12;
-	var stats:String = "Likes: " + fmtNum(d._nLikeCount != null ? d._nLikeCount : detRec._nLikeCount) + "    Vistas: " + fmtNum(d._nViewCount != null ? d._nViewCount : detRec._nViewCount);
-	try { var ts:Dynamic = d._tsDateUpdated != null ? d._tsDateUpdated : d._tsDateAdded; if (ts != null) { var dt:Date = Date.fromTime(Std.int(ts) * 1000.0); stats += "    Fecha: " + dt.getDate() + "/" + (dt.getMonth() + 1) + "/" + dt.getFullYear(); } } catch (ex:Dynamic) {}
-	label(px, sy, pw, stats, 14, "left", uiCam, detObjs, C_DIM);
+	// estadisticas en cajitas
+	var sy:Float = iy + IMG_H + 8;
+	var sw:Float = (pw - 24) / 4;
+	var fdate:String = "-";
+	try { var ts:Dynamic = d._tsDateUpdated != null ? d._tsDateUpdated : d._tsDateAdded; if (ts != null) { var dt:Date = Date.fromTime(Std.int(ts) * 1000.0); fdate = dt.getDate() + "/" + (dt.getMonth() + 1) + "/" + dt.getFullYear(); } } catch (ex:Dynamic) {}
+	var fsize:String = "-";
+	var fname:String = "";
+	if (zipFiles.length > 0) {
+		var zf:Dynamic = zipFiles[Std.int(Math.min(fileIdx, zipFiles.length - 1))];
+		try { if (zf._nFilesize > 0) fsize = Std.string(Math.round(zf._nFilesize / 104857.6) / 10) + " MB"; } catch (ex:Dynamic) {}
+		if (zipFiles.length > 1) fsize += "  (" + (fileIdx + 1) + "/" + zipFiles.length + ")";
+	}
+	statBox(px, sy, sw, 44, "LIKES", fmtNum(d._nLikeCount != null ? d._nLikeCount : detRec._nLikeCount), detObjs);
+	statBox(px + sw + 8, sy, sw, 44, "VISTAS", fmtNum(d._nViewCount != null ? d._nViewCount : detRec._nViewCount), detObjs);
+	statBox(px + (sw + 8) * 2, sy, sw, 44, "FECHA", fdate, detObjs);
+	statBox(px + (sw + 8) * 3, sy, sw, 44, zipFiles.length > 1 ? "ARCHIVO (toca)" : "ARCHIVO", fsize, detObjs);
+	if (zipFiles.length > 1) detBtns.push([px + (sw + 8) * 3, sy, sw, 44, function() { fileIdx = (fileIdx + 1) % zipFiles.length; buildDetail(); loadCarouselImage(); }, null, null]);
 
 	// descripcion
-	var dy:Float = sy + 30;
-	var dh:Float = bodyH - (dy - bodyY) - 78;
-	rr(px, dy, pw, dh, 12, 0xFF1B1F2D, uiCam, detObjs);
-	label(px + 14, dy + 8, pw - 28, "Descripcion", 13, "left", uiCam, detObjs, C_DIM);
+	var dy:Float = sy + 52;
+	var dh:Float = bodyH - (dy - bodyY) - 118;
+	panel(px, dy, pw, dh, 0xFF1B1F2D, uiCam, detObjs);
+	label(px + 12, dy + 6, pw - 24, "DESCRIPCION", 10, "left", uiCam, detObjs, C_DIM);
 	var desc:String = "";
 	try { if (d._sText != null) desc = stripHtml(Std.string(d._sText)); } catch (ex:Dynamic) {}
 	if (desc == "") { try desc = Std.string(d._sDescription) catch (ex:Dynamic) {} }
 	if (desc == "null") desc = "";
-	var dsz:Int = 14;
-	var cpl:Int = Std.int((pw - 28) / (dsz * 0.9));
-	var nl:Int = Std.int(Math.max(1, Math.floor((dh - 44) / (dsz * 1.45))));
-	var dt2 = label(px + 14, dy + 30, pw - 28, clip(StringTools.replace(desc, "\n", " "), Std.int(Math.max(30, cpl * nl - 6))), dsz, "left", uiCam, detObjs, 0xFFFFFFFF);
+	var dsz:Int = 13;
+	var cpl:Int = Std.int((pw - 24) / (dsz * 0.9));
+	var nl:Int = Std.int(Math.max(1, Math.floor((dh - 30) / (dsz * 1.45))));
+	label(px + 12, dy + 24, pw - 24, clip(StringTools.replace(desc, "\n", " "), Std.int(Math.max(30, cpl * nl - 6))), dsz, "left", uiCam, detObjs, 0xFFFFFFFF);
 
-	// botones de abajo
-	var by2:Float = bodyY + bodyH - 62;
+	// botones: fila 1 = descargar (+ borrar), fila 2 = favorito / guardar / compartir
+	var r1:Float = bodyY + bodyH - 108;
+	var r2:Float = bodyY + bodyH - 54;
 	var inst:Bool = isInstalled(detId);
 	var busy:Bool = dlId != "";
 	var haveZip:Bool = zipFiles.length > 0;
@@ -1198,22 +1282,20 @@ function buildDetail() {
 	var queued:Bool = false;
 	for (q in dlQueue) { if (q.modId == detId) queued = true; }
 	var btxt:String = (busy && dlModId == detId) ? "Descargando..." : (queued ? "En cola" : (!haveZip ? (detJson == null ? "Cargando..." : "Sin archivo instalable") : (upd ? "ACTUALIZAR" : (inst ? "REINSTALAR" : "DESCARGAR"))));
-	var bw:Float = Math.min(300, pw * 0.4);
-	var bcol:Int = (!haveZip || queued || (busy && dlModId == detId)) ? 0xFF3A3F50 : (upd ? 0xFFC98A12 : (inst ? C_OK : C_ACC));
-	mkBtn(px, by2, bw, 52, btxt, function() { startDownload(); }, bcol, detBtns, detObjs, 16, uiCam);
+	var bcol:Int = (!haveZip || queued || (busy && dlModId == detId)) ? 0xFF3A3F50 : (upd ? 0xFFC98A12 : (inst ? C_OK : 0xFF1B7FB0));
+	var bw:Float = inst ? pw * 0.62 : pw;
+	mkBtn(px, r1, bw, 46, btxt, function() { startDownload(); }, bcol, detBtns, detObjs, 17, uiCam);
 	if (inst) {
 		var armed:Bool = delArm == detId;
-		mkBtn(px + bw + 10, by2 + 4, 120, 44, armed ? "Seguro?" : "Borrar", function() { deleteInstalled(); }, armed ? C_RED : 0xFF4A2A36, detBtns, detObjs, 14, uiCam);
+		mkBtn(px + bw + 8, r1, pw - bw - 8, 46, armed ? "Seguro?" : "Borrar", function() { deleteInstalled(); }, armed ? C_RED : 0xFF6A2A3A, detBtns, detObjs, 15, uiCam);
 	}
+	var w3:Float = (pw - 16) / 3;
 	var fav:Bool = isFav(detId);
-	mkBtn(px + pw - 300, by2 + 4, 140, 44, fav ? "Favorito *" : "Favorito", function() { toggleFav(); }, fav ? 0xFF8A5A10 : C_CHIP, detBtns, detObjs, 14, uiCam);
-	mkBtn(px + pw - 150, by2 + 4, 150, 44, "Compartir", function() { shareMod(); }, C_CHIP, detBtns, detObjs, 14, uiCam);
-	if (upd) label(px, by2 - 22, pw, "Hay una version mas nueva de este mod", 13, "left", uiCam, detObjs, 0xFFE8B04A);
-	if (zipFiles.length > 1) {
-		var zf:Dynamic = zipFiles[Std.int(Math.min(fileIdx, zipFiles.length - 1))];
-		mkBtn(px + pw - 44, sy - 8, 44, 34, ">", function() { fileIdx = (fileIdx + 1) % zipFiles.length; buildDetail(); loadCarouselImage(); }, C_CHIP, detBtns, detObjs, 16, uiCam);
-		label(px + pw - 300, sy, 250, "Archivo: " + clip(Std.string(zf._sFile), 20), 12, "right", uiCam, detObjs, C_DIM);
-	}
+	var sav:Bool = isSaved(detId);
+	mkBtn(px, r2, w3, 42, fav ? "Favorito *" : "Favorito", function() { toggleFav(); }, fav ? 0xFF8A5A10 : C_CHIP, detBtns, detObjs, 14, uiCam);
+	mkBtn(px + w3 + 8, r2, w3, 42, sav ? "Guardado *" : "Guardar", function() { toggleSave(); }, sav ? 0xFF1E5C3A : C_CHIP, detBtns, detObjs, 14, uiCam);
+	mkBtn(px + (w3 + 8) * 2, r2, w3, 42, "Compartir", function() { shareMod(); }, C_CHIP, detBtns, detObjs, 14, uiCam);
+	if (upd) label(px, r1 - 18, pw, "Hay una version mas nueva de este mod", 12, "left", uiCam, detObjs, 0xFFE8B04A);
 }
 
 function isFav(id:String):Bool {
@@ -1361,9 +1443,11 @@ function startDownload() {
 		dlQueue.push(job);
 		toast("En cola (" + dlQueue.length + ")");
 		buildFooter();
+		buildHeader();
 		return;
 	}
 	beginDl(job);
+	buildHeader();
 	buildDetail();
 	loadCarouselImage();
 }
@@ -1395,7 +1479,7 @@ function buildFooter() {
 	footBtns = [];
 	box(0, H - FOOT, W, FOOT, C_HDR, uiCam, footObjs);
 	box(0, H - FOOT, W, 1, 0xFF1E2230, uiCam, footObjs);
-	var tot:String = cat == DLV ? ((GBClient.ui.queue.length + (dlId != "" ? 1 : 0)) + " en curso - " + GBClient.ui.history.length + " terminadas") : cat == INST ? (installedList().length + " instalados") : (allMods.length + " mods cargados" + (totalCount > 0 ? " de " + totalCount : ""));
+	var tot:String = cat == SAV ? (savedList().length + " guardados") : cat == DLV ? ((GBClient.ui.queue.length + (dlId != "" ? 1 : 0)) + " en curso - " + GBClient.ui.history.length + " terminadas") : cat == INST ? (installedList().length + " instalados") : (allMods.length + " mods cargados" + (totalCount > 0 ? " de " + totalCount : ""));
 	var txt:String = msg != "" ? msg : "Pagina " + page + "  -  " + tot;
 	if (cat < INST) {
 		mkBtn(M, H - FOOT + 5, 90, 34, "< Ant.", function() { goPage(page - 1); }, page > 1 ? C_CHIP : 0xFF12141C, footBtns, footObjs, 14, uiCam);
@@ -1403,7 +1487,8 @@ function buildFooter() {
 	}
 	footTxt = label(M + (cat < INST ? 200 : 0), H - FOOT + 13, W * 0.5, txt, 14, "left", uiCam, footObjs, C_DIM);
 	var ds:String = dlId != "" ? "1 descarga activa (" + clip(Std.string(GBClient.status.get(dlId)), 24) + " - " + clip(dlName, 22) + ")" + (dlQueue.length > 0 ? " +" + dlQueue.length + " en cola" : "") : "Sin descargas";
-	rr(W - M - 470, H - FOOT + 7, 470, 30, 15, 0xFF171A26, uiCam, footObjs);
+	panel(W - M - 470, H - FOOT + 7, 470, 30, 0xFF171A26, uiCam, footObjs);
+	footBtns.push([W - M - 470, H - FOOT + 7, 470, 30, function() { cat = DLV; query = ""; buildLeftPanel(); applyFilter(); buildHeader(); }, null, null]);
 	footDl = label(W - M - 470, H - FOOT + 11, 470, ds, 13, "center", uiCam, footObjs, dlId != "" ? C_ACC : C_DIM);
 	BAR_X = W - M - 470 + 16;
 	BAR_W = 470 - 32;
@@ -1633,6 +1718,7 @@ function pollNet() {
 			}
 			if (dlQueue.length > 0) beginDl(dlQueue.shift());
 			buildFooter();
+			buildHeader();
 			if (modalKind == "") { buildDetail(); loadCarouselImage(); }
 			applyFilterKeepScroll();
 		}
@@ -1678,9 +1764,17 @@ function update(elapsed:Float) {
 	var edge:Bool = down && !wasDown;
 	var rel:Bool = !down && wasDown;
 	wasDown = down;
-	if (backSpr != null && backRect != null && backDown != null) {
+	if (backSpr != null && backRect != null) {
 		var pr:Bool = down && modalKind == "" && inRect(pt[0], pt[1], backRect[0], backRect[1], backRect[2], backRect[3]);
-		if (pr != backPressed) { backPressed = pr; try { backSpr.loadGraphic(pr ? backDown : backIdle); backSpr.setGraphicSize(66, Std.int(66 * 270 / 297)); backSpr.updateHitbox(); backSpr.setPosition(backRect[0] + 8, 9); } catch (ex:Dynamic) {} }
+		if (pr != backPressed) {
+			backPressed = pr;
+			try {
+				backSpr.loadGraphic(Paths.image(pr ? "gamebanana/back_press" : "gamebanana/back_idle"));
+				backSpr.setGraphicSize(66, Std.int(66 * 270 / 297));
+				backSpr.updateHitbox();
+				backSpr.setPosition(backRect[0] + 6, 12);
+			} catch (ex:Dynamic) {}
+		}
 	}
 	if (edge) {
 		dStartX = pt[0];
@@ -1737,8 +1831,9 @@ function tap(x:Float, y:Float) {
 			return;
 		}
 		for (i in 0...cards.length) {
+			var cx2:Float = cards[i].x;
 			var cy:Float = cards[i].y;
-			if (ly >= cy && ly <= cy + RH) { selectCard(i); return; }
+			if (lx >= cx2 && lx <= cx2 + CW && ly >= cy && ly <= cy + RH) { selectCard(i); return; }
 		}
 	}
 }
