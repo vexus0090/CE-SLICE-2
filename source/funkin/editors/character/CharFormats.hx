@@ -19,6 +19,9 @@ class CharFormats {
 	public static var pending:Map<String, String> = [];
 	public static var newFormat:String = "xml";
 
+	/** ajustes del icono de vida editados en Icon Info (se escriben al guardar como V-Slice) */
+	public static var iconInfo:Dynamic = null;
+
 	public static function label(f:String):String
 		return switch (f) {
 			case "psych": "Psych JSON";
@@ -203,6 +206,12 @@ class CharFormats {
 		var icon = c.exists("icon") ? c.get("icon") : name;
 		if (d.healthIcon == null) d.healthIcon = {id: icon, isPixel: false, offsets: [0, 0], flipX: false, scale: 1.0};
 		else d.healthIcon.id = icon;
+		if (iconInfo != null) {
+			d.healthIcon.scale = iconInfo.scale;
+			d.healthIcon.flipX = iconInfo.flipX;
+			d.healthIcon.isPixel = iconInfo.isPixel;
+			d.healthIcon.offsets = iconInfo.offsets;
+		}
 		if (atlas) d.atlasSettings = {applyStageMatrix: c.get("applyStageMatrix") == "true"};
 
 		var old:Map<String, Dynamic> = [];

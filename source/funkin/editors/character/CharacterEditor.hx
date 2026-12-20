@@ -37,7 +37,7 @@ class CharacterEditor extends UIState {
 		return FlxG.state is CharacterEditor ? cast FlxG.state : null;
 
 	public var topMenu:Array<UIContextMenuOption>;
-	@:noCompletion private var animationIndex:Int = 9;
+	@:noCompletion private var animationIndex:Int = 8;
 	@:noCompletion private var stageIndex:Int = 3;
 
 	public var topMenuSpr:UITopMenu;
@@ -70,9 +70,13 @@ class CharacterEditor extends UIState {
 
 	// ---- formato (xml / psych / vslice) ----
 	public var saveFormat:String = "xml";
-	var charSrc:String = null;
+	public var charSrc:String = null;
 	var charCached:String = null;
 	public var mobilePanel:CharacterMobilePanel;
+	public var novaAnim:NovaAnimWindow;
+	public var novaIcon:NovaIconWindow;
+	public var topBar:NovaTopBar;
+	public var novaBg:FlxSprite;
 	public var infoBar:UIText;
 	public var iconPreview:FlxSprite;
 	public var iconBox:UITextBox;
@@ -277,20 +281,6 @@ class CharacterEditor extends UIState {
 						label: "Save as V-Slice JSON",
 						onSelect: (_) -> convertSave("vslice")
 					},
-					null,
-					{
-						label: "Swap UI side",
-						onSelect: (_) -> swapUISide()
-					}
-				]
-			},
-			{
-				label: "View",
-				childs: [
-					{
-						label: "Swap UI Side",
-						onSelect: (_) -> swapUISide()
-					}
 				]
 			},
 			{
@@ -358,7 +348,7 @@ class CharacterEditor extends UIState {
 		];
 
 		FlxG.camera.bgColor = 0xFF3A3C3F;
-		var novaBg = new FlxSprite().loadGraphic(Paths.image("menus/menuTransparent"));
+		novaBg = new FlxSprite().loadGraphic(Paths.image("menus/menuTransparent"));
 		novaBg.setGraphicSize(FlxG.width, FlxG.height);
 		novaBg.updateHitbox();
 		novaBg.scrollFactor.set();
@@ -404,7 +394,7 @@ class CharacterEditor extends UIState {
 		uiGroup.cameras = [uiCamera];
 		add(cameraHoverDummy = new CameraHoverDummy(uiGroup, FlxPoint.weak(0, 0)));
 
-		characterPropertiesWindow = new CharacterPropertiesWindow((FlxG.width-(440)-16) - (((500-16)-(440))/2), 23+12+10, character);
+		characterPropertiesWindow = new CharacterPropertiesWindow((FlxG.width-(440)-16) - (((500-16)-(440))/2), NovaTopBar.H + 8 + 22, character);
 		uiGroup.add(characterPropertiesWindow);
 
 		dragModeWindow = new CharacterDragModeWindow(16, FlxG.height - 60 - 5);
@@ -412,6 +402,8 @@ class CharacterEditor extends UIState {
 
 		topMenuSpr = new UITopMenu(topMenu);
 		uiGroup.add(topMenuSpr);
+		topBar = new NovaTopBar(this, topMenuSpr);
+		for (i in topBar.items) uiGroup.add(i);
 
 		animationText = new UIText(0, 0, 0, "");
 		uiGroup.add(animationText);
@@ -425,9 +417,6 @@ class CharacterEditor extends UIState {
 		sb.setGraphicSize(FlxG.width, 28);
 		sb.updateHitbox();
 		uiGroup.add(sb);
-		titleText = new UIText(0, 4, 0, "Nova Character Editor v3.0.1", 14);
-		titleText.x = FlxG.width - 260;
-		uiGroup.add(titleText);
 		infoBar = new UIText(0, FlxG.height - 24, FlxG.width, "", 14);
 		infoBar.alignment = CENTER;
 		uiGroup.add(infoBar);
@@ -439,31 +428,16 @@ class CharacterEditor extends UIState {
 			uiGroup.add(new UIText(wx + 10, wy - d + 2, 0, t, 14));
 		}
 		addHeader("window_header_blue", "Character Data", characterPropertiesWindow.x, characterPropertiesWindow.y, characterPropertiesWindow.bWidth, 22);
-		addHeader("window_header_gray", "Animation Info", characterAnimsWindow.x, characterAnimsWindow.y, characterAnimsWindow.bWidth, 18);
 
-		// Icon Info (Nova): icono de vida + id
-		{
-			var iw = 230, ix = 14, iy = 70;
-			var ih = new NovaButton("window_header_blue", iw, 22, null);
-			ih.setPosition(ix, iy);
-			uiGroup.add(ih);
-			uiGroup.add(new UIText(ix + 10, iy + 2, 0, "Icon Info", 14));
-			var bg = new NovaButton("window_body", iw, 100, null);
-			bg.setPosition(ix, iy + 22);
-			uiGroup.add(bg);
-			iconPreview = new FlxSprite(ix + 10, iy + 30);
-			uiGroup.add(iconPreview);
-			iconBox = new UITextBox(ix + 90, iy + 40, character.icon != null ? character.icon : character.curCharacter, 130, 32);
-			iconBox.onChange = (t:String) -> {
-				character.icon = t;
-				refreshIconPreview();
-			};
-			uiGroup.add(iconBox);
-			refreshIconPreview();
-		}
-
-		mobilePanel = new CharacterMobilePanel(this);
-		for (b in mobilePanel.buttons) uiGroup.add(b);
+		// Animation Info de Nova (la lista de Codename queda oculta como respaldo de los cambios)
+		characterAnimsWindow.visible = false;
+		characterAnimsWindow.x = -5000;
+		novaAnim = new NovaAnimWindow(this, characterAnimsWindow);
+		novaAnim.place(characterPropertiesWindow.x - novaAnim.width - 12, NovaTopBar.H + 8);
+		for (i in novaAnim.items) uiGroup.add(i);
+		novaIcon = new NovaIconWindow(this);
+		novaIcon.place(novaAnim.x, novaAnim.y + novaAnim.height + 8);
+		for (i in novaIcon.items) uiGroup.add(i);
 
 		add(uiGroup);
 
@@ -480,7 +454,7 @@ class CharacterEditor extends UIState {
 		}
 
 		playAnimation(character.getAnimOrder()[0]);
-		changeStage("stage");
+		changeStage(null);
 
 		if (Options.editorsResizable)
 			UIState.setResolutionAware();
@@ -523,7 +497,36 @@ class CharacterEditor extends UIState {
 		if(FlxG.keys.justPressed.ANY && currentFocus == null)
 			UIUtil.processShortcuts(topMenu);
 
-		if (cameraHoverDummy.hovered && !draggingCharacter) {
+		// ---- gestos tactiles: pellizco = zoom, un dedo en el lienzo = mover, un dedo sobre el personaje = moverlo ----
+		var onUI:Bool = overBlockers();
+		canvasOK = cameraHoverDummy.hovered && !onUI;
+
+		var ts:Array<flixel.input.touch.FlxTouch> = [for (t in FlxG.touches.list) if (t.pressed) t];
+		if (ts.length >= 2) {
+			var ta = ts[0], tb = ts[1];
+			var dist = Math.sqrt((ta.screenX - tb.screenX) * (ta.screenX - tb.screenX) + (ta.screenY - tb.screenY) * (ta.screenY - tb.screenY));
+			var cx = (ta.screenX + tb.screenX) / 2, cy = (ta.screenY + tb.screenY) / 2;
+			if (!pinchOn) {
+				pinchOn = !pointBlocked(cx, cy);
+				pinchDist = dist; pinchCx = cx; pinchCy = cy;
+				if (pinchOn && draggingCharacter) {
+					draggingOffset.set(0, 0); draggingCharacter = false;
+					character.extraOffset = draggingOffset;
+				}
+			} else if (pinchDist > 8 && dist > 8) {
+				zoom = Math.max(-4, Math.min(3, zoom + Math.log(dist / pinchDist) / Math.log(2)));
+				__camZoom = Math.pow(2, zoom);
+				_nextScroll.set(_nextScroll.x - (cx - pinchCx) / Math.max(0.05, charCamera.zoom), _nextScroll.y - (cy - pinchCy) / Math.max(0.05, charCamera.zoom));
+				pinchDist = dist; pinchCx = cx; pinchCy = cy;
+			}
+			panning = false;
+		} else
+			pinchOn = false;
+
+		if (FlxG.mouse.justPressed) panning = canvasOK && !pinchOn && !pointOnCharacter();
+		if (!FlxG.mouse.pressed) panning = false;
+
+		if (canvasOK && !draggingCharacter) {
 			if (FlxG.mouse.wheel != 0) {
 				zoom += 0.25 * FlxG.mouse.wheel;
 				__camZoom = Math.pow(2, zoom);
@@ -534,12 +537,11 @@ class CharacterEditor extends UIState {
 				closeCurrentContextMenu();
 				openContextMenu(topMenu[2].childs, null, mousePos.x, mousePos.y);
 			}
+		}
 
-			if (FlxG.mouse.pressed && !FlxG.mouse.justPressed) {
-				_nextScroll.set(_nextScroll.x - FlxG.mouse.deltaScreenX, _nextScroll.y - FlxG.mouse.deltaScreenY);
-				cameraHoverDummy.cursor = HAND;
-			} else
-				cameraHoverDummy.cursor = ARROW;
+		if (panning && FlxG.mouse.pressed && !FlxG.mouse.justPressed && !pinchOn && !draggingCharacter) {
+			_nextScroll.set(_nextScroll.x - FlxG.mouse.deltaScreenX / Math.max(0.05, charCamera.zoom), _nextScroll.y - FlxG.mouse.deltaScreenY / Math.max(0.05, charCamera.zoom));
+			cameraHoverDummy.cursor = HAND;
 		} else if (!FlxG.mouse.pressed)
 			currentCursor = ARROW;
 
@@ -550,12 +552,13 @@ class CharacterEditor extends UIState {
 
 		charCamera.zoom = lerp(charCamera.zoom, __camZoom*_cameraZoomMulti, 0.125);
 
-		if (topMenuSpr.members[animationIndex] != null) {
-			var animationTopButton:UITopMenuButton = cast topMenuSpr.members[animationIndex];
-			animationText.x = animationTopButton.x + animationTopButton.bWidth + 6;
-			animationText.y = Std.int((animationTopButton.bHeight - animationText.height) / 2);
+		if (topBar != null && topBar.btns[animationIndex] != null) {
+			var ab = topBar.btns[animationIndex];
+			animationText.x = ab.x + ab.bWidth + 12;
+			animationText.y = Std.int((NovaTopBar.H - animationText.height) / 2);
 		}
 		animationText.text = '"${characterFakeAnim}"';
+		if (novaAnim != null) novaAnim.update();
 		updateInfoBar();
 
 		StageEditor.calcSpriteBounds(character);
@@ -567,6 +570,37 @@ class CharacterEditor extends UIState {
 		SaveWarning.showWarning = undos.unsaved;
 
 		super.update(elapsed);
+	}
+
+	var canvasOK:Bool = true;
+	var panning:Bool = false;
+	var pinchOn:Bool = false;
+	var pinchDist:Float = 0;
+	var pinchCx:Float = 0;
+	var pinchCy:Float = 0;
+	var _bp:FlxPoint = FlxPoint.get();
+
+	function pointBlocked(px:Float, py:Float):Bool {
+		if (py < NovaTopBar.H || py > FlxG.height - 28) return true;
+		if (curContextMenu != null) return true;
+		if (novaAnim != null && px >= novaAnim.x && px <= novaAnim.x + novaAnim.width && py >= novaAnim.y && py <= novaAnim.y + novaAnim.height) return true;
+		if (novaIcon != null && px >= novaIcon.x && px <= novaIcon.x + novaIcon.width && py >= novaIcon.y && py <= novaIcon.y + novaIcon.height) return true;
+		var w = characterPropertiesWindow;
+		if (w != null && px >= w.x && px <= w.x + w.bWidth && py >= w.y - 22 && py <= w.y + w.bHeight) return true;
+		return false;
+	}
+
+	/** true si el dedo / mouse esta sobre una ventana, la barra de arriba o la de abajo (solidas: el lienzo no se entera). */
+	function overBlockers():Bool {
+		FlxG.mouse.getScreenPosition(uiCamera, _bp);
+		return pointBlocked(_bp.x, _bp.y);
+	}
+
+	function pointOnCharacter():Bool {
+		var bounds:FlxRect = cast character.extra.get(StageEditor.exID("bounds"));
+		if (bounds == null) return false;
+		var p = FlxG.mouse.getWorldPosition(charCamera, _point);
+		return bounds.containsPoint(p);
 	}
 
 	inline function handleMouseOffsets() {
@@ -591,7 +625,7 @@ class CharacterEditor extends UIState {
 		} else {
 			var point = FlxG.mouse.getWorldPosition(charCamera, _point);
 			var bounds:FlxRect = cast character.extra.get(StageEditor.exID("bounds"));
-			if (bounds.containsPoint(point)) {
+			if (bounds != null && canvasOK && !pinchOn && bounds.containsPoint(point)) {
 				cameraHoverDummy.cursor = #if (mac) DRAG_OPEN; #else CLICK; #end
 				if (FlxG.mouse.justPressed)
 					draggingCharacter = true;
@@ -608,10 +642,10 @@ class CharacterEditor extends UIState {
 		}
 
 		characterPropertiesWindow.x = (FlxG.width-(440)-16) - (((500-16)-(440))/2);
-		characterAnimsWindow.x = (FlxG.width-(500-16)-16);
 		dragModeWindow.y = (FlxG.height - 32 - 12);
-
-		characterAnimsWindow.bHeight = Std.int(FlxG.height-(characterPropertiesWindow.y+characterPropertiesWindow.bHeight)-(32));
+		if (novaAnim != null) novaAnim.place(characterPropertiesWindow.x - novaAnim.width - 12, NovaTopBar.H + 8);
+		if (novaIcon != null) novaIcon.place(novaAnim.x, novaAnim.y + novaAnim.height + 8);
+		if (topBar != null) topBar.resize();
 	}
 
 	// TOP MENU OPTIONS
@@ -680,26 +714,6 @@ class CharacterEditor extends UIState {
 
 	function showGuide() {
 		if (infoBar != null) infoBar.text = "Guia: botones abajo = mover offset (centro: paso 1/5), cam = arrastrar, S = guardar, Converters = cambiar formato";
-	}
-
-	function refreshIconPreview() {
-		try {
-			var id = iconBox.label.text;
-			var path = Paths.image('icons/$id');
-			if (!Assets.exists(path)) path = Paths.image('icons/icon-$id');
-			if (!Assets.exists(path)) {
-				iconPreview.visible = false;
-				return;
-			}
-			var bmp = Assets.getBitmapData(path);
-			var sz = Std.int(bmp.height);
-			iconPreview.loadGraphic(path, true, bmp.width >= sz * 2 ? sz : bmp.width, sz);
-			iconPreview.setGraphicSize(70, 70);
-			iconPreview.updateHitbox();
-			iconPreview.visible = true;
-		} catch (e) {
-			iconPreview.visible = false;
-		}
 	}
 
 	public function swapUISide() {
@@ -1024,6 +1038,7 @@ class CharacterEditor extends UIState {
 		}
 
 		currentStage = __stage;
+		if (novaBg != null) novaBg.visible = __stage == null;
 		buildStagesUI();
 	}
 

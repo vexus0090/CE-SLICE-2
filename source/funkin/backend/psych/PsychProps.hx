@@ -85,11 +85,27 @@ class PsychProps {
 	public static var game(get, never):PlayState;
 	static inline function get_game() return PlayState.instance;
 
+	/** camera_boyfriend/opponent/girlfriend del stage de Psych (la parte del stage dentro de Character.cameraOffset). */
+	static function stageCamOffset(root:String):Array<Float> {
+		try {
+			var c:funkin.game.Character = null;
+			if (root == "boyfriendCameraOffset") c = game.strumLines.members[1].characters[0];
+			else if (root == "opponentCameraOffset") c = game.strumLines.members[0].characters[0];
+			else for (sl in game.strumLines.members)
+				if (sl != null && sl.data != null && sl.data.position == "girlfriend" && sl.characters.length > 0) c = sl.characters[0];
+			if (c != null && c.__psy) return [c.cameraOffset.x - c.__psyCamX, c.cameraOffset.y - c.__psyCamY];
+		} catch (e) {}
+		return [0.0, 0.0];
+	}
+
 	/** downscroll real: opcion del motor, flag de la camara o strums del jugador en la mitad de abajo. */
 	public static function isDownscroll():Bool {
 		var g = game;
 		if (g == null) return false;
 		if (g.downscroll || funkin.options.Options.downscroll) return true;
+		#if mobile
+		if (funkin.options.Options.controlStyle == "V-Slice") return true;
+		#end
 		try {
 			var st = g.strumLines.members[1].members[0];
 			if (st != null && st.y > FlxG.height * 0.5) return true;
@@ -99,6 +115,15 @@ class PsychProps {
 
 	/** true cuando la cancion carga scripts de un mod de Psych. */
 	public static var active:Bool = false;
+
+	/** Hace que PlayState.modchartSprites/Texts apunten al mismo mapa que usa el Lua. */
+	public static function bindGame() {
+		var g = PlayState.instance;
+		if (g != null) {
+			g.modchartSprites = objects;
+			g.modchartTexts = objects;
+		}
+	}
 
 	public static function reset() {
 		active = false;
@@ -111,6 +136,7 @@ class PsychProps {
 		sharedTags = new Map();
 		objects = [];
 		vars = [];
+		bindGame();
 		vnotes = null;
 		noteOv = [];
 		FlxG.cameras.add(camOther = new FlxCamera(), false);
@@ -220,7 +246,7 @@ class PsychProps {
 					return s.startsWith("../") ? s.substr(3) : "characters/" + s;
 				case "specialAnim" | "stunned" | "heyTimer" | "danceIdle": return false;
 				case "healthIcon": return c.getIcon();
-				case "cameraPosition": return [c.cameraOffset.x, c.cameraOffset.y];
+				case "cameraPosition": return c.__psy ? [c.__psyCamX, c.__psyCamY] : [c.cameraOffset.x, c.cameraOffset.y];
 			}
 		}
 		return Reflect.getProperty(o, part);
@@ -243,7 +269,7 @@ class PsychProps {
 		}
 		var root = parts[0].split("[")[0];
 		if ((root == "boyfriendCameraOffset" || root == "opponentCameraOffset" || root == "girlfriendCameraOffset") && !vars.exists(root))
-			vars.set(root, [0.0, 0.0]);
+			vars.set(root, stageCamOffset(root));
 		switch (parts[0]) {
 			case "notes" | "unspawnNotes" | "playerStrums" | "opponentStrums" | "strumLineNotes":
 				if (parts.length == 2 && parts[1] == "length") {

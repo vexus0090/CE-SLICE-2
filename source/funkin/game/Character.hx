@@ -39,6 +39,9 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	public var isPlayer:Bool = false;
 	/** Personaje convertido de Psych: camera_position.x se resta en el lado del jugador (por rol, no por flip_x). */
 	public var __psy:Bool = false;
+	/** camera_position crudo del JSON de Psych (cameraOffset tambien lleva la parte del stage). */
+	public var __psyCamX:Float = 0;
+	public var __psyCamY:Float = 0;
 	public var curCharacter:String = Flags.DEFAULT_CHARACTER;
 	public var sprite:String = Flags.DEFAULT_CHARACTER;
 
@@ -369,6 +372,11 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		var bsX:Dynamic = isVs ? extra.get("vsBaseX") : null, bsY:Dynamic = isVs ? extra.get("vsBaseY") : null;
 		var det:Bool = detX != null && detY != null && bsX != null && bsY != null;
 		var midpoint:FlxPoint = det ? null : ((centeredCamera || isVs) ? getMidpoint() : getPosition());
+		// Psych: la camara de GF no lleva los +150/-100 de oponente/jugador
+		var psyGf:Bool = false;
+		if (__psy && PlayState.instance != null && PlayState.instance.strumLines != null)
+			for (sl in PlayState.instance.strumLines.members)
+				if (sl != null && sl.data != null && sl.data.position == "girlfriend" && sl.characters.contains(this)) { psyGf = true; break; }
 		var shX:Float = 0, shY:Float = 0;
 		var gx:Float = globalOffset.x, gy:Float = globalOffset.y;
 		if (extra.get("vslice") == "true") {
@@ -382,8 +390,8 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		var baseX:Float = det ? (cast detX : Float) + (x - (cast bsX : Float)) : midpoint.x - shX;
 		var baseY:Float = det ? (cast detY : Float) + (y - (cast bsY : Float)) : midpoint.y - shY;
 		var event = EventManager.get(PointEvent).recycle(
-			baseX + (isVs ? 0 : (isPlayer ? -100 : 150)) + gx + ((__psy && isPlayer) ? -cameraOffset.x : cameraOffset.x),
-			baseY + (isVs ? 0 : -100) + gy + cameraOffset.y);
+			baseX + (isVs ? 0 : (psyGf ? 0 : (isPlayer ? -100 : 150))) + gx + ((__psy && isPlayer) ? (cameraOffset.x - 2 * __psyCamX) : cameraOffset.x),
+			baseY + (isVs ? 0 : (psyGf ? 0 : -100)) + gy + cameraOffset.y);
 		scripts.event("onGetCamPos", event);
 
 		if (midpoint != null) midpoint.put();
@@ -461,6 +469,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		if (xml.x.exists("defFps")) defaultAimFPS = Std.parseFloat(xml.x.get("defFps"));
 		if (xml.x.exists("camx")) cameraOffset.x = Std.parseFloat(xml.x.get("camx"));
 		if (xml.x.exists("camy")) cameraOffset.y = Std.parseFloat(xml.x.get("camy"));
+		__psyCamX = cameraOffset.x; __psyCamY = cameraOffset.y;
 		if (xml.x.exists("holdTime")) holdTime = Std.parseFloat(xml.x.get("holdTime")).getDefaultFloat(4);
 		if (xml.x.exists("flipX")) flipX = (xml.x.get("flipX") == "true");
 		if (xml.x.exists("icon")) icon = xml.x.get("icon");

@@ -348,8 +348,8 @@ class PsychLuaAPI {
 		add("luaSpriteExists", (tag:String) -> PsychProps.objects.exists(tag));
 		add("luaTextExists", (tag:String) -> PsychProps.objects.exists(tag));
 		add("luaSoundExists", (tag:String) -> sounds.exists(tag));
-		add("getMidpointX", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getMidpoint(); var r = m.x; m.put(); return r; });
-		add("getMidpointY", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getMidpoint(); var r = m.y; m.put(); return r; });
+		add("getMidpointX", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getMidpoint(); var r = m.x; m.put(); if (Std.isOfType(o, funkin.game.Character)) r += cast(o, funkin.game.Character).globalOffset.x; return r; });
+		add("getMidpointY", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getMidpoint(); var r = m.y; m.put(); if (Std.isOfType(o, funkin.game.Character)) r += cast(o, funkin.game.Character).globalOffset.y; return r; });
 		add("getGraphicMidpointX", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getGraphicMidpoint(); var r = m.x; m.put(); return r; });
 		add("getGraphicMidpointY", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getGraphicMidpoint(); var r = m.y; m.put(); return r; });
 		add("screenCenter", function(tag:String, ?axes:String) {

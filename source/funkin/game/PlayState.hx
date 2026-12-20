@@ -316,6 +316,12 @@ class PlayState extends MusicBeatState
 	 * Camera for the HUD (notes, misses).
 	 */
 	public var camHUD:HudCamera;
+	/** Compatibilidad Psych: los scripts hacen PlayState.instance.modchartSprites.get(tag). */
+	public var modchartSprites:Map<String, Dynamic> = [];
+	public var modchartTexts:Map<String, Dynamic> = [];
+	public var modchartTweens:Map<String, Dynamic> = [];
+	public var modchartTimers:Map<String, Dynamic> = [];
+	public var modchartSounds:Map<String, Dynamic> = [];
 	/**
 	 * Camera for the game (stages, characters).
 	 */

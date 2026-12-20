@@ -14,6 +14,7 @@ class PsychScripts {
 		PsychLuaScript.all = [];
 		PsychLuaAPI.clear();
 		PsychProps.reset();
+		PsychProps.bindGame();
 
 		var song = PlayState.SONG.meta.name;
 		var paths:Array<String> = [];
