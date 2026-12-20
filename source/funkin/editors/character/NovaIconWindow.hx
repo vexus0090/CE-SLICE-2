@@ -1,6 +1,5 @@
 package funkin.editors.character;
 
-import flixel.FlxBasic;
 import haxe.Json;
 
 /**
@@ -8,7 +7,7 @@ import haxe.Json;
  * Los valores se guardan en character.extra y se escriben en el healthIcon al guardar como V-Slice JSON.
  */
 class NovaIconWindow {
-	public var items:Array<FlxBasic> = [];
+	public var items:Array<FlxSprite> = [];
 	public var width:Int = 340;
 	public var height:Int = 300;
 	public var x:Float = 0;

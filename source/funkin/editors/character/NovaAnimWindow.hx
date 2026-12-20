@@ -1,6 +1,5 @@
 package funkin.editors.character;
 
-import flixel.FlxBasic;
 
 /**
  * "Animation Info" al estilo de Nova: un formulario para la animacion seleccionada (nombre, prefijo,
@@ -9,7 +8,7 @@ import flixel.FlxBasic;
  * undo, la validacion y el guardado siguen siendo los de Codename.
  */
 class NovaAnimWindow {
-	public var items:Array<FlxBasic> = [];
+	public var items:Array<FlxSprite> = [];
 	public var width:Int = 340;
 	public var height:Int = 318;
 	public var x:Float = 0;
@@ -125,7 +124,7 @@ class NovaAnimWindow {
 		add(loopBox);
 	}
 
-	function add(i:FlxBasic) items.push(i);
+	function add(i:FlxSprite) items.push(i);
 
 	function btn(frame:String, w:Int, h:Int, cb:Void->Void):NovaButton {
 		var b = new NovaButton(frame, w, h, cb);

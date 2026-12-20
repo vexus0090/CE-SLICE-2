@@ -1,6 +1,5 @@
 package funkin.editors.character;
 
-import flixel.FlxBasic;
 import funkin.editors.ui.UITopMenu.UITopMenuButton;
 
 /**
@@ -11,7 +10,7 @@ class NovaTopBar {
 	public static inline var H:Int = 48;
 	public static inline var TEXT:Int = 20;
 
-	public var items:Array<FlxBasic> = [];
+	public var items:Array<FlxSprite> = [];
 	public var btns:Array<UIButton> = [];
 
 	var bg:UISliceSprite;
