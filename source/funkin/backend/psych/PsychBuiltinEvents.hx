@@ -8,7 +8,6 @@ using StringTools;
 
 /** Eventos que Psych trae de fabrica. */
 class PsychBuiltinEvents extends Script {
-	static var camLogs:Int = 0;
 	public function new()
 		super("assets/psych/builtin.psych");
 
@@ -74,7 +73,6 @@ class PsychBuiltinEvents extends Script {
 			if (g.curCameraTarget != lastCamTarget) {
 				lastCamTarget = g.curCameraTarget;
 				if (!forced) PsychProps.camTaken = false;
-				if (camLogs++ < 12) trace("[Psych][Cam] objetivo=" + g.curCameraTarget + " forced=" + forced + " taken=" + PsychProps.camTaken + " pos=" + (p != null && p[0] != null ? Std.string(p[0].position) : "?") + " camFollow=" + g.camFollow.x + "," + g.camFollow.y + " zoom=" + flixel.FlxG.camera.zoom + " defZoom=" + g.defaultCamZoom + " camZooming=" + g.camZooming);
 			}
 			if ((forced || PsychProps.camTaken) && p != null && p[0] != null) p[0].cancel();
 			return null;

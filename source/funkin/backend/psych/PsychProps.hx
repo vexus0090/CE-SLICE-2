@@ -94,9 +94,8 @@ class PsychProps {
 			else for (sl in game.strumLines.members)
 				if (sl != null && sl.data != null && sl.data.position == "girlfriend" && sl.characters.length > 0) c = sl.characters[0];
 			if (c != null && c.__psy) return [c.cameraOffset.x - c.__psyCamX, c.cameraOffset.y - c.__psyCamY];
-			if (c != null) return [0.0, 0.0];
 		} catch (e) {}
-		return null;
+		return [0.0, 0.0];
 	}
 
 	/** downscroll real: opcion del motor, flag de la camara o strums del jugador en la mitad de abajo. */
@@ -123,8 +122,6 @@ class PsychProps {
 		if (g != null) {
 			g.modchartSprites = objects;
 			g.modchartTexts = objects;
-			// en Psych el zoom de camara vuelve solo a defaultCamZoom; en Codename solo con camZooming
-			g.camZooming = true;
 		}
 	}
 
@@ -272,11 +269,7 @@ class PsychProps {
 		}
 		var root = parts[0].split("[")[0];
 		if ((root == "boyfriendCameraOffset" || root == "opponentCameraOffset" || root == "girlfriendCameraOffset") && !vars.exists(root))
-		{
-			var so = stageCamOffset(root);
-			if (so != null) vars.set(root, so);
-			else return 0.0;
-		}
+			vars.set(root, stageCamOffset(root));
 		switch (parts[0]) {
 			case "notes" | "unspawnNotes" | "playerStrums" | "opponentStrums" | "strumLineNotes":
 				if (parts.length == 2 && parts[1] == "length") {
@@ -302,10 +295,8 @@ class PsychProps {
 				default:
 					if (objects.exists(path) || vars.exists(path)) vars.set(path, value);
 					else {
-						var has = false;
-						try has = Reflect.getProperty(game, path) != null catch (e) {}
-						if (has) { try Reflect.setProperty(game, path, value) catch (e) {} }
-						else vars.set(path, value);
+						try Reflect.setProperty(game, path, value) catch (e) {}
+						vars.set(path, value);
 					}
 			}
 			return;
