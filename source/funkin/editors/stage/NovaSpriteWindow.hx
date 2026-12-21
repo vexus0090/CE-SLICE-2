@@ -98,7 +98,7 @@ class NovaSpriteWindow {
 
 	inline function editing(s:UINumericStepper):Bool {
 		var f = false;
-		try f = s.field.focused catch (e) {}
+		try f = s.focused catch (e) {}
 		return f;
 	}
 
