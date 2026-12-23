@@ -90,7 +90,7 @@ class GBClient {
 				var cur = base + n;
 				var total = cl > 0 ? base + cl : 0;
 				var mb = Std.int(cur / 104857.6) / 10;
-				if (total > 0) { progress.set(id, cur / total); GBClient.status.set(id, "Descargando " + Std.int(cur * 100 / total) + "% (" + mb + "/" + (Std.int(total / 104857.6) / 10) + " MB)"); svcProgress(Std.int(cur * 100 / total), Std.int(cur * 100 / total) + "%  -  " + mb + " / " + (Std.int(total / 104857.6) / 10) + " MB"); }
+				if (total > 0) { progress.set(id, cur / total); GBClient.status.set(id, "Descargando " + Std.int(cur / total * 100) + "% (" + mb + "/" + (Std.int(total / 104857.6) / 10) + " MB)"); svcProgress(Std.int(cur / total * 100), Std.int(cur / total * 100) + "%  -  " + mb + " / " + (Std.int(total / 104857.6) / 10) + " MB"); }
 				else { progress.set(id, -1); GBClient.status.set(id, "Descargando " + mb + " MB"); svcProgress(-1, mb + " MB"); }
 			};
 			h.onStatus = function(st:Int) status = st;

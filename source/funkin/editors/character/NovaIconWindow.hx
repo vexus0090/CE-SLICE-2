@@ -16,6 +16,7 @@ class NovaIconWindow {
 	var body:UISliceSprite;
 	var idBox:UITextBox;
 	var prevA:FlxSprite;
+	var prevB:FlxSprite;
 	var prevTop:Float = 0;
 
 	public function new(ed:CharacterEditor) {
@@ -35,6 +36,8 @@ class NovaIconWindow {
 
 		prevA = new FlxSprite();
 		items.push(prevA);
+		prevB = new FlxSprite();
+		items.push(prevB);
 		refresh();
 	}
 
@@ -50,6 +53,7 @@ class NovaIconWindow {
 
 	function refresh() {
 		prevA.visible = false;
+		prevB.visible = false;
 		try {
 			var id = idBox.label.text;
 			var path = Paths.image('icons/$id');
@@ -61,16 +65,30 @@ class NovaIconWindow {
 			prevA.loadGraphic(path, true, fw, sz);
 			prevA.animation.add("i", [0]); prevA.animation.play("i");
 			prevA.visible = true;
+			if (bmp.width >= sz * 2) {
+				prevB.loadGraphic(path, true, fw, sz);
+				prevB.animation.add("i", [1]); prevB.animation.play("i");
+				prevB.visible = true;
+			}
 			layoutIcons();
 		} catch (e) {}
 	}
 
 	function layoutIcons() {
 		if (prevA.graphic == null) return;
-		var k = 84 / Math.max(1, Math.max(prevA.frameWidth, prevA.frameHeight));
+		var two = prevB.visible;
+		var k = 80 / Math.max(1, Math.max(prevA.frameWidth, prevA.frameHeight));
 		prevA.scale.set(k, k);
 		prevA.updateHitbox();
-		prevA.x = x + width / 2 - prevA.width / 2;
+		var gap = 24;
+		var total = two ? prevA.width * 2 + gap : prevA.width;
+		prevA.x = x + width / 2 - total / 2;
 		prevA.y = prevTop + 42 - prevA.height / 2;
+		if (two) {
+			prevB.scale.set(k, k);
+			prevB.updateHitbox();
+			prevB.x = prevA.x + prevA.width + gap;
+			prevB.y = prevA.y;
+		}
 	}
 }

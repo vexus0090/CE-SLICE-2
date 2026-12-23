@@ -57,7 +57,7 @@ class NovaAnimWindow {
 
 		delBtn = ibtn("borrar", 48, 40, () -> delAnim());
 		addBtn = ibtn("anadir", 48, 40, () -> addAnim());
-		ghostBtn = ibtn("editors/icons/character", 48, 40, () -> {
+		ghostBtn = ibtn("character", 48, 40, () -> {
 			var b = curBtn();
 			if (b != null) b.toggleGhost();
 		});
@@ -134,7 +134,7 @@ class NovaAnimWindow {
 		var b = new UIButton(0, 0, null, cb, w, h);
 		add(b);
 		var sp = new FlxSprite();
-		sp.loadGraphic(Paths.image(ic.indexOf("/") >= 0 ? ic : "gamebanana/ic_" + ic));
+		sp.loadGraphic(Paths.image((ic.indexOf("/") >= 0 || ic == "character") ? ic : "gamebanana/ic_" + ic));
 		var k = Math.min(26, h - 10);
 		sp.setGraphicSize(Std.int(k), Std.int(k));
 		sp.updateHitbox();

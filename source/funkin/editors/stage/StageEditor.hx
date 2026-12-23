@@ -72,6 +72,7 @@ class StageEditor extends UIState {
 	public var mobilePanel:StageMobilePanel;
 	public var topBar:funkin.editors.character.NovaTopBar;
 	public var spriteWin:NovaSpriteWindow;
+	public var propsWin:NovaPropsWindow;
 	var listHeader:funkin.editors.character.NovaButton;
 	var listHeaderText:UIText;
 	var pinchOn:Bool = false;
@@ -347,6 +348,12 @@ class StageEditor extends UIState {
 		listHeader.setPosition(stageSpritesWindow.x, stageSpritesWindow.y - 22);
 		listHeaderText = new UIText(stageSpritesWindow.x + 10, stageSpritesWindow.y - 20, 0, "Stage Sprites", 14);
 		uiGroup.add(listHeader); uiGroup.add(listHeaderText);
+		// ventana "Props" propia (estilo CE-SLICE); la lista original queda oculta pero sigue siendo la fuente de datos
+		propsWin = new NovaPropsWindow(this);
+		propsWin.place(stageSpritesWindow.x, stageSpritesWindow.y - 22, Std.int(stageSpritesWindow.bHeight + 22));
+		for (i in propsWin.items) uiGroup.add(i);
+		stageSpritesWindow.x = -5000;
+		listHeader.visible = listHeaderText.visible = false;
 		spriteWin = new NovaSpriteWindow(this);
 		spriteWin.place(14, funkin.editors.character.NovaTopBar.H + 8);
 		for (i in spriteWin.items) uiGroup.add(i);
@@ -506,6 +513,7 @@ class StageEditor extends UIState {
 	}
 
 	override function destroy() {
+		if (propsWin != null) propsWin.destroy();
 		super.destroy();
 		nextScroll = FlxDestroyUtil.destroy(nextScroll);
 		if(Framerate.isLoaded) {
@@ -524,6 +532,7 @@ class StageEditor extends UIState {
 	private var nextScroll:FlxPoint = FlxPoint.get(0,0);
 
 	public override function update(elapsed:Float) {
+		if (propsWin != null) propsWin.update(elapsed);
 		super.update(elapsed);
 		updateInfoBar();
 
@@ -701,8 +710,8 @@ class StageEditor extends UIState {
 	function pointBlocked(px:Float, py:Float):Bool {
 		if (py < funkin.editors.character.NovaTopBar.H || py > FlxG.height - 28) return true;
 		if (curContextMenu != null) return true;
-		var w = stageSpritesWindow;
-		if (w != null && px >= w.x && px <= w.x + w.bWidth && py >= w.y - 22 && py <= w.y + w.bHeight) return true;
+		var w = propsWin;
+		if (w != null && px >= w.x && px <= w.x + w.width && py >= w.y && py <= w.y + w.height) return true;
 		if (spriteWin != null && px >= spriteWin.x && px <= spriteWin.x + spriteWin.width && py >= spriteWin.y && py <= spriteWin.y + spriteWin.height) return true;
 		return false;
 	}

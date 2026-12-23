@@ -51,6 +51,15 @@ var listCam:FlxCamera = null;
 var descCam:FlxCamera = null;
 var descRect:Array<Float> = null;
 var descMax:Float = 0;
+var descTxt:Dynamic = null;
+var descContentH:Float = 0;
+var showCom:Bool = false;
+var comList:Array<Dynamic> = null;
+var comFor:String = "";
+var avCache:Dynamic = {};
+var avWait:Dynamic = {};
+var avById:Dynamic = {};
+var avTried:Dynamic = {};
 var dInDesc:Bool = false;
 var dDScroll:Float = 0;
 var uiScaled:Bool = false;
@@ -295,6 +304,13 @@ function fitLabel(t:Dynamic, s:String, maxW:Float) {
 
 // ancho aproximado de un texto (para acomodar botones)
 function twOf(s:String, size:Int):Float {
+	try {
+		var m = new FlxText(0, 0, 0, s, size);
+		m.setFormat(FONT, size, 0xFFFFFFFF, "left");
+		var w:Float = m.textField.textWidth;
+		m.destroy();
+		if (w > 0) return w;
+	} catch (ex:Dynamic) {}
 	return s.length * size * 0.62;
 }
 
@@ -326,6 +342,7 @@ function mkBtnI(x:Float, y:Float, w:Float, h:Float, text:String, ic:String, cb:D
 	if (text != "") {
 		t.alignment = "left";
 		t.fieldWidth = Math.max(10, w - (x0 - x) - isz - 7 - 2);
+		try t.wordWrap = false catch (ex:Dynamic) {}
 		t.x = x0 + isz + 7;
 	}
 	return b;
@@ -722,15 +739,35 @@ function catText(r:Dynamic):String {
 	return t.toLowerCase();
 }
 
+function recOf(id:String):Dynamic {
+	for (r in allMods) { if (Std.string(r._idRow) == id) return r; }
+	for (e in savedList()) { if (Std.string(e._idRow) == id) return e; }
+	var j:Dynamic = mget(detCache, id);
+	if (j != null) return {_idRow: id, _aPreviewMedia: j._aPreviewMedia, _aSubmitter: j._aSubmitter, _aRootCategory: j._aRootCategory, _nLikeCount: j._nLikeCount, _nViewCount: j._nViewCount};
+	return null;
+}
+
+function dlRowOf(key:String, name:Dynamic, modId:Dynamic, status:String, retry:Dynamic, hist:Dynamic):Dynamic {
+	var mid:String = modId == null ? "" : Std.string(modId);
+	var row:Dynamic = {_idRow: key, _sName: name, _aSubmitter: {_sName: status}, installed: true, dlRow: true, retry: retry, hist: hist, noDetail: true};
+	if (mid != "" && Std.parseInt(mid) != null) {
+		row._idRow = mid;
+		row.noDetail = false;
+		var rec:Dynamic = recOf(mid);
+		if (rec != null) { row.thumb = rec.thumb; row._aPreviewMedia = rec._aPreviewMedia; row._aRootCategory = rec._aRootCategory; row._nLikeCount = rec._nLikeCount; row._nViewCount = rec._nViewCount; }
+	}
+	return row;
+}
+
 function applyFilter() {
 	clearList();
 	var shown:Array<Dynamic> = [];
 	if (cat == DLV) {
-		if (dlId != "") shown.push({_idRow: "dlrow_act", _sName: dlName, _aSubmitter: {_sName: "Descargando: " + clip(Std.string(GBClient.status.get(dlId)), 40)}, installed: true, dlRow: true});
+		if (dlId != "") shown.push(dlRowOf("dlrow_act", dlName, dlModId, "Descargando: " + clip(Std.string(GBClient.status.get(dlId)), 40), null, null));
 		var qi:Int = 0;
-		for (q in GBClient.ui.queue) { qi++; shown.push({_idRow: "dlrow_q" + qi, _sName: q.name, _aSubmitter: {_sName: "En cola (puesto " + qi + ")"}, installed: true, dlRow: true}); }
+		for (q in GBClient.ui.queue) { qi++; shown.push(dlRowOf("dlrow_q" + qi, q.name, q.modId, "En cola (puesto " + qi + ")", null, null)); }
 		var hi:Int = 0;
-		for (h in GBClient.ui.history) { hi++; shown.push({_idRow: "dlrow_h" + hi, _sName: h.name, _aSubmitter: {_sName: h.ok ? "Descargado e instalado" : "Error: " + clip(Std.string(h.msg), 24) + " - toca para reintentar"}, installed: true, dlRow: true, retry: h.ok ? null : h.job, hist: h}); }
+		for (h in GBClient.ui.history) { hi++; var hm:Dynamic = null; try hm = h.job.modId catch (ex:Dynamic) {} shown.push(dlRowOf("dlrow_h" + hi, h.name, hm, h.ok ? "Descargado e instalado" : "Error: " + clip(Std.string(h.msg), 24) + " - toca para reintentar", h.ok ? null : h.job, h)); }
 	} else if (cat == SAV) {
 		for (e in savedList()) shown.push(e);
 	} else if (cat == INST) {
@@ -786,8 +823,12 @@ function addCard(r:Dynamic) {
 		fitLabel(nmL, Std.string(r._sName), CW - 16);
 		var by:String = "";
 		try by = Std.string(r._aSubmitter._sName) catch (ex:Dynamic) {}
-		var byL = label(x + 8, y + TH + 22, CW - 90, " ", 11, "left", listCam, objs, C_DIM);
-		fitLabel(byL, by, CW - 96);
+		var cav:Dynamic = null;
+		try cav = r._aSubmitter._sAvatarUrl catch (ex:Dynamic) {}
+		var avo:Float = cav != null ? 18 : 0;
+		if (cav != null) avSprite(cav, x + 8, y + TH + 22, 14, listCam, objs);
+		var byL = label(x + 8 + avo, y + TH + 22, CW - 90 - avo, " ", 11, "left", listCam, objs, C_DIM);
+		fitLabel(byL, by, CW - 96 - avo);
 		var lk:Dynamic = r._nLikeCount;
 		var rid:String = Std.string(r._idRow);
 		var info:String = (r.installed == true || lk == null) ? "" : "<3 " + fmtNum(lk);
@@ -1014,10 +1055,10 @@ function selectCard(i:Int) {
 	selIdx = i;
 	highlight();
 	var c:Dynamic = cards[i];
+	showCom = false;
 	if (c.rec != null && c.rec.dlRow == true) {
-		detRec = null; detId = ""; buildDetail();
-		if (c.rec.retry != null) retryJob(c.rec);
-		return;
+		if (c.rec.retry != null) { detRec = null; detId = ""; buildDetail(); retryJob(c.rec); return; }
+		if (c.rec.noDetail == true) { detRec = null; detId = ""; buildDetail(); return; }
 	}
 	detId = c.id;
 	detRec = c.rec;
@@ -1275,10 +1316,133 @@ function statBox(x:Float, y:Float, w:Float, h:Float, lab:String, val:String, ic:
 	fitLabel(vl, val, w - (tx - x) - 4);
 }
 
+// ---------- avatares (imagen del creador / de quien comenta) ----------
+function avApply(spr:Dynamic, bd:Dynamic, sz:Int, x:Float, y:Float) {
+	try {
+		spr.loadGraphic(bd);
+		spr.color = 0xFFFFFFFF;
+		spr.setGraphicSize(sz, sz);
+		spr.updateHitbox();
+		spr.setPosition(x, y);
+	} catch (ex:Dynamic) {}
+}
+
+function avSprite(url:Dynamic, x:Float, y:Float, sz:Int, cam:Dynamic, store:Array<Dynamic>):Dynamic {
+	var spr:Dynamic = rr(x, y, sz, sz, Std.int(sz / 2), 0xFF2A3350, cam, store);
+	if (url == null) return spr;
+	var u:String = Std.string(url);
+	if (u == "" || u == "null") return spr;
+	var bd:Dynamic = mget(avCache, u);
+	if (bd != null) { avApply(spr, bd, sz, x, y); return spr; }
+	var w:Dynamic = mget(avWait, u);
+	if (w == null) {
+		w = [];
+		mset(avWait, u, w);
+		var h:String = Std.string(urlHash(u));
+		mset(avById, h, u);
+		GBClient.fetchBytes("cav:" + h, u);
+	}
+	w.push({s: spr, x: x, y: y, sz: sz});
+	return spr;
+}
+
+function onCav(res:Dynamic) {
+	var h:String = Std.string(res.id).substr(4);
+	var u:String = mget(avById, h);
+	if (u == null) return;
+	var src:Dynamic = (res.error != null || res.bytes == null) ? null : decodeBmp(res.bytes);
+	if (src == null) {
+		if (mget(avTried, u) != true) { mset(avTried, u, true); GBClient.fetchBytes("cav:" + h, proxyUrl(u, 96)); }
+		return;
+	}
+	var bd:Dynamic = fitBmp(src, 64, 64, 32, false, 0);
+	mset(avCache, u, bd);
+	var w:Dynamic = mget(avWait, u);
+	if (w != null) { for (e in cast(w, Array<Dynamic>)) avApply(e.s, bd, e.sz, e.x, e.y); mset(avWait, u, []); }
+}
+
+function openComments() {
+	if (detId == "") return;
+	showCom = true;
+	if (comFor != detId) {
+		comList = null;
+		comFor = detId;
+		GBClient.fetchText("com:" + detId, API + "Mod/" + detId + "/Posts?_nPage=1&_nPerpage=20");
+	}
+	buildDetail();
+}
+
+function onCom(res:Dynamic) {
+	var id:String = Std.string(res.id).substr(4);
+	if (id != comFor) return;
+	var arr:Array<Dynamic> = [];
+	if (res.error == null && res.text != null) {
+		try {
+			var j:Dynamic = Json.parse(res.text);
+			for (r in cast(j._aRecords, Array<Dynamic>)) arr.push(r);
+		} catch (ex:Dynamic) { trace("[GB] comentarios JSON invalido: " + Std.string(ex)); }
+	}
+	comList = arr;
+	if (showCom && id == detId) buildDetail();
+}
+
+function buildComments(px:Float, pw:Float) {
+	var ttl:String = "";
+	try ttl = Std.string(detRec._sName) catch (ex:Dynamic) {}
+	var tl = label(px, bodyY + 12, pw - 150, " ", 18, "left", uiCam, detObjs, 0xFFFFFFFF);
+	fitLabel(tl, "Comentarios - " + ttl, pw - 150);
+	mkBtnI(px + pw - 130, bodyY + 8, 130, 40, "Volver", "izq", function() { showCom = false; buildDetail(); loadCarouselImage(); }, C_CHIP, detBtns, detObjs, 15, uiCam);
+	var ay:Float = bodyY + 60;
+	var ah:Float = bodyH - 72;
+	panel(px, ay, pw, ah, 0xFF1B1F2D, uiCam, detObjs);
+	descCam.setPosition(Std.int(px + 8), Std.int(ay + 6));
+	descCam.setSize(Std.int(pw - 16), Std.int(ah - 12));
+	descCam.scroll.set(0, 0);
+	descCam.visible = true;
+	descRect = [px + 8, ay + 6, pw - 16, ah - 12];
+	var cw:Float = pw - 16;
+	if (comList == null) {
+		label(0, 20, cw, "Cargando comentarios...", 16, "center", descCam, detObjs, C_DIM);
+		descContentH = 0;
+		return;
+	}
+	if (comList.length == 0) {
+		label(0, 20, cw, "Este mod aun no tiene comentarios", 16, "center", descCam, detObjs, C_DIM);
+		descContentH = 0;
+		return;
+	}
+	var cy:Float = 4;
+	for (c in comList) {
+		var nm:String = "?";
+		var av:Dynamic = null;
+		try { nm = Std.string(c._aPoster._sName); av = c._aPoster._sAvatarUrl; } catch (ex:Dynamic) {}
+		var txt:String = "";
+		try txt = stripHtml(Std.string(c._sText)) catch (ex:Dynamic) {}
+		txt = StringTools.trim(txt);
+		if (txt.length > 1200) txt = txt.substr(0, 1200) + "...";
+		avSprite(av, 4, cy, 40, descCam, detObjs);
+		var nl = label(54, cy, cw - 60, " ", 14, "left", descCam, detObjs, 0xFF6FC8FF);
+		fitLabel(nl, nm, cw - 60);
+		var dt:String = "";
+		try { var ts:Dynamic = c._tsDateAdded; if (ts != null) { var d0:Date = Date.fromTime(Std.int(ts) * 1000.0); dt = d0.getDate() + "/" + (d0.getMonth() + 1) + "/" + d0.getFullYear(); } } catch (ex:Dynamic) {}
+		if (dt != "") label(54, cy + 18, cw - 60, dt, 10, "left", descCam, detObjs, C_DIM);
+		var bt = label(54, cy + 32, cw - 64, " ", 12, "left", descCam, detObjs, 0xFFFFFFFF);
+		bt.text = txt == "" ? "(sin texto)" : txt;
+		var th:Float = 14;
+		try th = bt.textField.textHeight + 4 catch (ex:Dynamic) { th = 14 * (1 + txt.length / 60); }
+		cy += 32 + Math.max(14, th) + 12;
+		box(54, cy - 7, cw - 64, 1, 0xFF2A2F42, descCam, detObjs);
+	}
+	descContentH = cy + 8;
+}
+
 function buildDetail() {
 	clearObjs(detObjs);
 	detBtns = [];
 	descRect = null;
+	descTxt = null;
+	descContentH = 0;
+	descMax = 0;
 	if (descCam != null) descCam.visible = false;
 	imgSpr = null;
 	imgBg = null;
@@ -1289,13 +1453,19 @@ function buildDetail() {
 		label(px, bodyY + bodyH / 2 - 20, pw, loading ? "Cargando mods..." : "Elige un mod de la lista", 20, "center", uiCam, detObjs, C_DIM);
 		return;
 	}
+	if (showCom) { buildComments(px, pw); return; }
 	var d:Dynamic = detJson != null ? detJson : detRec;
 	var title:String = Std.string(detRec._sName);
 	var tl = label(px, bodyY + 8, pw, " ", 22, "left", uiCam, detObjs, 0xFFFFFFFF);
 	fitLabel(tl, title, pw);
 	var by:String = "";
 	try by = Std.string(d._aSubmitter._sName) catch (ex:Dynamic) { try by = Std.string(detRec._aSubmitter._sName) catch (e2:Dynamic) {} }
-	label(px, bodyY + 37, pw, "por " + clip(by, 40), 13, "left", uiCam, detObjs, C_DIM);
+	var avU:Dynamic = null;
+	try avU = d._aSubmitter._sAvatarUrl catch (ex:Dynamic) {}
+	if (avU == null) { try avU = detRec._aSubmitter._sAvatarUrl catch (ex:Dynamic) {} }
+	var avOn:Bool = avU != null;
+	if (avOn) avSprite(avU, px, bodyY + 35, 22, uiCam, detObjs);
+	label(px + (avOn ? 28 : 0), bodyY + 37, pw, "por " + clip(by, 40), 13, "left", uiCam, detObjs, C_DIM);
 	var tags:Array<String> = [];
 	try tags.push(Std.string(d._aCategory._sName)) catch (ex:Dynamic) {}
 	try { if (d._sVersion != null && Std.string(d._sVersion) != "") tags.push("v" + Std.string(d._sVersion)); } catch (ex:Dynamic) {}
@@ -1369,7 +1539,9 @@ function buildDetail() {
 	descCam.scroll.set(0, 0);
 	descCam.visible = true;
 	descRect = [px + 12, dy + 20, pw - 24, dh - 24];
-	descMax = Math.max(0, dtxt.height - (dh - 24) + 6);
+	descTxt = dtxt;
+	descContentH = 0;
+	descMax = 0;
 	}
 
 	// botones: una sola fila = descargar (+ borrar) + iconos (favorito / guardar / compartir)
@@ -1389,7 +1561,8 @@ function buildDetail() {
 	var x2:Float = px + pw;
 	x2 -= iw; mkBtnI(x2, r1, iw, bh2, "", "compartir", function() { shareMod(); }, C_CHIP, detBtns, detObjs, 14, uiCam);
 	x2 -= gp + iw; mkBtnI(x2, r1, iw, bh2, "", "guardar", function() { toggleSave(); }, sav ? 0xFF1E5C3A : C_CHIP, detBtns, detObjs, 14, uiCam);
-	x2 -= gp + iw; mkBtnI(x2, r1, iw, bh2, "", "favoritos", function() { toggleFav(); }, fav ? 0xFF8A5A10 : C_CHIP, detBtns, detObjs, 14, uiCam);
+	x2 -= gp + iw; mkBtnI(x2, r1, iw, bh2, "", "megusta", function() { toggleFav(); }, fav ? 0xFF8A2A40 : C_CHIP, detBtns, detObjs, 14, uiCam);
+	x2 -= gp + iw; mkBtnI(x2, r1, iw, bh2, "", "comentarios", function() { openComments(); }, C_CHIP, detBtns, detObjs, 14, uiCam);
 	x2 -= gp;
 	if (inst) {
 		var armed:Bool = delArm == detId;
@@ -1408,6 +1581,7 @@ function isFav(id:String):Bool {
 }
 
 function toggleFav() {
+	toast(isFav(detId) ? "Quitado de tus me gusta" : "Te gusta este mod");
 	try {
 		var l:Array<Dynamic> = FlxG.save.data.gbFav != null ? cast(FlxG.save.data.gbFav, Array<Dynamic>) : [];
 		if (l.indexOf(detId) >= 0) l.remove(detId); else l.push(detId);
@@ -1874,6 +2048,8 @@ function pollNet() {
 		else if (id.indexOf("img:") == 0) onImg(res);
 		else if (id.indexOf("usr") == 0) onUser(res);
 		else if (id.indexOf("av:") == 0) onAvatar(res);
+		else if (id.indexOf("com:") == 0) onCom(res);
+		else if (id.indexOf("cav:") == 0) onCav(res);
 	}
 	if (dlId != "" && footDl2 != null) {
 		var st:String = GBClient.status.get(dlId);
@@ -1907,6 +2083,10 @@ function update(elapsed:Float) {
 	mobTick++;
 	if (mobTick % 30 == 0) hideMobile();
 	pollNet();
+	if (descRect != null) {
+		if (descTxt != null) { try descMax = Math.max(0, descTxt.textField.textHeight + 14 - descRect[3]) catch (ex:Dynamic) {} }
+		else descMax = Math.max(0, descContentH - descRect[3]);
+	}
 	if (GBClient.ui.dirty == true) onDlChanged();
 	if (listCam != null && (listCam.height != Std.int(listH) || listCam.width != Std.int(leftW))) { listCam.setSize(Std.int(leftW), Std.int(listH)); }
 	if (cat == DLV) { dlViewT += elapsed; if (dlViewT > 1) { dlViewT = 0; applyFilterKeepScroll(); } }

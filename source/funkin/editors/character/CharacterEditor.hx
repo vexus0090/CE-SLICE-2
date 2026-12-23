@@ -404,6 +404,10 @@ class CharacterEditor extends UIState {
 		setEditMode(1);
 		uiGroup.add(dragModeWindow);
 
+		novaTools = new NovaCharTools(this);
+		for (i in novaTools.items) { i.cameras = [uiCamera]; uiGroup.add(i); }
+		placeNovaPanels();
+
 		topMenuSpr = new UITopMenu(topMenu);
 		uiGroup.add(topMenuSpr);
 		topBar = new NovaTopBar(this, topMenuSpr);
@@ -585,10 +589,18 @@ class CharacterEditor extends UIState {
 	var bgSY:Float = 1;
 
 	/** Anim Info debajo de Character Data (misma columna); Icon Info a la izquierda. */
+	var novaTools:NovaCharTools;
+	public function undoTool() _edit_undo(null);
+	public function redoTool() _edit_redo(null);
+	public function centerTool() { _view_zoomreset(null); focusLeft(); }
+	public function zoomTool(d:Float) { zoom += d; __camZoom = Math.pow(2, zoom); }
+	public function nudgeTool(dx:Float, dy:Float) _change_offset(dx, dy);
+
 	function placeNovaPanels() {
 		if (novaAnim != null && characterPropertiesWindow != null)
 			novaAnim.place(characterPropertiesWindow.x, characterPropertiesWindow.y + characterPropertiesWindow.bHeight + 36);
 		if (novaIcon != null) novaIcon.place(14, NovaTopBar.H + 8);
+		if (novaTools != null) novaTools.place(14, NovaTopBar.H + 8 + (novaIcon != null ? novaIcon.height : 160) + 10);
 	}
 
 	/** Busca al personaje y lo deja en la zona libre de la izquierda (entre Icon Info y las ventanas de la derecha). */
@@ -618,6 +630,7 @@ class CharacterEditor extends UIState {
 	function pointBlocked(px:Float, py:Float):Bool {
 		if (py < NovaTopBar.H || py > FlxG.height - 28) return true;
 		if (curContextMenu != null) return true;
+		if (novaTools != null && px >= novaTools.x && px <= novaTools.x + novaTools.width && py >= novaTools.y && py <= novaTools.y + novaTools.height) return true;
 		if (dragModeWindow != null && px >= 16 && px <= 16 + 420 && py >= dragModeWindow.y - 4) return true;
 		if (novaAnim != null && px >= novaAnim.x && px <= novaAnim.x + novaAnim.width && py >= novaAnim.y && py <= novaAnim.y + novaAnim.height) return true;
 		if (novaIcon != null && px >= novaIcon.x && px <= novaIcon.x + novaIcon.width && py >= novaIcon.y && py <= novaIcon.y + novaIcon.height) return true;
