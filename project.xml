@@ -142,8 +142,16 @@
 		<config:android permission="android.permission.WRITE_EXTERNAL_STORAGE"/>
 		<config:android permission="android.permission.MANAGE_EXTERNAL_STORAGE"/>
 		<config:android permission="android.permission.VIBRATE"/>
+		<!-- descargas en segundo plano (java/ce/slice/DlService.java) -->
+		<config:android permission="android.permission.INTERNET"/>
+		<config:android permission="android.permission.FOREGROUND_SERVICE"/>
+		<config:android permission="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+		<config:android permission="android.permission.POST_NOTIFICATIONS"/>
+		<config:android permission="android.permission.WAKE_LOCK"/>
 		<config:android>
-			<application android:requestLegacyExternalStorage="true" android:allowNativeHeapPointerTagging="false"/>
+			<application android:requestLegacyExternalStorage="true" android:allowNativeHeapPointerTagging="false">
+				<service android:name="ce.slice.DlService" android:exported="false" android:foregroundServiceType="dataSync"/>
+			</application>
 		</config:android>
 
 		<!-- Extraccion de .rar y .7z para el descargador de GameBanana (java/ce/slice/GBArchive.java) -->

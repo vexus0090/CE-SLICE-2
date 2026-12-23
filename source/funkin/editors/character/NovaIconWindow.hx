@@ -1,12 +1,12 @@
 package funkin.editors.character;
 
 /**
- * "Icon Info": solo el nombre (id) del icono y el icono completo (cuadro normal y perdiendo).
+ * "Icon Info": solo el nombre (id) del icono y el icono debajo.
  */
 class NovaIconWindow {
 	public var items:Array<FlxSprite> = [];
-	public var width:Int = 340;
-	public var height:Int = 210;
+	public var width:Int = 250;
+	public var height:Int = 160;
 	public var x:Float = 0;
 	public var y:Float = 0;
 
@@ -15,16 +15,14 @@ class NovaIconWindow {
 	var headerText:UIText;
 	var body:UISliceSprite;
 	var idBox:UITextBox;
-	var idLabel:UIText;
 	var prevA:FlxSprite;
-	var prevB:FlxSprite;
 	var prevTop:Float = 0;
 
 	public function new(ed:CharacterEditor) {
 		this.ed = ed;
 
 		header = new NovaButton("window_header_blue", width, 22, null);
-		body = new UISliceSprite(0, 0, width, height - 22, "editors/ui/normal-popup");
+		body = new UISliceSprite(0, 0, width, height - 22, "editors/ui/inputbox");
 		headerText = new UIText(0, 0, 0, "Icon Info", 14);
 		items.push(body); items.push(header); items.push(headerText);
 
@@ -33,12 +31,10 @@ class NovaIconWindow {
 			ed.character.icon = t;
 			refresh();
 		};
-		idLabel = new UIText(0, 0, 0, "Asset Path", 12);
-		items.push(idBox); items.push(idLabel);
+		items.push(idBox);
 
 		prevA = new FlxSprite();
-		prevB = new FlxSprite();
-		items.push(prevA); items.push(prevB);
+		items.push(prevA);
 		refresh();
 	}
 
@@ -47,14 +43,13 @@ class NovaIconWindow {
 		header.setPosition(x, y);
 		headerText.setPosition(x + 10, y + 2);
 		body.setPosition(x, y + 22);
-		idBox.setPosition(x + 12, y + 22 + 22);
-		idLabel.setPosition(x + 12, y + 22 + 8);
-		prevTop = y + 22 + 22 + 26 + 12;
+		idBox.setPosition(x + 12, y + 22 + 10);
+		prevTop = y + 22 + 10 + 26 + 8;
 		layoutIcons();
 	}
 
 	function refresh() {
-		prevA.visible = prevB.visible = false;
+		prevA.visible = false;
 		try {
 			var id = idBox.label.text;
 			var path = Paths.image('icons/$id');
@@ -63,24 +58,19 @@ class NovaIconWindow {
 			var bmp = Assets.getBitmapData(path);
 			var sz = Std.int(bmp.height);
 			var fw = bmp.width >= sz * 2 ? sz : bmp.width;
-			var frames = Std.int(bmp.width / fw);
 			prevA.loadGraphic(path, true, fw, sz);
-			prevB.loadGraphic(path, true, fw, sz);
 			prevA.animation.add("i", [0]); prevA.animation.play("i");
-			prevB.animation.add("i", [frames > 1 ? 1 : 0]); prevB.animation.play("i");
-			prevA.visible = prevB.visible = true;
+			prevA.visible = true;
 			layoutIcons();
 		} catch (e) {}
 	}
 
 	function layoutIcons() {
-		for (e in [{s: prevA, cx: x + width * 0.27}, {s: prevB, cx: x + width * 0.73}]) {
-			if (e.s.graphic == null) continue;
-			var k = 100 / Math.max(1, Math.max(e.s.frameWidth, e.s.frameHeight));
-			e.s.scale.set(k, k);
-			e.s.updateHitbox();
-			e.s.x = e.cx - e.s.width / 2;
-			e.s.y = prevTop + 50 - e.s.height / 2;
-		}
+		if (prevA.graphic == null) return;
+		var k = 84 / Math.max(1, Math.max(prevA.frameWidth, prevA.frameHeight));
+		prevA.scale.set(k, k);
+		prevA.updateHitbox();
+		prevA.x = x + width / 2 - prevA.width / 2;
+		prevA.y = prevTop + 42 - prevA.height / 2;
 	}
 }

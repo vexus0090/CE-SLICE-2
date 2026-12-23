@@ -1,121 +1,86 @@
 package funkin.editors.character;
 
+// Modos: 1 = lapiz (editar personaje), 2 = camara (editar camara), 0 = bloqueo (solo mover el lienzo)
 class CharacterDragModeWindow extends UISliceSprite {
-
-	inline function translate(id:String, ?args:Array<Dynamic>)
-		return TU.translate("characterEditor.dragMode." + id, args);
-
-	inline function getDragTranslate(drag:CharacterDragMode){
-		return switch(drag){
-			case NONE:
-				translate('none');
-			case OFFSET:
-				translate('offset');
-			case POSITION:
-				translate('position');
-			// case CAMERA:
-			// 	translate('camera');
-		}
-	}
 
 	var dragModeText:UIText;
 
-	var cameraButton:UIButton;
-	var cameraIcon:FlxSprite;
+	var penButton:UIButton;
+	var penIcon:FlxSprite;
 
-	var positionButton:UIButton;
-	var positionIcon:FlxSprite;
+	var camButton:UIButton;
+	var camIcon:FlxSprite;
 
-	var offsetButton:UIButton;
-	var offsetIcon:FlxSprite;
+	var lockButton:UIButton;
+	var lockIcon:FlxSprite;
 
-	var noneButton:UIButton;
-	var noneIcon:FlxSprite;
+	function mkIcon(path:String):FlxSprite {
+		var s = new FlxSprite(0, 0).loadGraphic(Paths.image(path));
+		s.setGraphicSize(24, 24);
+		s.updateHitbox();
+		s.antialiasing = false;
+		return s;
+	}
 
 	public function new(x:Float, y:Float) {
-		super(x, y, 300, 32, "editors/ui/inputbox");
+		super(x, y, 420, 32, "editors/ui/inputbox");
 
-		dragModeText = new UIText(x, y+this.bHeight/2-7, 300, '');
+		dragModeText = new UIText(x, y + this.bHeight / 2 - 7, 420, '');
 		dragModeText.alignment = CENTER;
 		members.push(dragModeText);
 
-		// cameraButton = new UIButton(0, 0, null, () -> {CharacterEditor.instance.changeOffsetDragType(CAMERA);}, Std.int(300/4-40),32);
-		// cameraButton.frames = Paths.getFrames("editors/ui/grayscale-button");
-		// cameraButton.color = 0xFF444444;
-		// members.push(cameraButton);
+		penButton = new UIButton(0, 0, null, () -> {CharacterEditor.instance.setEditMode(1);}, 60, 32);
+		penButton.frames = Paths.getFrames("editors/ui/grayscale-button");
+		penButton.color = 0xFFFA9357;
+		members.push(penButton);
+		penIcon = mkIcon("editors/character/ic_lapiz");
+		members.push(penIcon);
 
-		// cameraIcon = new FlxSprite(0,0).loadGraphic(Paths.image("editors/character/dragmode-icons"), true, 16, 12);
-		// cameraIcon.scale.set(1.5,1.5);
-		// cameraIcon.antialiasing = false;
-		// members.push(cameraIcon);
+		camButton = new UIButton(0, 0, null, () -> {CharacterEditor.instance.setEditMode(2);}, 60, 32);
+		camButton.frames = Paths.getFrames("editors/ui/grayscale-button");
+		camButton.color = 0xFF00A0B9;
+		members.push(camButton);
+		camIcon = mkIcon("editors/character/ic_camara");
+		members.push(camIcon);
 
-		positionButton = new UIButton(0, 0, null, () -> {CharacterEditor.instance.changeOffsetDragType(POSITION);}, Std.int(300/4-40),32);
-		positionButton.frames = Paths.getFrames("editors/ui/grayscale-button");
-		positionButton.color = 0xFFFA9357;
-		members.push(positionButton);
-
-		positionIcon = new FlxSprite(0,0).loadGraphic(Paths.image("editors/character/dragmode-icons"), true, 16, 12);
-		positionIcon.animation.add("pos", [1]);
-		positionIcon.animation.play("pos", true);
-		positionIcon.scale.set(1.5,1.5);
-		positionIcon.antialiasing = false;
-		members.push(positionIcon);
-
-		offsetButton = new UIButton(0, 0, null, () -> {CharacterEditor.instance.changeOffsetDragType(OFFSET);}, Std.int(300/4-40),32);
-		offsetButton.frames = Paths.getFrames("editors/ui/grayscale-button");
-		offsetButton.color = 0xFF00A0B9;
-		members.push(offsetButton);
-
-		offsetIcon = new FlxSprite(0,0).loadGraphic(Paths.image("editors/character/dragmode-icons"), true, 16, 12);
-		offsetIcon.animation.add("off", [2]);
-		offsetIcon.animation.play("off", true);
-		offsetIcon.scale.set(1.5,1.5);
-		offsetIcon.antialiasing = false;
-		members.push(offsetIcon);
-
-		noneButton = new UIButton(0, 0, null, () -> {CharacterEditor.instance.changeOffsetDragType(NONE);}, Std.int(300/4-40),32);
-		noneButton.frames = Paths.getFrames("editors/ui/grayscale-button");
-		noneButton.color = 0xFFAC3D3D;
-		members.push(noneButton);
-
-		noneIcon = new FlxSprite(0,0).loadGraphic(Paths.image("editors/character/dragmode-icons"), true, 16, 12);
-		noneIcon.animation.add("none", [3]);
-		noneIcon.animation.play("none", true);
-		noneIcon.scale.set(1.5,1.5);
-		noneIcon.antialiasing = false;
-		members.push(noneIcon);
+		lockButton = new UIButton(0, 0, null, () -> {CharacterEditor.instance.setEditMode(0);}, 60, 32);
+		lockButton.frames = Paths.getFrames("editors/ui/grayscale-button");
+		lockButton.color = 0xFFAC3D3D;
+		members.push(lockButton);
+		lockIcon = new FlxSprite(0, 0).loadGraphic(Paths.image("editors/character/dragmode-icons"), true, 16, 12);
+		lockIcon.animation.add("none", [3]);
+		lockIcon.animation.play("none", true);
+		lockIcon.scale.set(1.5, 1.5);
+		lockIcon.antialiasing = false;
+		members.push(lockIcon);
 
 		alpha = 0.7;
-
 		refreshText();
 	}
 
-	public function refreshText(){
-		dragModeText.text = '${translate('currentDrag')}: ${getDragTranslate(Options.characterDragging)}';
-
-		positionIcon.alpha = Options.characterDragging == POSITION ? 1 : 0.5;
-		offsetIcon.alpha = Options.characterDragging == OFFSET ? 1 : 0.5;
-		noneIcon.alpha = Options.characterDragging == NONE ? 1 : 0.5;
+	public function refreshText() {
+		var m = CharacterEditor.instance == null ? 1 : CharacterEditor.instance.editMode;
+		dragModeText.text = switch (m) {
+			case 1: "Lapiz: arrastra el personaje";
+			case 2: "Camara: arrastra la cruz de camara";
+			default: "Bloqueo: solo mover el lienzo";
+		}
+		penIcon.alpha = m == 1 ? 1 : 0.5;
+		camIcon.alpha = m == 2 ? 1 : 0.5;
+		lockIcon.alpha = m == 0 ? 1 : 0.5;
 	}
 
 	public function updateButtonsPos() {
-		dragModeText.follow(this, 0, this.bHeight/2-8);
+		dragModeText.follow(this, 0, this.bHeight / 2 - 8);
 
-		// cameraButton.follow(this, this.bWidth / 2 - ((cameraButton.bWidth + 5) * 4) / 2, -32 - 4);
-		// cameraIcon.follow(cameraButton, cameraButton.bWidth / 2 - cameraIcon.width / 2, 
-		// 	cameraButton.bHeight / 2 - cameraIcon.height / 2);
+		penButton.follow(this, this.bWidth / 2 - ((penButton.bWidth + 5) * 3) / 2, -32 - 4);
+		penIcon.follow(penButton, penButton.bWidth / 2 - penIcon.width / 2, penButton.bHeight / 2 - penIcon.height / 2);
 
-		positionButton.follow(this, this.bWidth / 2 - ((positionButton.bWidth + 5) * 3) / 2, -32 - 4);
-		positionIcon.follow(positionButton, positionButton.bWidth / 2 - positionIcon.width / 2 - 1, 
-			positionButton.bHeight / 2 - positionIcon.height / 2);
+		camButton.follow(penButton, camButton.bWidth + 5, 0);
+		camIcon.follow(camButton, camButton.bWidth / 2 - camIcon.width / 2, camButton.bHeight / 2 - camIcon.height / 2);
 
-		offsetButton.follow(positionButton, offsetButton.bWidth + 5, 0);
-		offsetIcon.follow(offsetButton, offsetButton.bWidth / 2 - offsetIcon.width / 2 - 1, 
-			offsetButton.bHeight / 2 - offsetIcon.height / 2);
-
-		noneButton.follow(offsetButton, noneButton.bWidth + 5, 0);
-		noneIcon.follow(noneButton, noneButton.bWidth / 2 - noneIcon.width / 2 - 1, 
-			noneButton.bHeight / 2 - noneIcon.height / 2);
+		lockButton.follow(camButton, lockButton.bWidth + 5, 0);
+		lockIcon.follow(lockButton, lockButton.bWidth / 2 - lockIcon.width / 2 - 1, lockButton.bHeight / 2 - lockIcon.height / 2);
 	}
 
 	public override function draw() {

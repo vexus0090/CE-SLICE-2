@@ -71,14 +71,14 @@ class CharacterGizmos extends FlxSprite {
 			};
 
 			DrawUtil.drawLine(
-				CoolUtil.pointToScreenPosition(FlxPoint.weak(camPos.x - 8, camPos.y), FlxG.camera, FlxPoint.weak()),
-				CoolUtil.pointToScreenPosition(FlxPoint.weak(camPos.x + 8, camPos.y), FlxG.camera, FlxPoint.weak()),
-			1, _color);
+				CoolUtil.pointToScreenPosition(FlxPoint.weak(camPos.x - 30, camPos.y), FlxG.camera, FlxPoint.weak()),
+				CoolUtil.pointToScreenPosition(FlxPoint.weak(camPos.x + 30, camPos.y), FlxG.camera, FlxPoint.weak()),
+			3, _color);
 
 			DrawUtil.drawLine(
-				CoolUtil.pointToScreenPosition(FlxPoint.weak(camPos.x, camPos.y - 8), FlxG.camera, FlxPoint.weak()),
-				CoolUtil.pointToScreenPosition(FlxPoint.weak(camPos.x, camPos.y + 8), FlxG.camera, FlxPoint.weak()),
-			1, _color);
+				CoolUtil.pointToScreenPosition(FlxPoint.weak(camPos.x, camPos.y - 30), FlxG.camera, FlxPoint.weak()),
+				CoolUtil.pointToScreenPosition(FlxPoint.weak(camPos.x, camPos.y + 30), FlxG.camera, FlxPoint.weak()),
+			3, _color);
 
 			camPos.put();
 

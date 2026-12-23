@@ -1,6 +1,7 @@
 package funkin.backend.utils;
 
 #if sys
+import flixel.FlxG;
 import funkin.backend.assets.ModsFolder;
 import haxe.io.Bytes;
 import sys.FileSystem;
@@ -41,7 +42,7 @@ class GBClient {
 	/** Progreso 0..1 por id de descarga (-1 = tamano desconocido). */
 	public static var progress:Map<String, Float> = new Map();
 	/** Estado de la pantalla de descargas: sobrevive a salir y volver a entrar. */
-	public static var ui:Dynamic = {dlId: "", dlName: "", dlModId: "", dlTs: null, dlJob: null, queue: [], history: []};
+	public static var ui:Dynamic = {dlId: "", dlName: "", dlModId: "", dlTs: null, dlJob: null, queue: [], history: [], dirty: false, notice: "", doneIds: []};
 
 	#if sys
 	static var mutex:Mutex = new Mutex();
@@ -89,8 +90,8 @@ class GBClient {
 				var cur = base + n;
 				var total = cl > 0 ? base + cl : 0;
 				var mb = Std.int(cur / 104857.6) / 10;
-				if (total > 0) { progress.set(id, cur / total); GBClient.status.set(id, "Descargando " + Std.int(cur * 100 / total) + "% (" + mb + "/" + (Std.int(total / 104857.6) / 10) + " MB)"); }
-				else { progress.set(id, -1); GBClient.status.set(id, "Descargando " + mb + " MB"); }
+				if (total > 0) { progress.set(id, cur / total); GBClient.status.set(id, "Descargando " + Std.int(cur * 100 / total) + "% (" + mb + "/" + (Std.int(total / 104857.6) / 10) + " MB)"); svcProgress(Std.int(cur * 100 / total), Std.int(cur * 100 / total) + "%  -  " + mb + " / " + (Std.int(total / 104857.6) / 10) + " MB"); }
+				else { progress.set(id, -1); GBClient.status.set(id, "Descargando " + mb + " MB"); svcProgress(-1, mb + " MB"); }
 			};
 			h.onStatus = function(st:Int) status = st;
 			h.onError = function(m:String) err = m;
@@ -275,12 +276,127 @@ class GBClient {
 				var mod = isZip ? extract(id, tmp, modName) : extractExternal(id, tmp, modName);
 				try FileSystem.deleteFile(tmp) catch (e:Dynamic) {}
 				status.set(id, "Listo");
-				push({id: id, kind: "install", mod: mod});
+				finish(id, mod, null);
 			} catch (e:Dynamic) {
 				status.set(id, "Error");
-				push({id: id, kind: "install", error: Std.string(e)});
+				finish(id, null, Std.string(e));
 			}
 		});
+	}
+
+	// ------------------------------------------------------------------
+	//  Cola de descargas: avanza sola (en hilos), aunque el descargador este cerrado o la app minimizada
+	// ------------------------------------------------------------------
+	static var pendingSave:Array<Dynamic> = [];
+	static var pendingNames:Array<Dynamic> = [];
+	static var svcUpdate:Dynamic = null;
+	static var svcStop:Dynamic = null;
+	static var svcAsk:Dynamic = null;
+	static var svcAsked:Bool = false;
+	static var tickHooked:Bool = false;
+	static var svcLastT:Float = 0;
+
+	static function svcProgress(pct:Int, txt:String):Void {
+		#if android
+		var now = haxe.Timer.stamp();
+		if (now - svcLastT < 1.5) return;
+		svcLastT = now;
+		try {
+			if (svcUpdate != null) {
+				var nq:Int = ui.queue.length;
+				svcUpdate(Std.string(ui.dlName) + (nq > 0 ? "  (+" + nq + " en cola)" : ""), txt, pct);
+			}
+		} catch (e:Dynamic) {}
+		#end
+	}
+
+	static function svcStart(name:String):Void {
+		#if android
+		svcLastT = haxe.Timer.stamp();
+		try { if (svcUpdate != null) svcUpdate(name, "Iniciando...", -1); } catch (e:Dynamic) {}
+		#end
+	}
+
+	static function svcEnd(t:String, x:String):Void {
+		#if android
+		try { if (svcStop != null) svcStop(t, x); } catch (e:Dynamic) {}
+		#end
+	}
+
+	/** Pone un mod a descargar ya, o lo deja en la cola si hay otra descarga en curso. */
+	public static function enqueue(j:Dynamic):Void {
+		mutex.acquire();
+		var busy:Bool = ui.dlId != "";
+		if (busy) ui.queue.push(j);
+		mutex.release();
+		if (!busy) begin(j);
+	}
+
+	/** Arranca una descarga (el estado de la cola vive en `ui`). */
+	public static function begin(j:Dynamic):Void {
+		mutex.acquire();
+		var id:String = "dl" + j.fid;
+		ui.dlId = id;
+		ui.dlName = j.name;
+		ui.dlModId = j.modId;
+		ui.dlTs = j.ts;
+		ui.dlJob = j;
+		ui.dirty = true;
+		pendingNames.push({id: id, name: j.name});
+		mutex.release();
+		svcStart(Std.string(j.name));
+		install(id, j.url, j.name, j.replace);
+	}
+
+	static function finish(id:String, mod:String, err:String):Void {
+		mutex.acquire();
+		if (ui.dlId != id) { mutex.release(); return; }
+		var nm:String = Std.string(ui.dlName);
+		ui.history.unshift({name: nm, ok: err == null, msg: err, job: ui.dlJob});
+		while (ui.history.length > 30) ui.history.pop();
+		if (err == null) {
+			pendingSave.push({id: ui.dlModId, name: nm, mod: mod, ts: ui.dlTs});
+			ui.doneIds.push(ui.dlModId);
+		}
+		ui.notice = err == null ? "Instalado: " + mod + ". Abre el selector de mods para usarlo." : "Error: " + err;
+		ui.dlId = "";
+		ui.dlName = "";
+		ui.dlModId = "";
+		ui.dlTs = null;
+		ui.dlJob = null;
+		ui.dirty = true;
+		var nxt:Dynamic = ui.queue.length > 0 ? ui.queue.shift() : null;
+		mutex.release();
+		if (nxt != null) begin(nxt);
+		else svcEnd(err == null ? "Mod instalado" : "Error de descarga", err == null ? nm + " listo. Abre el selector de mods." : nm + ": " + err);
+	}
+
+	/** Guarda en FlxG.save lo que terminaron los hilos (hilo principal). Se llama solo cada frame y tambien desde el descargador. */
+	public static function flushSaved():Void {
+		if (pendingSave.length == 0 && pendingNames.length == 0) return;
+		mutex.acquire();
+		var ps = pendingSave;
+		var pn = pendingNames;
+		pendingSave = [];
+		pendingNames = [];
+		mutex.release();
+		try {
+			if (pn.length > 0) {
+				if (FlxG.save.data.gbNames == null) FlxG.save.data.gbNames = {};
+				for (n in pn) Reflect.setField(FlxG.save.data.gbNames, n.id, n.name);
+			}
+			if (ps.length > 0) {
+				var l:Array<Dynamic> = FlxG.save.data.gbInstalled != null ? cast FlxG.save.data.gbInstalled : [];
+				for (e in ps) {
+					var rest:Array<Dynamic> = [];
+					for (x in l) { if (Std.string(x.id) != Std.string(e.id)) rest.push(x); }
+					rest.push(e);
+					l = rest;
+				}
+				FlxG.save.data.gbInstalled = l;
+			}
+			FlxG.save.flush();
+		} catch (e:Dynamic) { trace("[GB] no se pudo guardar la lista de instalados: " + e); }
 	}
 
 	/** Borra la carpeta de un mod instalado (solo un nombre simple dentro de la carpeta de mods). */
@@ -319,7 +435,16 @@ class GBClient {
 		try {
 			if (extractFn == null) extractFn = JNI.createStaticMethod("ce/slice/GBArchive", "extract", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", false, true);
 		} catch (e:Dynamic) { trace("[GB] no se pudo preparar el extractor 7z/rar: " + e); }
+		try {
+			if (svcUpdate == null) {
+				svcUpdate = JNI.createStaticMethod("ce/slice/DlService", "update", "(Ljava/lang/String;Ljava/lang/String;I)V", false, true);
+				svcStop = JNI.createStaticMethod("ce/slice/DlService", "stop", "(Ljava/lang/String;Ljava/lang/String;)V", false, true);
+				svcAsk = JNI.createStaticMethod("ce/slice/DlService", "askPermission", "()V", false, true);
+			}
+			if (!svcAsked && svcAsk != null) { svcAsked = true; svcAsk(); }
+		} catch (e:Dynamic) { trace("[GB] servicio de descargas no disponible: " + e); }
 		#end
+		if (!tickHooked) { tickHooked = true; try FlxG.signals.preUpdate.add(flushSaved) catch (e:Dynamic) {} }
 	}
 
 	/** .7z / .rar: se extraen con Java (junrar y commons-compress) a una carpeta temporal y luego se copian a la carpeta de mods. */
@@ -464,6 +589,9 @@ class GBClient {
 	public static function fetchBytes(id:String, url:String):Void {}
 	public static function install(id:String, url:String, modName:String, replace:String):Void {}
 	public static function prepareArchive():Void {}
+	public static function enqueue(j:Dynamic):Void {}
+	public static function begin(j:Dynamic):Void {}
+	public static function flushSaved():Void {}
 	public static function clearPending():Void {}
 	public static function deleteMod(name:String):Bool return false;
 	#end

@@ -355,6 +355,7 @@ class CharacterEditor extends UIState {
 		bgSY = novaBg.scale.y;
 		novaBg.scrollFactor.set();
 		novaBg.alpha = 0.35;
+		novaBg.cameras = [FlxG.camera]; // solo en la camara del personaje (si no, tambien se dibuja encima en la camara de la UI)
 		add(novaBg);
 
 		var det = CharFormats.detect(__character);
@@ -400,6 +401,7 @@ class CharacterEditor extends UIState {
 		uiGroup.add(characterPropertiesWindow);
 
 		dragModeWindow = new CharacterDragModeWindow(16, FlxG.height - 60 - 5);
+		setEditMode(1);
 		uiGroup.add(dragModeWindow);
 
 		topMenuSpr = new UITopMenu(topMenu);
@@ -525,7 +527,8 @@ class CharacterEditor extends UIState {
 		} else
 			pinchOn = false;
 
-		if (FlxG.mouse.justPressed) panning = canvasOK && !pinchOn && !pointOnCharacter();
+		updateCamMove();
+		if (FlxG.mouse.justPressed) panning = canvasOK && !pinchOn && (!pointOnCharacter() || editMode != 1) && !camDragging && !(camMove && nearCross());
 		if (!FlxG.mouse.pressed) panning = false;
 
 		if (canvasOK && !draggingCharacter) {
@@ -569,8 +572,7 @@ class CharacterEditor extends UIState {
 
 		StageEditor.calcSpriteBounds(character);
 
-		if (Options.characterDragging != NONE)
-			handleMouseOffsets();
+		if (!camDragging) handleMouseOffsets();
 
 		WindowUtils.prefix = undos.unsaved ? Flags.UNDO_PREFIX : "";
 		SaveWarning.showWarning = undos.unsaved;
@@ -592,14 +594,14 @@ class CharacterEditor extends UIState {
 	/** Busca al personaje y lo deja en la zona libre de la izquierda (entre Icon Info y las ventanas de la derecha). */
 	function focusLeft() {
 		if (character == null) return;
-		var mid = character.getMidpoint();
+		var mid = character.getCameraPosition(); // la cruz de la camara queda en el centro de la zona libre de la izquierda
 		var left:Float = (novaIcon != null ? novaIcon.x + novaIcon.width : 0) + 10;
 		var right:Float = novaAnim != null ? novaAnim.x - 10 : FlxG.width;
 		var sx:Float = (left + right) / 2;
 		var sy:Float = (NovaTopBar.H + FlxG.height - 28) / 2;
 		var z:Float = Math.max(0.05, __camZoom * _cameraZoomMulti);
-		var tx = mid.x + character.globalOffset.x - FlxG.width / 2 - (sx - FlxG.width / 2) / z;
-		var ty = mid.y + character.globalOffset.y - FlxG.height / 2 - (sy - FlxG.height / 2) / z;
+		var tx = mid.x - FlxG.width / 2 - (sx - FlxG.width / 2) / z;
+		var ty = mid.y - FlxG.height / 2 - (sy - FlxG.height / 2) / z;
 		mid.put();
 		_nextScroll.set(tx, ty);
 		charCamera.scroll.set(tx, ty);
@@ -616,6 +618,7 @@ class CharacterEditor extends UIState {
 	function pointBlocked(px:Float, py:Float):Bool {
 		if (py < NovaTopBar.H || py > FlxG.height - 28) return true;
 		if (curContextMenu != null) return true;
+		if (dragModeWindow != null && px >= 16 && px <= 16 + 420 && py >= dragModeWindow.y - 4) return true;
 		if (novaAnim != null && px >= novaAnim.x && px <= novaAnim.x + novaAnim.width && py >= novaAnim.y && py <= novaAnim.y + novaAnim.height) return true;
 		if (novaIcon != null && px >= novaIcon.x && px <= novaIcon.x + novaIcon.width && py >= novaIcon.y && py <= novaIcon.y + novaIcon.height) return true;
 		var w = characterPropertiesWindow;
@@ -636,6 +639,61 @@ class CharacterEditor extends UIState {
 		return bounds.containsPoint(p);
 	}
 
+	var lastTapT:Float = 0;
+
+	// ---- mover la camara (la cruz): arrastrarla cambia "Camera Position" ----
+	public var camMove:Bool = false;
+	var camDragging:Bool = false;
+	var camStart:FlxPoint = FlxPoint.get();
+	var camDelta:FlxPoint = FlxPoint.get();
+	public var editMode:Int = 1;
+	public function setEditMode(m:Int) {
+		editMode = m;
+		camMove = m == 2;
+		Options.characterDragging = m == 1 ? OFFSET : NONE;
+		if (m != 1 && draggingCharacter) { draggingOffset.set(0, 0); draggingCharacter = false; character.extraOffset = draggingOffset; }
+		if (dragModeWindow != null) dragModeWindow.refreshText();
+	}
+
+	function crossScreen(out:FlxPoint):FlxPoint {
+		var cp = character.getCameraPosition();
+		CoolUtil.pointToScreenPosition(FlxPoint.weak(cp.x - charCamera.scroll.x, cp.y - charCamera.scroll.y), FlxG.camera, out);
+		cp.put();
+		return out;
+	}
+
+	function nearCross():Bool {
+		var c = crossScreen(FlxPoint.get());
+		FlxG.mouse.getScreenPosition(uiCamera, _bp);
+		var d = Math.sqrt((c.x - _bp.x) * (c.x - _bp.x) + (c.y - _bp.y) * (c.y - _bp.y));
+		c.put();
+		return d < 70;
+	}
+
+	function updateCamMove() {
+		if (!camMove) { if (camDragging) camDragging = false; return; }
+		if (!camDragging) {
+			if (FlxG.mouse.justPressed && canvasOK && !pinchOn && nearCross()) {
+				camDragging = true;
+				camStart.set(character.cameraOffset.x, character.cameraOffset.y);
+				camDelta.set(0, 0);
+				if (draggingCharacter) { draggingOffset.set(0, 0); draggingCharacter = false; character.extraOffset = draggingOffset; }
+			}
+		} else {
+			var z = Math.max(0.05, charCamera.zoom);
+			if (FlxG.mouse.justReleased || !FlxG.mouse.pressed || pinchOn) {
+				character.cameraOffset.set(camStart.x, camStart.y);
+				characterPropertiesWindow.changeCamPosition(Math.round((camStart.x + camDelta.x) * 100) / 100, Math.round((camStart.y + camDelta.y) * 100) / 100);
+				camDragging = false;
+			} else {
+				camDelta.x += FlxG.mouse.deltaScreenX / z;
+				camDelta.y += FlxG.mouse.deltaScreenY / z;
+				character.cameraOffset.set(camStart.x + camDelta.x, camStart.y + camDelta.y);
+				cameraHoverDummy.cursor = DRAG;
+			}
+		}
+	}
+
 	inline function handleMouseOffsets() {
 		if (draggingCharacter) {
 			cameraHoverDummy.cursor = DRAG;
@@ -652,7 +710,7 @@ class CharacterEditor extends UIState {
 				draggingOffset.set(0, 0); draggingCharacter = false;
 				character.extraOffset = draggingOffset;
 			} else {
-				draggingOffset.x += FlxG.mouse.deltaScreenX; draggingOffset.y += FlxG.mouse.deltaScreenY;
+				draggingOffset.x += FlxG.mouse.deltaScreenX / Math.max(0.05, charCamera.zoom); draggingOffset.y += FlxG.mouse.deltaScreenY / Math.max(0.05, charCamera.zoom);
 				character.extraOffset = draggingOffset;
 			}
 		} else {
@@ -660,8 +718,16 @@ class CharacterEditor extends UIState {
 			var bounds:FlxRect = cast character.extra.get(StageEditor.exID("bounds"));
 			if (bounds != null && canvasOK && !pinchOn && bounds.containsPoint(point)) {
 				cameraHoverDummy.cursor = #if (mac) DRAG_OPEN; #else CLICK; #end
-				if (FlxG.mouse.justPressed)
-					draggingCharacter = true;
+				if (FlxG.mouse.justPressed && !(camMove && nearCross())) {
+					// con el modo "Ninguno" hace falta doble toque para mover el personaje
+					var now:Float = haxe.Timer.stamp();
+					var dbl:Bool = now - lastTapT < 0.45;
+					lastTapT = now;
+					if (Options.characterDragging != NONE) {
+						draggingCharacter = true;
+						lastTapT = 0;
+					}
+				}
 			}
 		}
 	}
@@ -1127,9 +1193,7 @@ class CharacterEditor extends UIState {
 	}
 
 	public function changeOffsetDragType(type:CharacterDragMode){
-		Options.characterDragging = type;
-
-		dragModeWindow.refreshText();
+		setEditMode(type == NONE ? 0 : 1);
 	}
 
 	public function changeCharacterIsPlayer(player:Bool) @:privateAccess {

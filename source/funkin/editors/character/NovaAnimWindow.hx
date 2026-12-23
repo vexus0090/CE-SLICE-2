@@ -23,10 +23,12 @@ class NovaAnimWindow {
 	var headerText:UIText;
 	var body:UISliceSprite;
 	var nameLabel:UIText;
-	var prevBtn:NovaButton;
-	var nextBtn:NovaButton;
-	var addBtn:NovaButton;
-	var delBtn:NovaButton;
+	var prevBtn:UIButton;
+	var nextBtn:UIButton;
+	var addBtn:UIButton;
+	var delBtn:UIButton;
+	var iconOf:Map<UIButton, FlxSprite> = [];
+	var ghostSp:FlxSprite;
 	var ghostBtn:UIButton;
 
 	var nameBox:UITextBox;
@@ -44,22 +46,22 @@ class NovaAnimWindow {
 		this.win = win;
 
 		header = new NovaButton("window_header_blue", width, 22, null);
-		body = new UISliceSprite(0, 0, width, height - 22, "editors/ui/normal-popup");
+		body = new UISliceSprite(0, 0, width, height - 22, "editors/ui/inputbox");
 		headerText = new UIText(0, 0, 0, "Animation Info", 14);
 		add(body); add(header); add(headerText);
 
-		prevBtn = btn("btn_prev", 44, 40, () -> step(-1));
-		nextBtn = btn("btn_next", 44, 40, () -> step(1));
+		prevBtn = ibtn("izq", 44, 40, () -> step(-1));
+		nextBtn = ibtn("der", 44, 40, () -> step(1));
 		nameLabel = new UIText(0, 0, 0, "", 16);
 		add(nameLabel);
 
-		addBtn = btn("btn_plus", 96, 34, () -> addAnim());
-		delBtn = btn("btn_minus", 96, 34, () -> delAnim());
-		ghostBtn = new UIButton(0, 0, "Ghost", () -> {
+		delBtn = ibtn("borrar", 48, 40, () -> delAnim());
+		addBtn = ibtn("anadir", 48, 40, () -> addAnim());
+		ghostBtn = ibtn("editors/icons/character", 48, 40, () -> {
 			var b = curBtn();
 			if (b != null) b.toggleGhost();
-		}, 96, 34);
-		add(ghostBtn);
+		});
+		ghostSp = iconOf.get(ghostBtn);
 
 		nameBox = new UITextBox(0, 0, "", width - 24, 26, false, true);
 		nameBox.onChange = (t:String) -> {
@@ -127,11 +129,25 @@ class NovaAnimWindow {
 
 	function add(i:FlxSprite) items.push(i);
 
-	function btn(frame:String, w:Int, h:Int, cb:Void->Void):NovaButton {
-		var b = new NovaButton(frame, w, h, cb);
-		b.uiCam = ed.uiCamera;
+	/** Boton de Codename con una imagen (assets/images/gamebanana/ic_<nombre>.png) encima. */
+	function ibtn(ic:String, w:Int, h:Int, cb:Void->Void):UIButton {
+		var b = new UIButton(0, 0, null, cb, w, h);
 		add(b);
+		var sp = new FlxSprite();
+		sp.loadGraphic(Paths.image(ic.indexOf("/") >= 0 ? ic : "gamebanana/ic_" + ic));
+		var k = Math.min(26, h - 10);
+		sp.setGraphicSize(Std.int(k), Std.int(k));
+		sp.updateHitbox();
+		sp.antialiasing = true;
+		add(sp);
+		iconOf.set(b, sp);
 		return b;
+	}
+
+	function putBtn(b:UIButton, px:Float, py:Float) {
+		b.setPosition(px, py);
+		var sp = iconOf.get(b);
+		if (sp != null) sp.setPosition(px + (b.bWidth - sp.width) / 2, py + (b.bHeight - sp.height) / 2);
 	}
 
 	function label(t:String, ui:UISprite) {
@@ -200,14 +216,14 @@ class NovaAnimWindow {
 		body.setPosition(x, y + 22);
 
 		var py = y + 22 + 6;
-		prevBtn.setPosition(x + 8, py);
-		nextBtn.setPosition(x + width - 52, py);
+		putBtn(prevBtn, x + 8, py);
+		putBtn(nextBtn, x + width - 52, py);
 		nameLabel.setPosition(x + 60, py + 10);
 
 		py += 46;
-		addBtn.setPosition(x + 8, py);
-		delBtn.setPosition(x + 8 + 104, py);
-		ghostBtn.setPosition(x + 8 + 208, py);
+		putBtn(delBtn, x + 8, py);
+		putBtn(addBtn, x + 8 + 56, py);
+		putBtn(ghostBtn, x + 8 + 112, py);
 
 		py += 40 + 16;
 		put(nameBox, x + 12, py);
@@ -230,6 +246,8 @@ class NovaAnimWindow {
 	}
 
 	public function update() {
+		// el fantasma se ve transparente cuando esta apagado
+		if (ghostSp != null) ghostSp.alpha = (cur != null && win.ghosts.indexOf(cur) != -1) ? 1 : 0.4;
 		if (ed.characterFakeAnim != lastFake) {
 			lastFake = ed.characterFakeAnim;
 			if (lastFake != null && win.animButtons.exists(lastFake)) select(lastFake);
