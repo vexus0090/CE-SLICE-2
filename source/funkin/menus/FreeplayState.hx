@@ -398,6 +398,9 @@ class FreeplayState extends MusicBeatState
 		autoplayShouldPlay = false;
 		#end
 
+		// al elegir la cancion el icono pasa a la cara de derrota
+		if (iconArray[curSelected] != null) iconArray[curSelected].health = 0;
+
 		Options.freeplayLastSong = curSong.name;
 		Options.freeplayLastDifficulty = curDifficulties[curDifficulty];
 		Options.freeplayLastVariation = curSong.variant;

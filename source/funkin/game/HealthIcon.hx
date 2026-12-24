@@ -151,6 +151,10 @@ class HealthIcon extends FunkinSprite
 		var oldIconPath = 'icons/$char';
 		var newIconPath = 'icons/$char/icon';
 
+		// iconos de Psych: images/icons/icon-<nombre>.png
+		if (!Assets.exists(Paths.image(oldIconPath)) && !Assets.exists(Paths.image(newIconPath)) && Assets.exists(Paths.image('icons/icon-$char'))) {
+			oldIconPath = 'icons/icon-$char';
+		}
 		if (!Assets.exists(Paths.image(oldIconPath)) && !Assets.exists(Paths.image(newIconPath))) {
 			char = 'face';
 			oldIconPath = 'icons/$char';

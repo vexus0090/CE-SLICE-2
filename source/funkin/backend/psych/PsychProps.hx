@@ -284,6 +284,10 @@ class PsychProps {
 					return parts[0] == "unspawnNotes" ? Std.int(Math.max(len, totalNotes())) : len;
 				}
 		}
+		if (parts.length == 2 && parts[1] == "x" && (parts[0] == "iconP1" || parts[0] == "iconP2")) {
+			var ic:Dynamic = object(parts[0]);
+			return ic == null ? null : ic.x - PsychShift.offset();
+		}
 		var o:Dynamic = object(parts[0].split("[")[0]);
 		if (parts[0].indexOf("[") >= 0) o = o == null ? null : o[Std.parseInt(parts[0].split("[")[1])];
 		for (i in 1...parts.length) o = step(o, parts[i]);
@@ -310,6 +314,9 @@ class PsychProps {
 			}
 			return;
 		}
+		// los mods asumen 1280 de ancho: los iconos se centran en la pantalla ancha
+		if ((path == "iconP1.x" || path == "iconP2.x") && (value is Float || value is Int))
+			value = (value : Float) + PsychShift.offset();
 		setField(get(path.substr(0, i)), path.substr(i + 1), value);
 	}
 

@@ -45,6 +45,26 @@ class PsychFolderLibrary extends ModsFolderLibrary {
 
 		var lower:Map<String, String> = [for (f in files) f.toLowerCase() => f];
 
+		// icono y color de cada cancion (weeks de Psych) para el freeplay
+		var songInfo:Map<String, {icon:String, color:String}> = [];
+		for (f in files) {
+			var p = f.split("/");
+			if (p.length != 2 || p[0] != "weeks" || !f.endsWith(".json")) continue;
+			try {
+				var wd:Dynamic = Json.parse(read(f));
+				var fc:Array<Dynamic> = wd.freeplayColor;
+				var songsArr:Array<Dynamic> = wd.songs;
+				if (songsArr == null) continue;
+				for (sg in songsArr) {
+					var col:Array<Dynamic> = (sg.length > 2 && (sg[2] is Array)) ? sg[2] : fc;
+					var hex:String = null;
+					if (col != null && col.length >= 3)
+						hex = "#" + StringTools.hex(Std.int(col[0]), 2) + StringTools.hex(Std.int(col[1]), 2) + StringTools.hex(Std.int(col[2]), 2);
+					songInfo.set(Std.string(sg[0]).replace(" ", "-").toLowerCase(), {icon: sg.length > 1 ? Std.string(sg[1]) : null, color: hex});
+				}
+			} catch (e) {}
+		}
+
 		for (f in files) {
 			var p = f.split("/");
 			var name = p[p.length - 1];
@@ -72,7 +92,13 @@ class PsychFolderLibrary extends ModsFolderLibrary {
 					var d:Dynamic = Json.parse(raw);
 					if (d.song != null && !(d.song is String)) d = d.song;
 					if (d.arrowSkin != null && Std.string(d.arrowSkin) != "") PsychMod.skins.set(song.toLowerCase(), Std.string(d.arrowSkin));
-					write('songs/$song/meta.json', Json.stringify({name: song, bpm: d.bpm, needsVoices: d.needsVoices != false}));
+					var meta:Dynamic = {name: song, bpm: d.bpm, needsVoices: d.needsVoices != false};
+					var si = songInfo.get(song.toLowerCase());
+					if (si != null) {
+						if (si.icon != null && si.icon != "") meta.icon = si.icon;
+						if (si.color != null) meta.color = si.color;
+					}
+					write('songs/$song/meta.json', Json.stringify(meta));
 				} else if ((p.length == 2 && p[0] == "images" || p.length == 3 && p[0] == "images" && p[1] == "noteSkins") && base == "NOTE_assets" && (name.endsWith(".png") || name.endsWith(".xml"))) {
 					// Psych carga NOTE_assets como skin por defecto; Codename usa game/notes/default
 					var ext = name.substr(name.lastIndexOf("."));
@@ -82,6 +108,60 @@ class PsychFolderLibrary extends ModsFolderLibrary {
 					map('images/icons/${name.substr(5)}', '${this.basePath}/$f');
 			} catch (e) Logs.warn('[Psych] no se pudo convertir "$f": ${Std.string(e)}');
 		}
+		try titleAndMenus(files, lower, read, write) catch (e) Logs.warn('[Psych] titulo/menus: ${Std.string(e)}');
+	}
+
+	/** Pantalla de titulo y fondos de menu de Psych (logoBumpin, gfDanceTitle, titleEnter, menuBG...). */
+	function titleAndMenus(files:Array<String>, lower:Map<String, String>, read:String->String, write:(String, String)->Void) {
+		function real(rel:String):Null<String> return lower.get(rel.toLowerCase());
+		function mapPair(src:String, dst:String) {
+			for (ext in [".png", ".xml"]) {
+				var r = real('images/$src$ext');
+				if (r != null) map('images/$dst$ext', '${this.basePath}/$r');
+			}
+		}
+		// fondos de los menus
+		for (n in ["menuBG", "menuDesat", "menuBGBlue", "menuBGMagenta"]) mapPair(n, 'menus/$n');
+
+		var hasLogo = real("images/logoBumpin.png") != null, hasGf = real("images/gfDanceTitle.png") != null, hasEnter = real("images/titleEnter.png") != null;
+		if (!hasLogo && !hasGf && !hasEnter) return;
+		mapPair("logoBumpin", "menus/titlescreen/logo");
+		mapPair("gfDanceTitle", "menus/titlescreen/gf");
+		mapPair("titleEnter", "menus/titlescreen/titleEnter");
+
+		var d:Dynamic = {titlex: -150, titley: -100, startx: 100, starty: 576, gfx: 512, gfy: 50};
+		var jr = real("images/gfDanceTitle.json");
+		if (jr != null) try {
+			var j:Dynamic = Json.parse(read(jr));
+			for (k in Reflect.fields(j)) Reflect.setField(d, k, Reflect.field(j, k));
+		} catch (e) {}
+
+		var xml = new StringBuf();
+		xml.add('<!DOCTYPE codename-titlestate >\n<titlestate>\n\t<sprites folder="menus/titlescreen">\n');
+		var bgName:String = d.backgroundSprite != null ? Std.string(d.backgroundSprite) : null;
+		if (bgName != null && bgName != "") {
+			var br = real('images/$bgName.png');
+			if (br != null) {
+				map('images/menus/titlescreen/bg.png', '${this.basePath}/$br');
+				xml.add('\t\t<sprite name="bg" sprite="bg" x="0" y="0" type="none"/>\n');
+			}
+		}
+		if (hasGf)
+			xml.add('\t\t<sprite name="gf" sprite="gf" x="${d.gfx}" y="${d.gfy}" beatInterval="1">\n'
+				+ '\t\t\t<anim name="danceLeft" anim="gfDance" indices="30,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14" />\n'
+				+ '\t\t\t<anim name="danceRight" anim="gfDance" indices="15,16,17,18,19,20,21,22,23,24,25,26,27,28,29" />\n\t\t</sprite>\n');
+		if (hasLogo)
+			xml.add('\t\t<sprite name="logo" sprite="logo" x="${d.titlex}" y="${d.titley}" beatInterval="1">\n'
+				+ '\t\t\t<anim name="idle" anim="logo bumpin" fps="24" />\n\t\t</sprite>\n');
+		if (hasEnter)
+			xml.add('\t\t<press-enter sprite="titleEnter" x="${d.startx}" y="${d.starty}" type="loop">\n'
+				+ '\t\t\t<anim name="idle" anim="ENTER IDLE" fps="24" loop="true" />\n'
+				+ '\t\t\t<anim name="press" anim="ENTER PRESSED" fps="24" loop="true" />\n\t\t</press-enter>\n');
+		xml.add('\t</sprites>\n\t<intro length="8">\n'
+			+ '\t\t<text beat="1"><line text="{introText1}" /></text>\n'
+			+ '\t\t<text beat="3"><line text="{introText1}" /><line text="{introText2}" /></text>\n'
+			+ '\t\t<text beat="4" />\n\t</intro>\n</titlestate>\n');
+		write("data/titlescreen/titlescreen.xml", xml.toString());
 	}
 
 	function scan(folder:String, out:Array<String>) {

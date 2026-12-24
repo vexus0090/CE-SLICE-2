@@ -189,6 +189,34 @@ class PsychLuaAPI {
 			else if (s.animation != null && s.animation.exists(anim)) s.animation.play(anim, forced == true);
 		};
 		add("objectPlayAnimation", play);
+		// alias de Psych viejo
+		add("luaSpritePlayAnimation", play);
+		add("luaSpriteAddAnimationByPrefix", function(tag:String, anim:String, prefix:String, ?fps:Float, ?loop:Bool) {
+			var s:FlxSprite = obj(tag);
+			if (s == null || s.frames == null || prefix == null || prefix == "") return;
+			if (s.animation.exists(anim)) s.animation.remove(anim);
+			s.animation.addByPrefix(anim, prefix, fps == null ? 24 : fps, loop != false);
+			if (s.animation.curAnim == null && s.animation.exists(anim)) s.animation.play(anim);
+		});
+		add("luaSpriteAddAnimation", function(tag:String, anim:String, frames:Dynamic, ?fps:Float, ?loop:Bool) {
+			var s:FlxSprite = obj(tag);
+			if (s == null) return;
+			var idx:Array<Int> = [];
+			if (frames is Array) idx = [for (x in (frames : Array<Dynamic>)) Std.int(x)];
+			s.animation.add(anim, idx, fps == null ? 24 : fps, loop != false);
+		});
+		var byIdx = function(tag:String, anim:String, prefix:String, indices:Dynamic, ?fps:Float, ?loop:Bool) {
+			var s:FlxSprite = obj(tag);
+			if (s == null || s.frames == null) return;
+			var idx:Array<Int> = [];
+			if (indices is String) { for (x in (indices : String).split(",")) { var n = Std.parseInt(StringTools.trim(x)); if (n != null) idx.push(n); } }
+			else if (indices is Array) idx = [for (x in (indices : Array<Dynamic>)) Std.int(x)];
+			s.animation.addByIndices(anim, prefix, idx, "", fps == null ? 24 : fps, loop == true);
+		};
+		add("luaSpriteAddAnimationByIndices", byIdx);
+		add("luaSpriteAddAnimationByIndicesLoop", function(tag:String, anim:String, prefix:String, indices:Dynamic, ?fps:Float) byIdx(tag, anim, prefix, indices, fps, true));
+		add("setPropertyLuaSprite", function(tag:String, f:String, v:Dynamic) PsychProps.set(tag + "." + f, v));
+		add("getHealth", () -> game().health);
 		add("playAnim", play);
 		add("addOffset", function(tag:String, anim:String, x:Float, y:Float) {
 			var s:Dynamic = obj(tag);
@@ -270,7 +298,7 @@ class PsychLuaAPI {
 			t.borderSize = size;
 			t.borderColor = color(c);
 		});
-		add("setTextAlignment", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).alignment = cast v; });
+		add("setTextAlignment", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).alignment = cast v.toLowerCase(); });
 
 		// tweens y timers
 		add("doTweenX", (t:String, o:String, v:Float, d:Float, ?e:String) -> tween(t, obj(o), {x: v}, d, e));
@@ -330,6 +358,7 @@ class PsychLuaAPI {
 			if (s != null) s.shader = null;
 		});
 		add("setShaderFloat", (t:String, n:String, v:Float) -> uniform(t, n, v));
+		add("setShaderFloatArray", (t:String, n:String, v:Dynamic) -> uniform(t, n, v));
 		add("setShaderInt", (t:String, n:String, v:Int) -> uniform(t, n, v));
 
 		// varios

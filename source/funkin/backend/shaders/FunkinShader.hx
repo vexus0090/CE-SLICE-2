@@ -296,7 +296,14 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 		}
 		if (!isVertex) source = ShaderLite.apply(source);
 		source = funkinParent.shaderPrefix + '\n' + (isVertex ? funkinParent.vertexPrefix : funkinParent.fragmentPrefix) + '\n' + source;
-		return super.__appendPrefix(source, versionNumber, versionProfile, extensions, isVertex, precisionHint);
+		var out = super.__appendPrefix(source, versionNumber, versionProfile, extensions, isVertex, precisionHint);
+		// GLSL ES: el fragment necesita precision por defecto antes de declarar openfl_FragColor (si no, en Android no compila)
+		if (!isVertex) {
+			var li = out.indexOf("layout(location = 0) out vec4 openfl_FragColor");
+			if (li >= 0 && out.lastIndexOf("precision ", li) < 0)
+				out = out.substr(0, li) + "precision highp float;\n" + out.substr(li);
+		}
+		return out;
 	}
 }
 
