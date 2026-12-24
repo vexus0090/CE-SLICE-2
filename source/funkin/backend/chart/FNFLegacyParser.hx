@@ -43,6 +43,7 @@ class FNFLegacyParser {
 		result.meta.needsVoices = data.needsVoices.getDefault(true);
 
 		var camFocusedBF:Bool = false;
+		var camTarget:Int = 0;
 		var altAnims:Bool = false;
 		var beatsPerMeasure:Float = data.beatsPerMeasure.getDefault(Flags.DEFAULT_BEATS_PER_MEASURE);
 		var curBPM:Float = data.bpm;
@@ -67,13 +68,17 @@ class FNFLegacyParser {
 				});	
 			}
 
-			if (camFocusedBF != (camFocusedBF = section.mustHitSection)) {
+			// secciones de GF (Psych gfSection): la camara va a la strumline de la novia
+			var camT:Int = (section.gfSection == true && !p2isGF && gfName != "none") ? 2 : (section.mustHitSection ? 1 : 0);
+			if (camT != camTarget) {
+				camTarget = camT;
 				result.events.push({
 					time: curTime,
 					name: "Camera Movement",
-					params: [camFocusedBF ? 1 : 0]
+					params: [camT]
 				});
 			}
+			camFocusedBF = section.mustHitSection;
 
 			if (section.altAnim == null) section.altAnim = false;
 			if (altAnims != (altAnims = section.altAnim)) {

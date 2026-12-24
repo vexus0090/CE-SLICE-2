@@ -260,14 +260,18 @@ class PsychLuaScript extends Script {
 				if (name == "Psych Event")
 					lcall("onEvent", [params[0], params[1] == null ? "" : params[1], params[2] == null ? "" : params[2]]);
 				else if (name == "Camera Movement") {
-					var t = params[0] == 1 ? "boyfriend" : "dad";
+					var t = params[0] == 1 ? "boyfriend" : (params[0] == 2 ? "gf" : "dad");
 					setVar("mustHitSection", params[0] == 1);
+					setVar("gfSection", params[0] == 2);
 					lcall("onMoveCamera", [t]);
 				}
 			case "onPlayerHit" | "onDadHit":
 				var n:funkin.game.Note = e.note;
+				PsychProps.animCalled = false;
 				lcall(func == "onPlayerHit" ? "goodNoteHit" : "opponentNoteHit",
 					[PsychProps.group("notes").indexOf(n), n.strumID, n.noteType == null ? "" : n.noteType, n.isSustainNote]);
+				// characterPlayAnim en Psych deja specialAnim: la animacion de cantar normal no la pisa
+				if (PsychProps.animCalled) e.animCancelled = true;
 			case "onPlayerMiss":
 				var n:funkin.game.Note = e.note;
 				if (n == null) lcall("noteMissPress", [e.direction]);

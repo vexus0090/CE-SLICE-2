@@ -21,6 +21,24 @@ class PsychBuiltinEvents extends Script {
 		if (func == "postCreate") {
 			var sk = PsychProps.songSkin();
 			if (sk != null) for (sl in PlayState.instance.strumLines.members) for (st in sl.members) PsychProps.setField(st, "texture", sk);
+			// los .lua cambian las notas en onCreatePost, cuando Codename ya las creo: se aplican a las existentes
+			var sls = PlayState.instance.strumLines.members;
+			for (i in 0...sls.length) {
+				if (sls[i] == null) continue;
+				sls[i].notes.forEach(function(n:funkin.game.Note) {
+					var ov:Dynamic = PsychProps.overridesOf(n, i);
+					if (ov == null) return;
+					if (ov.texture != null && Std.string(ov.texture) != "") {
+						var sx = n.scale.x, sy = n.scale.y;
+						PsychProps.setField(n, "texture", ov.texture);
+						n.scale.set(sx, sy);
+						n.updateHitbox();
+					}
+					if (ov.ignoreNote != null) n.avoid = ov.ignoreNote == true || ov.ignoreNote == "true";
+					if (ov.noAnimation == true) n.extra.set("psych_noAnim", true);
+					if (ov.visible == false) n.visible = false;
+				});
+			}
 			return null;
 		}
 		if (func == "onNoteCreation" && p != null && p[0] != null) {
@@ -45,6 +63,11 @@ class PsychBuiltinEvents extends Script {
 			if (hn != null) {
 				var src:funkin.game.Note = (hn.isSustainNote && hn.sustainParent != null) ? hn.sustainParent : hn;
 				if (hn.extra.get("psych_noAnim") == true || src.extra.get("psych_noAnim") == true) hit.animCancelled = true;
+				// nota "GF Sing": canta la novia en vez del personaje de la strumline
+				if (src.noteType == "GF Sing") {
+					for (sl in PlayState.instance.strumLines.members)
+						if (sl != null && sl.data != null && sl.data.position == "girlfriend" && sl.characters.length > 0) { hit.characters = sl.characters; break; }
+				}
 			}
 			return null;
 		}

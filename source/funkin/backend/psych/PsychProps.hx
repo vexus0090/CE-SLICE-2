@@ -284,7 +284,7 @@ class PsychProps {
 					return parts[0] == "unspawnNotes" ? Std.int(Math.max(len, totalNotes())) : len;
 				}
 		}
-		if (parts.length == 2 && parts[1] == "x" && (parts[0] == "iconP1" || parts[0] == "iconP2")) {
+		if (parts.length == 2 && parts[1] == "x" && (parts[0] == "iconP1" || parts[0] == "iconP2" || parts[0] == "healthBar" || parts[0] == "healthBarBG")) {
 			var ic:Dynamic = object(parts[0]);
 			return ic == null ? null : ic.x - PsychShift.offset();
 		}
@@ -315,7 +315,7 @@ class PsychProps {
 			return;
 		}
 		// los mods asumen 1280 de ancho: los iconos se centran en la pantalla ancha
-		if ((path == "iconP1.x" || path == "iconP2.x") && (value is Float || value is Int))
+		if ((path == "iconP1.x" || path == "iconP2.x" || path == "healthBar.x" || path == "healthBarBG.x") && (value is Float || value is Int))
 			value = (value : Float) + PsychShift.offset();
 		setField(get(path.substr(0, i)), path.substr(i + 1), value);
 	}
@@ -326,6 +326,8 @@ class PsychProps {
 	public static var noteSkin:String = null;
 	/** onEndSong devolvio Function_Stop (video de final): al terminar se vuelve a llamar endSong(). */
 	public static var pendingEnd:Bool = false;
+	/** un script llamo characterPlayAnim durante el golpe de una nota */
+	public static var animCalled:Bool = false;
 	/** Notas recien creadas que esperan su onSpawnNote de Lua. */
 	public static var spawned:Array<Note> = [];
 

@@ -88,6 +88,7 @@ class PsychLuaAPI {
 	}
 
 	static function haxeCode(code:String):Dynamic {
+		if (code.indexOf("VideoHandler") >= 0) return null; // el video del mod lo maneja el evento/API propia
 		var script = PsychLuaScript.running;
 		if (script.hs == null) {
 			var h:HScript = cast Script.fromString("", script.fileName + ".hx");
@@ -149,6 +150,7 @@ class PsychLuaAPI {
 		add("makeLuaSprite", function(tag:String, ?img:String, ?x:Float, ?y:Float) {
 			var s = new funkin.backend.psych.PsychLuaSprite(x == null ? 0 : x, y == null ? 0 : y);
 			if (img != null && img != "") s.loadGraphic(Paths.image(img));
+			else s.makeGraphic(1, 1, 0x00000000);
 			addSprite(tag, s);
 		});
 		add("makeAnimatedLuaSprite", function(tag:String, img:String, ?x:Float, ?y:Float) {
@@ -390,7 +392,7 @@ class PsychLuaAPI {
 		});
 		add("characterPlayAnim", function(who:String, anim:String, ?force:Bool) {
 			var o:Dynamic = PsychProps.object(who);
-			if (o != null && o.playAnim != null) o.playAnim(anim, force == true);
+			if (o != null && o.playAnim != null) { o.playAnim(anim, force == true); PsychProps.animCalled = true; }
 		});
 		add("startCountdown", () -> PsychLuaScript.doStartCountdown());
 		add("addLuaScript", function(path:String, ?ignoreAlreadyRunning:Bool):Void {
