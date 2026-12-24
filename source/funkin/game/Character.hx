@@ -377,6 +377,11 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		if (__psy && PlayState.instance != null && PlayState.instance.strumLines != null)
 			for (sl in PlayState.instance.strumLines.members)
 				if (sl != null && sl.data != null && sl.data.position == "girlfriend" && sl.characters.contains(this)) { psyGf = true; break; }
+		// Psych: el centro del oponente se calcula con el tamano YA escalado (aqui width/height llegan sin escalar)
+		if (__psy && !isPlayer && !psyGf && midpoint != null && defaultScale != 1) {
+			midpoint.x += width * (defaultScale - 1) / 2;
+			midpoint.y += height * (defaultScale - 1) / 2;
+		}
 		var shX:Float = 0, shY:Float = 0;
 		var gx:Float = globalOffset.x, gy:Float = globalOffset.y;
 		if (extra.get("vslice") == "true") {

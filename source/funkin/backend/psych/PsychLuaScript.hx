@@ -220,7 +220,12 @@ class PsychLuaScript extends Script {
 		if (PsychProps.pendingEnd) {
 			PsychProps.pendingEnd = false;
 			PlayState.instance.endSong();
-		} else doStartCountdown();
+		} else {
+			// si la cancion ya empezo (video a mitad de cancion) no se repite la cuenta regresiva
+			var g = PlayState.instance;
+			if (g != null && (g.startedCountdown || !g.startingSong)) return;
+			doStartCountdown();
+		}
 	}
 
 	/** Codename llama con sus nombres; aqui se convierten a los de Psych. */

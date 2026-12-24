@@ -490,8 +490,14 @@ class PsychLuaAPI {
 		};
 		// el video se queda en su tamano original (sin agrandar ni estirar), centrado
 		var fit = function(s:funkin.backend.vslice.api.VSVideo.VSVideoSprite) {
+			// llena de arriba a abajo manteniendo la proporcion (los lados quedan negros, sin estirar)
 			s.scale.set(1, 1);
 			s.updateHitbox();
+			if (s.height > 0) {
+				var k = FlxG.height / s.height;
+				s.scale.set(k, k);
+				s.updateHitbox();
+			}
 			s.setPosition((FlxG.width - s.width) / 2, (FlxG.height - s.height) / 2);
 		};
 		var mk = function(tag:String, x:Float, y:Float, cam:String):Bool {
