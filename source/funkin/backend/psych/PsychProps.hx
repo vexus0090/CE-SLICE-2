@@ -543,6 +543,8 @@ class PsychGame implements IHScriptCustomBehaviour {
 				return PsychProps.shaderFor(n);
 			};
 			case "camOther": PsychProps.camOther;
+			case "opponentStrums": {members: PsychProps.group("opponentStrums"), length: PsychProps.group("opponentStrums").length};
+			case "playerStrums": {members: PsychProps.group("playerStrums"), length: PsychProps.group("playerStrums").length};
 			case "add": (o:FlxBasic) -> PlayState.instance.add(o);
 			case "remove": (o:FlxBasic) -> PlayState.instance.remove(o, true);
 			case "insert": (i:Int, o:FlxBasic) -> PlayState.instance.insert(i, o);

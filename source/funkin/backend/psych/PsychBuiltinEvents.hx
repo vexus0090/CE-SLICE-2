@@ -14,6 +14,43 @@ class PsychBuiltinEvents extends Script {
 
 	public override function onCreate(path:String) {}
 
+	var ovLate:Bool = false;
+	var dbgTick:Int = 0;
+	var dbgLogs:Int = 0;
+
+	/** los .lua cambian las notas en onCreatePost, cuando Codename ya las creo: se aplican a las existentes */
+	function applyNoteOverrides(why:String) {
+		var sls = PlayState.instance.strumLines.members;
+		var total = 0, done = 0, fail = 0;
+		for (i in 0...sls.length) {
+			if (sls[i] == null) continue;
+			sls[i].notes.forEach(function(n:funkin.game.Note) {
+				total++;
+				var ov:Dynamic = PsychProps.overridesOf(n, i);
+				if (ov == null) return;
+				if (ov.texture != null && Std.string(ov.texture) != "") {
+					var tex = PsychProps.resolveSkin(Std.string(ov.texture));
+					if (n.extra.get("texture") != tex) {
+						var sx = n.scale.x, sy = n.scale.y;
+						if (Paths.getFrames(tex) == null) { if (fail++ < 3) trace("[Psych] textura de nota no encontrada: " + tex); }
+						else {
+							PsychProps.setField(n, "texture", tex);
+							n.scale.set(sx, sy);
+							n.updateHitbox();
+							done++;
+						}
+					}
+				}
+				if (ov.ignoreNote != null) n.avoid = ov.ignoreNote == true || ov.ignoreNote == "true";
+				if (ov.noAnimation == true) n.extra.set("psych_noAnim", true);
+				if (ov.visible == false) n.visible = false;
+			});
+		}
+		var cnt = 0;
+		for (k in PsychProps.noteOv.keys()) cnt++;
+		trace("[Psych] notas (" + why + "): " + total + " creadas, " + cnt + " con cambios de Lua, " + done + " con textura nueva");
+	}
+
 	var lastCamTarget:Int = -99;
 	var lastDown:Bool = false;
 
@@ -21,24 +58,7 @@ class PsychBuiltinEvents extends Script {
 		if (func == "postCreate") {
 			var sk = PsychProps.songSkin();
 			if (sk != null) for (sl in PlayState.instance.strumLines.members) for (st in sl.members) PsychProps.setField(st, "texture", sk);
-			// los .lua cambian las notas en onCreatePost, cuando Codename ya las creo: se aplican a las existentes
-			var sls = PlayState.instance.strumLines.members;
-			for (i in 0...sls.length) {
-				if (sls[i] == null) continue;
-				sls[i].notes.forEach(function(n:funkin.game.Note) {
-					var ov:Dynamic = PsychProps.overridesOf(n, i);
-					if (ov == null) return;
-					if (ov.texture != null && Std.string(ov.texture) != "") {
-						var sx = n.scale.x, sy = n.scale.y;
-						PsychProps.setField(n, "texture", ov.texture);
-						n.scale.set(sx, sy);
-						n.updateHitbox();
-					}
-					if (ov.ignoreNote != null) n.avoid = ov.ignoreNote == true || ov.ignoreNote == "true";
-					if (ov.noAnimation == true) n.extra.set("psych_noAnim", true);
-					if (ov.visible == false) n.visible = false;
-				});
-			}
+			applyNoteOverrides("postCreate");
 			return null;
 		}
 		if (func == "onNoteCreation" && p != null && p[0] != null) {
@@ -70,6 +90,18 @@ class PsychBuiltinEvents extends Script {
 				}
 			}
 			return null;
+		}
+		if (func == "postUpdate" && !ovLate) {
+			ovLate = true;
+			applyNoteOverrides("postUpdate");
+		}
+		if (func == "postUpdate" && ++dbgTick % 300 == 0 && dbgLogs++ < 6) {
+			for (tg in ["IconPibby", "pibbylose"]) {
+				var o:Dynamic = PsychProps.objects.get(tg);
+				if (o != null) trace("[Psych][Dbg] " + tg + " vis=" + o.visible + " a=" + o.alpha + " x=" + o.x + " y=" + o.y + " sc=" + o.scale.x + " shader=" + (o.shader != null) + " health=" + PlayState.instance.health);
+			}
+			var i1:Dynamic = PlayState.instance.iconP1;
+			trace("[Psych][Dbg] iconP1 x=" + i1.x + " y=" + i1.y + " sc=" + i1.scale.x + " w=" + i1.width + " hbx=" + PlayState.instance.healthBar.x + " d=" + PsychShift.offset());
 		}
 		if (func == "postUpdate") {
 			// el downscroll puede cambiar despues de cargar los scripts (controles de V-Slice, opciones): se les avisa

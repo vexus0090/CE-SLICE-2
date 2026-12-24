@@ -88,6 +88,8 @@ class PsychLuaAPI {
 	}
 
 	static function haxeCode(code:String):Dynamic {
+		if (code.indexOf("Main.fpsVar") >= 0) return null; // el contador de FPS de Psych no existe aqui
+		code = ~/game\.(boyfriend|dad|gf)\.healthColorArray/g.replace(code, "healthColor(\"$1\")");
 		if (code.indexOf("VideoHandler") >= 0) return null; // el video del mod lo maneja el evento/API propia
 		var script = PsychLuaScript.running;
 		if (script.hs == null) {
@@ -95,6 +97,11 @@ class PsychLuaAPI {
 			h.load();
 			h.set("game", new PsychProps.PsychGame());
 			h.set("getVar", (k:String) -> PsychProps.vars.get(k));
+			h.set("healthColor", function(n:String):Array<Int> {
+				var c:Dynamic = PsychProps.object(n);
+				var col:flixel.util.FlxColor = (c != null && c.iconColor != null) ? c.iconColor : 0xFFA1A1A1;
+				return [col.red, col.green, col.blue];
+			});
 			h.set("setVar", (k:String, v:Dynamic) -> PsychProps.vars.set(k, v));
 			h.set("ShaderFilter", openfl.filters.ShaderFilter);
 			h.set("createGlobalCallback", function(n:String, f:Dynamic) {});
@@ -135,6 +142,7 @@ class PsychLuaAPI {
 			if (c.endsWith("ClientPrefs")) return f == "downScroll" ? PsychProps.game.downscroll : true;
 			if (c.endsWith("Conductor")) return Reflect.getProperty(funkin.backend.system.Conductor, f);
 			if (f == "SONG.notes") return [{mustHitSection: false}];
+			if (c == "Main" && f.indexOf("fpsVar") == 0) return f.endsWith("currentFPS") ? Math.round(1 / Math.max(FlxG.elapsed, 0.0001)) : null;
 			return PsychProps.classProp(c, f);
 		});
 		add("setPropertyFromClass", function(c:String, f:String, v:Dynamic) {});
@@ -507,13 +515,13 @@ class PsychLuaAPI {
 			if (old != null) { PsychProps.game.remove(old, true); old.destroy(); }
 			dropBg(tag);
 			var s = new funkin.backend.vslice.api.VSVideo.VSVideoSprite(x, y);
-			// siempre en la HUD y por detras de las notas, para que el video no las tape
-			s.cameras = [PsychProps.game.camHUD];
+			// en la camara de arriba del todo (como el video de Psych, que va sobre toda la pantalla)
+			s.cameras = [PsychProps.camOther];
 			var bg = new FlxSprite(0, 0).makeGraphic(1, 1, 0xFF000000);
 			bg.setGraphicSize(FlxG.width, FlxG.height);
 			bg.updateHitbox();
 			bg.scrollFactor.set();
-			bg.cameras = [PsychProps.game.camHUD];
+			bg.cameras = [PsychProps.camOther];
 			bgs.set(tag, bg);
 			vids.set(tag, s);
 			PsychProps.objects.set(tag, s);
@@ -546,6 +554,12 @@ class PsychLuaAPI {
 			});
 			try ok = s.load("assets/videos/" + f, loop == true ? ["input-repeat=65535"] : []) catch (e) {}
 			if (ok) ok = s.play();
+			if (ok) new flixel.util.FlxTimer().start(1, function(tm) {
+				if (vids.get(tag) != s) { tm.cancel(); return; }
+				var t:Dynamic = null;
+				try t = Reflect.getProperty(s.bitmap, "time") catch (e) {}
+				trace("[Psych][Video] " + tag + " t=" + t + " vis=" + s.visible + " a=" + s.alpha + " pos=" + s.x + "," + s.y + " size=" + s.width + "x" + s.height + " idx=" + PsychProps.game.members.indexOf(s) + "/" + PsychProps.game.members.length);
+			}, 0);
 			return ok;
 		};
 		videoMake = mk; videoPlay = pl;
