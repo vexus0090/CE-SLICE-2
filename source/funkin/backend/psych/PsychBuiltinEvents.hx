@@ -17,6 +17,7 @@ class PsychBuiltinEvents extends Script {
 	var ovLate:Bool = false;
 	var dbgTick:Int = 0;
 	var dbgLogs:Int = 0;
+	var dodgeLogs:Int = 0;
 
 	/** los .lua cambian las notas en onCreatePost, cuando Codename ya las creo: se aplican a las existentes */
 	function applyNoteOverrides(why:String) {
@@ -74,6 +75,10 @@ class PsychBuiltinEvents extends Script {
 				if (ov.noAnimation == true) nt.extra.set("psych_noAnim", true);
 				if (ov.visible == false) nt.visible = false;
 			}
+			if (ev.noteType == "Dodge Note" && dodgeLogs++ < 4) {
+				var rs = ov != null && ov.texture != null ? PsychProps.resolveSkin(Std.string(ov.texture)) : "";
+				trace("[Psych][Dodge] key=" + PsychProps.noteKey(ev.strumLineID, ev.note.strumTime, ev.note.noteData) + " ov=" + (ov != null) + " tex=" + (ov != null ? ov.texture : null) + " resuelto=" + rs + " frames=" + (rs != "" && Paths.getFrames(rs) != null) + " sprite=" + ev.noteSprite);
+			}
 			PsychProps.spawned.push(ev.note);
 			return null;
 		}
@@ -95,7 +100,7 @@ class PsychBuiltinEvents extends Script {
 			ovLate = true;
 			applyNoteOverrides("postUpdate");
 		}
-		if (func == "postUpdate" && ++dbgTick % 300 == 0 && dbgLogs++ < 6) {
+		if (func == "postUpdate" && ++dbgTick % 240 == 0 && dbgLogs++ < 60) {
 			for (tg in ["IconPibby", "pibbylose"]) {
 				var o:Dynamic = PsychProps.objects.get(tg);
 				if (o != null) trace("[Psych][Dbg] " + tg + " vis=" + o.visible + " a=" + o.alpha + " x=" + o.x + " y=" + o.y + " sc=" + o.scale.x + " shader=" + (o.shader != null) + " health=" + PlayState.instance.health);
