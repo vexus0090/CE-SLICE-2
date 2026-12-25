@@ -287,11 +287,6 @@ class PsychProps {
 					return parts[0] == "unspawnNotes" ? Std.int(Math.max(len, totalNotes())) : len;
 				}
 		}
-		if (parts.length == 3 && parts[1] == "scale" && (parts[0] == "iconP1" || parts[0] == "iconP2") && (parts[2] == "x" || parts[2] == "y")) {
-			// en Psych el icono mide 150 px con escala 1: se normaliza para que los .lua copien bien la escala
-			var ic2:Dynamic = object(parts[0]);
-			if (ic2 != null && ic2.frameWidth > 0) return (parts[2] == "x" ? ic2.scale.x : ic2.scale.y) * ic2.frameWidth / 150;
-		}
 		if (parts.length == 2 && parts[1] == "x" && (parts[0] == "iconP1" || parts[0] == "iconP2" || parts[0] == "healthBar" || parts[0] == "healthBarBG")) {
 			var ic:Dynamic = object(parts[0]);
 			return ic == null ? null : ic.x - PsychShift.offset();

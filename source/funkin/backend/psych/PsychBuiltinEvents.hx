@@ -27,11 +27,17 @@ class PsychBuiltinEvents extends Script {
 		var r:String = null;
 		try {
 			var f = Paths.file('custom_notetypes/$t.lua');
-			if (sys.FileSystem.exists(f)) {
-				var re = ~/^[^-\n]*['"]texture['"]\s*,\s*['"]([^'"]+)['"]/m;
-				if (re.match(sys.io.File.getContent(f))) r = re.matched(1);
+			var txt:String = Assets.exists(f) ? Assets.getText(f) : null;
+			if (txt == null && sys.FileSystem.exists(f)) txt = sys.io.File.getContent(f);
+			trace("[Psych][Dodge] lua " + f + " leido=" + (txt != null));
+			if (txt != null) {
+				for (ln in txt.split("\n")) {
+					if (ln.indexOf("--") >= 0 && ln.indexOf("--") < ln.indexOf("texture")) continue;
+					var re = ~/['"]texture['"]\s*,\s*['"]([^'"]+)['"]/;
+					if (re.match(ln)) { r = re.matched(1); break; }
+				}
 			}
-		} catch (e) {}
+		} catch (e) { trace("[Psych][Dodge] error: " + e); }
 		typeTex.set(t, r);
 		return r;
 	}

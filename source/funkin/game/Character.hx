@@ -363,7 +363,7 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 		offset.set((!__vs && isPlayer != playerOffsets) ? globalOffset.x : -globalOffset.x, -globalOffset.y);
 		// ajuste fino (a ojo) de Pibby GF: un poco mas a la derecha
-		if (__psy && curCharacter != null && curCharacter.indexOf("PibbyMindless") >= 0) offset.x -= 25;
+		if (__psy && curCharacter != null && curCharacter.indexOf("PibbyMindless") >= 0) offset.x += 40;
 		if (event.context == SING || event.context == MISS)
 			lastHit = Conductor.songPosition;
 	}
