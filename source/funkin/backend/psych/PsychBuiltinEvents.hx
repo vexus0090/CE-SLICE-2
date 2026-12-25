@@ -67,6 +67,7 @@ class PsychBuiltinEvents extends Script {
 			var skin = PsychProps.songSkin();
 			if (skin != null && ev.noteSprite == "game/notes/default") ev.noteSprite = skin;
 			var ov:Dynamic = PsychProps.overridesOf(ev.note, ev.strumLineID);
+			if (ov == null && ev.noteType != null && ev.noteType != "") ov = PsychProps.typeOv.get(ev.noteType);
 			if (ov != null) {
 				var nt:funkin.game.Note = ev.note;
 				if (ov.texture != null && Std.string(ov.texture) != "") ev.noteSprite = PsychProps.resolveSkin(Std.string(ov.texture));

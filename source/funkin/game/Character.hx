@@ -362,6 +362,11 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 		super.playAnim(event.animName, event.force, event.context, event.reverse, event.startingFrame);
 
 		offset.set((!__vs && isPlayer != playerOffsets) ? globalOffset.x : -globalOffset.x, -globalOffset.y);
+		// Psych: con scale+updateHitbox la esquina del sprite escalado queda en (x,y); aqui el offset.set de arriba lo pisa
+		if (__psy && defaultScale != 1) {
+			offset.x -= (defaultScale - 1) * frameWidth / 2;
+			offset.y -= (defaultScale - 1) * frameHeight / 2;
+		}
 		if (event.context == SING || event.context == MISS)
 			lastHit = Conductor.songPosition;
 	}

@@ -142,6 +142,7 @@ class PsychProps {
 		bindGame();
 		vnotes = null;
 		noteOv = [];
+		typeOv = [];
 		FlxG.cameras.add(camOther = new FlxCamera(), false);
 		camOther.bgColor = 0;
 	}
@@ -152,6 +153,8 @@ class PsychProps {
 	/** Notas del chart aun sin crear (Psych `unspawnNotes`): se leen/escriben aqui y se aplican al crearse la nota real. */
 	static var vnotes:Array<Dynamic> = null;
 	public static var noteOv:Map<String, Dynamic> = [];
+	/** Respaldo: cambios de Lua agrupados por tipo de nota (si la clave exacta no coincide). */
+	public static var typeOv:Map<String, Dynamic> = [];
 
 	public static function noteKey(sl:Int, time:Float, id:Int):String
 		return sl + ":" + Std.int(time * 10) + ":" + id;
@@ -509,6 +512,11 @@ class VNote {
 		var ov = PsychProps.noteOv.get(key);
 		if (ov == null) PsychProps.noteOv.set(key, ov = {});
 		Reflect.setField(ov, f, v);
+		if (noteType != null && noteType != "" && (f == "texture" || f == "animSuffix")) {
+			var tv = PsychProps.typeOv.get(noteType);
+			if (tv == null) PsychProps.typeOv.set(noteType, tv = {});
+			Reflect.setField(tv, f, v);
+		}
 	}
 }
 
