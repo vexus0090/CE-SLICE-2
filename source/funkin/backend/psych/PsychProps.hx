@@ -398,6 +398,7 @@ class PsychProps {
 					if (n.animation.exists("holdend") != true) n.animation.addByPrefix("holdend", "pruple end hold");
 					n.animation.play(n.isSustainNote ? (n.nextSustain == null ? "holdend" : "hold") : "scroll");
 					n.angle = angle;
+					if (!n.isSustainNote) n.updateHitbox();
 				default:
 					if (Reflect.getProperty(n, field) != null) Reflect.setProperty(n, field, value);
 					else n.extra.set(field, value);

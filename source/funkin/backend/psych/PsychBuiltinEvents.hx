@@ -135,6 +135,7 @@ class PsychBuiltinEvents extends Script {
 				var o:Dynamic = PsychProps.objects.get(tg);
 				if (o != null) trace("[Psych][Dbg] " + tg + " vis=" + o.visible + " a=" + o.alpha + " x=" + o.x + " y=" + o.y + " sc=" + o.scale.x + " shader=" + (o.shader != null) + " health=" + PlayState.instance.health);
 			}
+			if (dbgLogs % 3 == 1) for (m in PlayState.instance.members) if (m != null && Std.isOfType(m, funkin.game.HealthIcon)) { var hi:Dynamic = m; trace("[Psych][Dbg] HealthIcon x=" + hi.x + " y=" + hi.y + " w=" + hi.width + " vis=" + hi.visible + " a=" + hi.alpha + " char=" + hi.curCharacter); }
 			var i1:Dynamic = PlayState.instance.iconP1;
 			trace("[Psych][Dbg] iconP1 x=" + i1.x + " y=" + i1.y + " sc=" + i1.scale.x + " w=" + i1.width + " hbx=" + PlayState.instance.healthBar.x + " d=" + PsychShift.offset());
 		}

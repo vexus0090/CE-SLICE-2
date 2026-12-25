@@ -28,7 +28,7 @@ class SplashGroup extends FlxTypedGroup<Splash> {
 
 		try {
 			var __txt:String = (path.indexOf("psych-default") >= 0 && !Assets.exists(path))
-				? '<splashes sprite="noteSplashes" alpha="1"><strum id="0"><anim name="s0a" anim="note splash purple 1" fps="24" x="0" y="0" /><anim name="s0b" anim="note splash purple 2" fps="24" x="0" y="0" /></strum><strum id="1"><anim name="s1a" anim="note splash blue 1" fps="24" x="0" y="0" /><anim name="s1b" anim="note splash blue 2" fps="24" x="0" y="0" /></strum><strum id="2"><anim name="s2a" anim="note splash green 1" fps="24" x="0" y="0" /><anim name="s2b" anim="note splash green 2" fps="24" x="0" y="0" /></strum><strum id="3"><anim name="s3a" anim="note splash red 1" fps="24" x="0" y="0" /><anim name="s3b" anim="note splash red 2" fps="24" x="0" y="0" /></strum></splashes>'
+				? '<splashes sprite="noteSplashes" alpha="1"><strum id="0"><anim name="s0a" anim="note splash purple 1" fps="24" x="30" y="0" /><anim name="s0b" anim="note splash purple 2" fps="24" x="30" y="0" /></strum><strum id="1"><anim name="s1a" anim="note splash blue 1" fps="24" x="30" y="0" /><anim name="s1b" anim="note splash blue 2" fps="24" x="30" y="0" /></strum><strum id="2"><anim name="s2a" anim="note splash green 1" fps="24" x="30" y="0" /><anim name="s2b" anim="note splash green 2" fps="24" x="30" y="0" /></strum><strum id="3"><anim name="s3a" anim="note splash red 1" fps="24" x="30" y="0" /><anim name="s3b" anim="note splash red 2" fps="24" x="30" y="0" /></strum></splashes>'
 				: Assets.getText(path);
 			xml = new Access(Xml.parse(__txt).firstElement());
 
