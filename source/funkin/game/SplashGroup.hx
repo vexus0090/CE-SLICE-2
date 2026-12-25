@@ -27,7 +27,10 @@ class SplashGroup extends FlxTypedGroup<Splash> {
 		super();
 
 		try {
-			xml = new Access(Xml.parse(Assets.getText(path)).firstElement());
+			var __txt:String = (path.indexOf("psych-default") >= 0 && !Assets.exists(path))
+				? '<splashes sprite="noteSplashes" alpha="1"><strum id="0"><anim name="s0" anim="note splash purple" fps="24" x="0" y="0" /></strum><strum id="1"><anim name="s1" anim="note splash blue" fps="24" x="0" y="0" /></strum><strum id="2"><anim name="s2" anim="note splash green" fps="24" x="0" y="0" /></strum><strum id="3"><anim name="s3" anim="note splash red" fps="24" x="0" y="0" /></strum></splashes>'
+				: Assets.getText(path);
+			xml = new Access(Xml.parse(__txt).firstElement());
 
 			if (!xml.has.sprite) throw "The <splash> element requires a sprite attribute.";
 			var splash = createSplash(xml.att.sprite);

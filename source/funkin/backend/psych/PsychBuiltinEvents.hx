@@ -18,6 +18,23 @@ class PsychBuiltinEvents extends Script {
 	var dbgTick:Int = 0;
 	var dbgLogs:Int = 0;
 	var dodgeLogs:Int = 0;
+	var modSplash:String = null;
+	var typeTex:Map<String, String> = [];
+
+	/** Respaldo: textura que el .lua del tipo de nota asigna (setPropertyFromGroup(...,'texture','X')). */
+	function typeTexture(t:String):String {
+		if (typeTex.exists(t)) return typeTex.get(t);
+		var r:String = null;
+		try {
+			var f = Paths.file('custom_notetypes/$t.lua');
+			if (sys.FileSystem.exists(f)) {
+				var re = ~/^[^-\n]*['"]texture['"]\s*,\s*['"]([^'"]+)['"]/m;
+				if (re.match(sys.io.File.getContent(f))) r = re.matched(1);
+			}
+		} catch (e) {}
+		typeTex.set(t, r);
+		return r;
+	}
 
 	/** los .lua cambian las notas en onCreatePost, cuando Codename ya las creo: se aplican a las existentes */
 	function applyNoteOverrides(why:String) {
@@ -66,8 +83,14 @@ class PsychBuiltinEvents extends Script {
 			var ev:Dynamic = p[0];
 			var skin = PsychProps.songSkin();
 			if (skin != null && ev.noteSprite == "game/notes/default") ev.noteSprite = skin;
+			if (modSplash == null) modSplash = (Paths.getFrames("noteSplashes") != null) ? "psych-default" : "";
+			if (modSplash != "" && ev.note.splash == "default") ev.note.splash = modSplash;
 			var ov:Dynamic = PsychProps.overridesOf(ev.note, ev.strumLineID);
 			if (ov == null && ev.noteType != null && ev.noteType != "") ov = PsychProps.typeOv.get(ev.noteType);
+			if ((ov == null || ov.texture == null) && ev.noteType != null && ev.noteType != "") {
+				var ts = typeTexture(ev.noteType);
+				if (ts != null) { if (ov == null) ov = {}; ov = Reflect.copy(ov); ov.texture = ts; }
+			}
 			if (ov != null) {
 				var nt:funkin.game.Note = ev.note;
 				if (ov.texture != null && Std.string(ov.texture) != "") ev.noteSprite = PsychProps.resolveSkin(Std.string(ov.texture));
