@@ -104,6 +104,7 @@ class PsychBuiltinEvents extends Script {
 				if (ov.ignoreNote != null) nt.avoid = ov.ignoreNote == true || ov.ignoreNote == "true";
 				if (ov.noAnimation == true) nt.extra.set("psych_noAnim", true);
 				if (ov.visible == false) nt.visible = false;
+				nt.extra.set("psych_ov", ov);
 			}
 			if (ev.noteType == "Dodge Note" && dodgeLogs++ < 4) {
 				var rs = ov != null && ov.texture != null ? PsychProps.resolveSkin(Std.string(ov.texture)) : "";
@@ -112,12 +113,25 @@ class PsychBuiltinEvents extends Script {
 			PsychProps.spawned.push(ev.note);
 			return null;
 		}
+		if (func == "onPlayerMiss" && p != null && p[0] != null) {
+			var me:Dynamic = p[0];
+			var mn:funkin.game.Note = me.note;
+			if (mn != null) {
+				var ms:funkin.game.Note = (mn.isSustainNote && mn.sustainParent != null) ? mn.sustainParent : mn;
+				var mov:Dynamic = ms.extra.get("psych_ov");
+				if (mov != null && mov.missHealth != null) { var mh = Std.parseFloat(Std.string(mov.missHealth)); if (!Math.isNaN(mh)) me.healthGain = -Math.abs(mh); }
+			}
+			return null;
+		}
 		if ((func == "onPlayerHit" || func == "onDadHit") && p != null && p[0] != null) {
 			var hit:Dynamic = p[0];
 			var hn:funkin.game.Note = hit.note;
 			if (hn != null) {
 				var src:funkin.game.Note = (hn.isSustainNote && hn.sustainParent != null) ? hn.sustainParent : hn;
 				if (hn.extra.get("psych_noAnim") == true || src.extra.get("psych_noAnim") == true) hit.animCancelled = true;
+				var sov:Dynamic = src.extra.get("psych_ov");
+				if (sov != null && sov.hitHealth != null) { var hh = Std.parseFloat(Std.string(sov.hitHealth)); if (!Math.isNaN(hh)) hit.healthGain = hh; }
+				if (sov != null && sov.hitCausesMiss == true) { hit.healthGain = 0; hit.countAsCombo = false; }
 				// nota "GF Sing": canta la novia en vez del personaje de la strumline
 				if (src.noteType == "GF Sing") {
 					for (sl in PlayState.instance.strumLines.members)
@@ -153,7 +167,18 @@ class PsychBuiltinEvents extends Script {
 			var all:Array<Dynamic> = PsychProps.group("notes");
 			for (n in list) {
 				// el updateHitbox del ctor corre antes de elegir el cuadro (el primero del atlas puede medir distinto): se rehace con el cuadro real
-				if (!n.isSustainNote && n.animation.curAnim != null) n.updateHitbox();
+				var nov:Dynamic = n.extra.get("psych_ov");
+				if (!n.isSustainNote && n.animation.curAnim != null && n.extra.get("psych_adj") != true) {
+					n.extra.set("psych_adj", true);
+					if (nov != null && (Reflect.hasField(nov, "scale.x") || Reflect.hasField(nov, "scale.y"))) {
+						var nsx = Reflect.hasField(nov, "scale.x") ? Std.parseFloat(Std.string(Reflect.field(nov, "scale.x"))) : n.scale.x;
+						var nsy = Reflect.hasField(nov, "scale.y") ? Std.parseFloat(Std.string(Reflect.field(nov, "scale.y"))) : n.scale.y;
+						n.scale.set(nsx, nsy);
+					}
+					n.updateHitbox();
+					if (nov != null && Reflect.hasField(nov, "offsetX")) n.offset.x -= Std.parseFloat(Std.string(nov.offsetX));
+					if (nov != null && Reflect.hasField(nov, "offsetY")) n.offset.y -= Std.parseFloat(Std.string(nov.offsetY));
+				} else if (!n.isSustainNote && n.animation.curAnim != null && nov == null) n.updateHitbox();
 				var id = all.indexOf(n);
 				if (id < 0) continue;
 				PsychLuaScript.callAll("onSpawnNote", [id, n.strumID, n.noteType == null ? "" : n.noteType, n.isSustainNote]);

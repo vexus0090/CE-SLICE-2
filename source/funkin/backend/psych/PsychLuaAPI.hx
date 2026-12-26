@@ -130,11 +130,13 @@ class PsychLuaAPI {
 		add("getPropertyFromGroup", function(g:String, i:Int, f:String):Dynamic {
 			var o:Dynamic = PsychProps.group(g)[i];
 			if (o == null) return null;
+			if (o is PsychProps.VNote) return (o : PsychProps.VNote).get(f);
 			for (part in f.split(".")) o = (o is funkin.game.Note) ? PsychProps.noteProp(o, part) : ((o is PsychProps.VNote) ? o.get(part) : Reflect.getProperty(o, part));
 			return o;
 		});
 		add("setPropertyFromGroup", function(g:String, i:Int, f:String, v:Dynamic) {
 			var o:Dynamic = PsychProps.group(g)[i];
+			if (o is PsychProps.VNote) { (o : PsychProps.VNote).set(f, v); return; }
 			var parts = f.split(".");
 			var last = parts.pop();
 			for (part in parts) if (o != null) o = Reflect.getProperty(o, part);
@@ -301,6 +303,10 @@ class PsychLuaAPI {
 		});
 		add("addLuaText", function(tag:String) { if (texts.exists(tag)) game().add(texts.get(tag)); });
 		add("setTextString", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).text = v; });
+		add("getTextString", function(tag:String):String return texts.exists(tag) ? texts.get(tag).text : "");
+		add("getTextSize", function(tag:String):Int return texts.exists(tag) ? texts.get(tag).size : 0);
+		add("setTextItalic", function(tag:String, v:Bool) {});
+		add("callOnScripts", (f:String, ?a:Array<Dynamic>) -> PsychLuaScript.callAll(f, a));
 		add("setTextSize", function(tag:String, v:Int) { if (texts.exists(tag)) texts.get(tag).size = v; });
 		add("setTextFont", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).font = Paths.getPath('fonts/$v'); });
 		add("setTextColor", function(tag:String, v:String) { if (texts.exists(tag)) texts.get(tag).color = color(v); });

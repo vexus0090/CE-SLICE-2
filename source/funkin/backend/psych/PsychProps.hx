@@ -196,6 +196,14 @@ class PsychProps {
 			case "opponentStrums": cast game.strumLines.members[0].members;
 			case "playerStrums": cast game.strumLines.members[1].members;
 			case "strumLineNotes": (cast game.strumLines.members[0].members : Array<Dynamic>).concat(cast game.strumLines.members[1].members);
+			case "eventNotes":
+				var evs:Array<Dynamic> = [];
+				if (PlayState.SONG != null && PlayState.SONG.events != null)
+					for (e in PlayState.SONG.events) {
+						var ps:Array<Dynamic> = e.params == null ? [] : e.params;
+						evs.push({event: e.name, value1: ps.length > 0 ? Std.string(ps[0]) : "", value2: ps.length > 1 ? Std.string(ps[1]) : "", strumTime: e.time});
+					}
+				evs;
 			case "notes" | "unspawnNotes":
 				var all:Array<Dynamic> = [];
 				for (s in game.strumLines.members) s.notes.forEach((n:Note) -> all.push(n));
@@ -281,7 +289,7 @@ class PsychProps {
 			else return 0.0;
 		}
 		switch (parts[0]) {
-			case "notes" | "unspawnNotes" | "playerStrums" | "opponentStrums" | "strumLineNotes":
+			case "notes" | "unspawnNotes" | "playerStrums" | "opponentStrums" | "strumLineNotes" | "eventNotes":
 				if (parts.length == 2 && parts[1] == "length") {
 					var len = group(parts[0]).length;
 					return parts[0] == "unspawnNotes" ? Std.int(Math.max(len, totalNotes())) : len;
@@ -505,6 +513,11 @@ class VNote {
 			case "visible": true;
 			case "ignoreNote" | "noAnimation" | "hitCausesMiss" | "lowPriority": false;
 			case "texture" | "animSuffix": "";
+			case "offsetX" | "offsetY" | "copyAngle" : 0;
+			case "scale.x" | "scale.y": 0.7;
+			case "hitHealth": 0.023;
+			case "missHealth": 0.0475;
+			case "noteSplashTexture" | "noteSplashHue" | "noteSplashSat" | "noteSplashBrt": "";
 			default: null;
 		}
 	}
