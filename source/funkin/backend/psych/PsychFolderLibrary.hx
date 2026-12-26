@@ -104,7 +104,8 @@ class PsychFolderLibrary extends ModsFolderLibrary {
 					var ext = name.substr(name.lastIndexOf("."));
 					if (p.length == 2 || !mapped.exists('images/game/notes/default$ext'.toLowerCase()))
 						map('images/game/notes/default$ext', '${this.basePath}/$f');
-				} else if (p.length == 3 && p[0] == "images" && p[1] == "icons" && name.startsWith("icon-"))
+				} else if (p.length == 3 && p[0] == "images" && p[1] == "icons" && name.startsWith("icon-") && !lower.exists('images/icons/${name.substr(5)}'.toLowerCase()))
+					// (si el mod ya trae icons/pibby.png propio, no se pisa con icon-pibby.png: los .lua lo cargan como imagen suelta)
 					map('images/icons/${name.substr(5)}', '${this.basePath}/$f');
 			} catch (e) Logs.warn('[Psych] no se pudo convertir "$f": ${Std.string(e)}');
 		}
