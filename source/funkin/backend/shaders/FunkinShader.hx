@@ -284,6 +284,9 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 	{
 		// GLSL ES no permite valor inicial en uniforms ("uniform float x = 0.0;"): se quita para que el shader compile en Android
 		source = ~/(uniform\s+(?:lowp\s+|mediump\s+|highp\s+)?\w+\s+\w+(?:\[[^\]]*\])?)\s*=\s*[^;]+;/g.replace(source, "$1;");
+		// GLSL ES: sin extensiones de escritorio ni enteros donde va decimal ("const float G = 1;" no compila en Android)
+		source = ~/^[ \t]*#extension\s+GL_EXT_gpu_shader4[^\r\n]*/gm.replace(source, "");
+		source = ~/(\bfloat\s+\w+\s*=\s*)(-?\d+)(\s*[;,])/g.replace(source, "$1$2.0$3");
 		if (!isVertex) {
 			// registro de costo del shader (para saber cuales pesan en Android)
 			try {
@@ -297,7 +300,9 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 		if (!isVertex) source = ShaderLite.apply(source);
 		// shaders de glitch/blur que muestrean fuera de [0,1]: en Android devuelven negro (parpadeos oscuros); se fuerza repetir el borde como en PC
 		if (!isVertex && source.indexOf("#pragma header") >= 0
-			&& ((source.indexOf("randomRange") >= 0 && source.indexOf("insideRange") >= 0) || source.indexOf("blurWidth") >= 0)) {
+			&& ((source.indexOf("randomRange") >= 0 && source.indexOf("insideRange") >= 0) || source.indexOf("blurWidth") >= 0
+				|| source.indexOf("intensityChromatic") >= 0 || source.indexOf("NUM_SAMPLES") >= 0
+				|| source.indexOf("GLITCH_RECT_ITR") >= 0 || source.indexOf("nsamples") >= 0)) {
 			source = StringTools.replace(source, "#define texture flixel_texture2D", "#define texture __ct");
 			source = ~/\bflixel_texture2D\s*\(/g.replace(source, "__ct(");
 			source = ~/\btexture2D\s*\(/g.replace(source, "__ct(");
