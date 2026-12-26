@@ -104,6 +104,8 @@ class PsychLuaAPI {
 			});
 			h.set("setVar", (k:String, v:Dynamic) -> PsychProps.vars.set(k, v));
 			h.set("ShaderFilter", openfl.filters.ShaderFilter);
+			h.set("cameraSpeed", 1.0);
+			h.set("playbackRate", 1.0);
 			h.set("createGlobalCallback", function(n:String, f:Dynamic) {});
 			h.set("parentLua", {call: function(n:String, a:Array<Dynamic>):Dynamic return null});
 			script.hs = h;

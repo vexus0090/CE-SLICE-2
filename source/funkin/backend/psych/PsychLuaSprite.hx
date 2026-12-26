@@ -6,6 +6,7 @@ import flixel.text.FlxText;
 
 class PsychLuaSprite extends FlxSprite {
 	override function draw() {
+		if (!visible || alpha <= 0) return;
 		var d = PsychShift.offset();
 		if (d <= 0 || !PsychShift.hudCam(this)) return super.draw();
 		var ox = x, sx = scale.x;

@@ -39,6 +39,8 @@ class PsychScripts {
 		for (p in paths) {
 			var full = p.startsWith("assets/") ? p : Paths.file(p);
 			if (!openfl.utils.Assets.exists(full)) continue;
+			// reescribe a mano la matriz/zoom de las camaras (internos de Psych): aqui rompe el zoom del HUD
+			if (full.toLowerCase().indexOf("zcamerafix") >= 0) { Logs.warn("[Psych] omitido: " + full); continue; }
 			Logs.warn("[Psych] cargando lua: " + full);
 			PsychProps.active = true;
 			var s = new PsychLuaScript(full);

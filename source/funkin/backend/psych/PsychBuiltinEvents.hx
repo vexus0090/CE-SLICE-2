@@ -133,7 +133,7 @@ class PsychBuiltinEvents extends Script {
 		if (func == "postUpdate" && ++dbgTick % 240 == 0 && dbgLogs++ < 60) {
 			for (tg in ["IconPibby", "pibbylose"]) {
 				var o:Dynamic = PsychProps.objects.get(tg);
-				if (o != null) trace("[Psych][Dbg] " + tg + " vis=" + o.visible + " a=" + o.alpha + " x=" + o.x + " y=" + o.y + " sc=" + o.scale.x + " shader=" + (o.shader != null) + " health=" + PlayState.instance.health);
+				if (o != null) trace("[Psych][Dbg] " + tg + " cls=" + Type.getClassName(Type.getClass(o)) + " cam=" + (o.cameras != null && o.cameras.length > 0 ? Std.string(o.cameras[0].ID) + "/" + Type.getClassName(Type.getClass(o.cameras[0])) : "null") + " w=" + o.width + " fw=" + o.frameWidth + " vis=" + o.visible + " a=" + o.alpha + " x=" + o.x + " y=" + o.y + " sc=" + o.scale.x + " shader=" + (o.shader != null) + " health=" + PlayState.instance.health);
 			}
 			if (dbgLogs % 3 == 1) for (m in PlayState.instance.members) if (m != null && Std.isOfType(m, funkin.game.HealthIcon)) { var hi:Dynamic = m; trace("[Psych][Dbg] HealthIcon x=" + hi.x + " y=" + hi.y + " w=" + hi.width + " vis=" + hi.visible + " a=" + hi.alpha + " char=" + hi.curCharacter); }
 			var i1:Dynamic = PlayState.instance.iconP1;
@@ -152,6 +152,8 @@ class PsychBuiltinEvents extends Script {
 			PsychProps.spawned = [];
 			var all:Array<Dynamic> = PsychProps.group("notes");
 			for (n in list) {
+				// el updateHitbox del ctor corre antes de elegir el cuadro (el primero del atlas puede medir distinto): se rehace con el cuadro real
+				if (!n.isSustainNote && n.animation.curAnim != null) n.updateHitbox();
 				var id = all.indexOf(n);
 				if (id < 0) continue;
 				PsychLuaScript.callAll("onSpawnNote", [id, n.strumID, n.noteType == null ? "" : n.noteType, n.isSustainNote]);

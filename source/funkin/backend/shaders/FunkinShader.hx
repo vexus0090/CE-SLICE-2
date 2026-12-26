@@ -295,6 +295,12 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 			} catch (e) {}
 		}
 		if (!isVertex) source = ShaderLite.apply(source);
+		// shaders de glitch que muestrean fuera de [0,1]: en Android devuelven negro (parpadeos oscuros); se fuerza repetir el borde como en PC
+		if (!isVertex && source.indexOf("#pragma header") >= 0 && source.indexOf("randomRange") >= 0 && source.indexOf("insideRange") >= 0) {
+			source = StringTools.replace(source, "#define texture flixel_texture2D", "#define texture __ct");
+			source = ~/\bflixel_texture2D\s*\(/g.replace(source, "__ct(");
+			source = StringTools.replace(source, "#pragma header", "#pragma header\nvec4 __ct(sampler2D s, vec2 c) { return texture2D(s, clamp(c, 0.0, 1.0)); }");
+		}
 		source = funkinParent.shaderPrefix + '\n' + (isVertex ? funkinParent.vertexPrefix : funkinParent.fragmentPrefix) + '\n' + source;
 		var out = super.__appendPrefix(source, versionNumber, versionProfile, extensions, isVertex, precisionHint);
 		// GLSL ES: el fragment necesita precision por defecto antes de declarar openfl_FragColor (si no, en Android no compila)
