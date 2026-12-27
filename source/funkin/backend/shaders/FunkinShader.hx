@@ -286,6 +286,8 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 		source = ~/(uniform\s+(?:lowp\s+|mediump\s+|highp\s+)?\w+\s+\w+(?:\[[^\]]*\])?)\s*=\s*[^;]+;/g.replace(source, "$1;");
 		// GLSL ES: sin extensiones de escritorio ni enteros donde va decimal ("const float G = 1;" no compila en Android)
 		source = ~/^[ \t]*#extension\s+GL_EXT_gpu_shader4[^\r\n]*/gm.replace(source, "");
+		// texture(s, uv, bias) con 3 argumentos no existe con flixel_texture2D: se quita el bias
+		source = ~/\btexture\(\s*(\w+)\s*,\s*([^,()]+?)\s*,\s*-?[\d.]+\s*\)/g.replace(source, "texture($1, $2)");
 		source = ~/(\bfloat\s+\w+\s*=\s*)(-?\d+)(\s*[;,])/g.replace(source, "$1$2.0$3");
 		if (!isVertex) {
 			// registro de costo del shader (para saber cuales pesan en Android)

@@ -122,6 +122,7 @@ class PsychLuaScript extends Script {
 	function refresh() {
 		setVar("curBeat", Conductor.curBeat);
 		setVar("curStep", Conductor.curStep);
+		try setVar("curSection", Conductor.curMeasure) catch (e) {}
 		setVar("crochet", Conductor.crochet);
 		setVar("stepCrochet", Conductor.stepCrochet);
 		setVar("curBpm", Conductor.bpm);
@@ -282,6 +283,7 @@ class PsychLuaScript extends Script {
 	}
 
 	public override function destroy() {
+		PsychDiag.save();
 		super.destroy();
 		all.remove(this);
 		if (lua != null) Lua.close(lua);

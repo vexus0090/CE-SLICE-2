@@ -22,6 +22,7 @@ class PsychLuaAPI {
 	static var tweens:Map<String, FlxTween> = [];
 	static var timers:Map<String, FlxTimer> = [];
 	static var texts:Map<String, FlxText> = [];
+	static var saves:Map<String, Map<String, Dynamic>> = [];
 
 	public static function clear() {
 		tweens = [];
@@ -104,6 +105,7 @@ class PsychLuaAPI {
 			});
 			h.set("setVar", (k:String, v:Dynamic) -> PsychProps.vars.set(k, v));
 			h.set("ShaderFilter", openfl.filters.ShaderFilter);
+			try { h.set("iconP1", PsychProps.game.iconP1); h.set("iconP2", PsychProps.game.iconP2); } catch (e) {}
 			h.set("cameraSpeed", 1.0);
 			h.set("playbackRate", 1.0);
 			h.set("createGlobalCallback", function(n:String, f:Dynamic) {});
@@ -381,6 +383,12 @@ class PsychLuaAPI {
 
 		// varios
 		add("getRandomInt", (a:Int, b:Int) -> FlxG.random.int(a, b));
+		add("setTimeBarColors", (a:Dynamic, b:Dynamic) -> {});
+		add("rgbToHex", function(c:Dynamic):String {
+			var a:Array<Dynamic> = cast c;
+			if (a == null || a.length < 3) return "FFFFFF";
+			return StringTools.hex(Std.int(a[0]), 2) + StringTools.hex(Std.int(a[1]), 2) + StringTools.hex(Std.int(a[2]), 2);
+		});
 		add("getRandomFloat", (a:Float, b:Float) -> FlxG.random.float(a, b));
 		add("getRandomBool", (?c:Float) -> FlxG.random.bool(c == null ? 50 : c));
 		var sounds:Map<String, flixel.sound.FlxSound> = new Map();
@@ -395,6 +403,158 @@ class PsychLuaAPI {
 		add("luaSpriteExists", (tag:String) -> PsychProps.objects.exists(tag));
 		add("luaTextExists", (tag:String) -> PsychProps.objects.exists(tag));
 		add("luaSoundExists", (tag:String) -> sounds.exists(tag));
+		// ---- funciones de Psych 1.0.4 que faltaban (agregadas comparando con FunkinLua.hx) ----
+		var snd:String->Dynamic = function(tag:String):Dynamic {
+			if (tag == null || tag == "") return FlxG.sound.music;
+			return sounds.get(tag);
+		};
+		add("getSoundVolume", function(t:String):Float { var s:Dynamic = snd(t); return s == null ? 0 : s.volume; });
+		add("setSoundVolume", function(t:String, v:Float) { var s:Dynamic = snd(t); if (s != null) s.volume = v; });
+		add("getSoundTime", function(t:String):Float { var s:Dynamic = snd(t); return s == null ? 0 : s.time; });
+		add("setSoundTime", function(t:String, v:Float) { var s:Dynamic = snd(t); if (s != null) s.time = v; });
+		add("getSoundPitch", function(t:String):Float { var s:Dynamic = snd(t); return s == null ? 1 : s.pitch; });
+		add("setSoundPitch", function(t:String, v:Float, ?s2:Bool) { var s:Dynamic = snd(t); if (s != null) s.pitch = v; });
+		add("pauseSound", function(t:String) { var s:Dynamic = snd(t); if (s != null) s.pause(); });
+		add("resumeSound", function(t:String) { var s:Dynamic = snd(t); if (s != null) s.resume(); });
+		add("soundFadeCancel", function(t:String) { var s:Dynamic = snd(t); if (s != null && s.fadeTween != null) s.fadeTween.cancel(); });
+		add("playMusic", function(n:String, ?v:Float, ?loop:Bool) { FlxG.sound.playMusic(Paths.music(n), v == null ? 1 : v, loop != false); });
+		add("precacheMusic", function(n:String) {});
+		add("musicFadeIn", function(d:Float, ?f:Float, ?to:Float) { if (FlxG.sound.music != null) FlxG.sound.music.fadeIn(d, f == null ? 0 : f, to == null ? 1 : to); });
+		add("musicFadeOut", function(d:Float, ?to:Float) { if (FlxG.sound.music != null) FlxG.sound.music.fadeOut(d, to == null ? 0 : to); });
+		// camaras
+		add("getCameraScrollX", () -> FlxG.camera.scroll.x);
+		add("getCameraScrollY", () -> FlxG.camera.scroll.y);
+		add("getCameraFollowX", () -> FlxG.camera.scroll.x + FlxG.camera.width / 2);
+		add("getCameraFollowY", () -> FlxG.camera.scroll.y + FlxG.camera.height / 2);
+		add("setCameraScroll", (x:Float, y:Float) -> FlxG.camera.scroll.set(x, y));
+		add("addCameraScroll", function(?x:Float, ?y:Float) { FlxG.camera.scroll.x += x == null ? 0 : x; FlxG.camera.scroll.y += y == null ? 0 : y; });
+		add("setCameraFollowPoint", function(?x:Float, ?y:Float) { FlxG.camera.scroll.set((x == null ? 0 : x) - FlxG.camera.width / 2, (y == null ? 0 : y) - FlxG.camera.height / 2); });
+		add("addCameraFollowPoint", function(?x:Float, ?y:Float) { FlxG.camera.scroll.x += x == null ? 0 : x; FlxG.camera.scroll.y += y == null ? 0 : y; });
+		add("cameraFade", (c:String, col:String, d:Float, ?force:Bool) -> PsychProps.camera(c).fade(color(col), d, false, null, force == true));
+		// puntuacion / vida
+		var setG = function(f:String, v:Dynamic) { try Reflect.setProperty(game(), f, v) catch (e) {} };
+		var getG = function(f:String):Float { try { var r:Dynamic = Reflect.getProperty(game(), f); return r == null ? 0 : r; } catch (e) { return 0; } };
+		add("setScore", (v:Int) -> setG("songScore", v));
+		add("addScore", function(?v:Int) { setG("songScore", Std.int(getG("songScore")) + (v == null ? 0 : v)); });
+		add("setMisses", (v:Int) -> setG("misses", v));
+		add("addMisses", function(?v:Int) { setG("misses", Std.int(getG("misses")) + (v == null ? 0 : v)); });
+		add("setHits", (v:Int) -> setG("songHits", v));
+		add("addHits", function(?v:Int) { setG("songHits", Std.int(getG("songHits")) + (v == null ? 0 : v)); });
+		add("setHealth", (v:Float) -> { game().health = v; });
+		add("setRatingName", (v:String) -> PsychProps.vars.set("ratingName", v));
+		add("setRatingPercent", (v:Float) -> PsychProps.vars.set("ratingPercent", v));
+		add("setRatingFC", (v:String) -> PsychProps.vars.set("ratingFC", v));
+		add("updateScoreText", () -> {});
+		add("setHealthBarColors", function(l:String, ?r:String) {
+			try {
+				var hb:Dynamic = PsychProps.object("healthBar");
+				if (hb != null) hb.createFilledBar(color(r == null ? "FF0000" : r), color(l));
+			} catch (e) {}
+		});
+		// texto
+		add("getTextFont", (t:String) -> "");
+		add("getTextWidth", function(t:String):Float return texts.exists(t) ? texts.get(t).fieldWidth : 0);
+		add("setTextWidth", function(t:String, v:Float) { if (texts.exists(t)) texts.get(t).fieldWidth = v; });
+		add("setTextHeight", function(t:String, v:Float) {});
+		add("setTextAutoSize", function(t:String, v:Bool) {});
+		add("getTextFromFile", function(p:String, ?ignore:Bool):String { try return openfl.utils.Assets.getText(Paths.getPath(p)) catch (e) { return ""; } });
+		add("removeLuaText", function(t:String, ?destroy:Bool) {
+			if (texts.exists(t)) { var x = texts.get(t); game().remove(x, true); if (destroy != false) x.destroy(); texts.remove(t); PsychProps.objects.remove(t); }
+		});
+		// shaders
+		add("getShaderBool", function(t:String, n:String):Dynamic { var sh = shaderOf(t); return sh == null ? null : sh.hget(n); });
+		add("getShaderInt", function(t:String, n:String):Dynamic { var sh = shaderOf(t); return sh == null ? null : sh.hget(n); });
+		add("getShaderBoolArray", function(t:String, n:String):Dynamic { var sh = shaderOf(t); return sh == null ? null : sh.hget(n); });
+		add("getShaderFloatArray", function(t:String, n:String):Dynamic { var sh = shaderOf(t); return sh == null ? null : sh.hget(n); });
+		add("getShaderIntArray", function(t:String, n:String):Dynamic { var sh = shaderOf(t); return sh == null ? null : sh.hget(n); });
+		add("setShaderBool", (t:String, n:String, v:Bool) -> uniform(t, n, v));
+		add("setShaderBoolArray", (t:String, n:String, v:Dynamic) -> uniform(t, n, v));
+		add("setShaderIntArray", (t:String, n:String, v:Dynamic) -> uniform(t, n, v));
+		add("setShaderSampler2D", (t:String, n:String, v:String) -> {});
+		// objetos / personajes
+		add("getPropertyLuaSprite", (t:String, p:String) -> PsychProps.get(t + "." + p));
+		add("scaleLuaSprite", function(t:String, x:Float, y:Float) { var s:FlxSprite = obj(t); if (s != null) { s.scale.set(x, y); s.updateHitbox(); } });
+		add("setLuaSpriteCamera", function(t:String, c:String) { var s:FlxSprite = obj(t); if (s != null) s.cameras = [PsychProps.camera(c)]; });
+		add("luaSpriteMakeGraphic", function(t:String, w:Int, h:Int, c:String) { var s:FlxSprite = obj(t); if (s != null) s.makeGraphic(w, h, color(c)); });
+		add("objectsOverlap", function(a:String, b:String):Bool { var x:FlxSprite = obj(a); var y:FlxSprite = obj(b); return x != null && y != null && FlxG.overlap(x, y); });
+		add("getColorFromName", (n:String) -> { var c = FlxColor.fromString(n); return c == null ? 0xFFFFFFFF : c.to24Bit() | 0xFF000000; });
+		add("getColorFromString", (n:String) -> { var c = FlxColor.fromString(n); return c == null ? 0xFFFFFFFF : c.to24Bit() | 0xFF000000; });
+		var charOf = function(t:String):Dynamic {
+			return switch (t.toLowerCase()) { case "dad" | "opponent": PsychProps.object("dad"); case "gf" | "girlfriend": PsychProps.object("gf"); default: PsychProps.object("boyfriend"); }
+		};
+		add("getCharacterX", function(t:String):Float { var c:Dynamic = charOf(t); return c == null ? 0 : c.x; });
+		add("getCharacterY", function(t:String):Float { var c:Dynamic = charOf(t); return c == null ? 0 : c.y; });
+		add("setCharacterX", function(t:String, v:Float) { var c:Dynamic = charOf(t); if (c != null) c.x = v; });
+		add("setCharacterY", function(t:String, v:Float) { var c:Dynamic = charOf(t); if (c != null) c.y = v; });
+		add("characterDance", function(t:String) { var c:Dynamic = charOf(t); if (c != null) try c.dance() catch (e) {} });
+		add("getScreenPositionX", function(v:String, ?cam:String):Float { var o:Dynamic = obj(v); if (o == null) return 0; var p = o.getScreenPosition(); var r = p.x; p.put(); return r; });
+		add("getScreenPositionY", function(v:String, ?cam:String):Float { var o:Dynamic = obj(v); if (o == null) return 0; var p = o.getScreenPosition(); var r = p.y; p.put(); return r; });
+		// guardado en memoria (no se escribe a disco)
+		add("initSaveData", function(n:String, ?folder:String) { if (!saves.exists(n)) saves.set(n, new Map()); });
+		add("flushSaveData", function(n:String) {});
+		add("eraseSaveData", function(n:String) { saves.remove(n); });
+		add("getDataFromSave", function(n:String, f:String, ?def:Dynamic):Dynamic { var m = saves.get(n); return (m != null && m.exists(f)) ? m.get(f) : def; });
+		add("setDataFromSave", function(n:String, f:String, v:Dynamic) { var m = saves.get(n); if (m == null) { m = new Map(); saves.set(n, m); } m.set(f, v); });
+		// varios sin efecto en movil
+		add("getModSetting", function(n:String, ?folder:String):Dynamic return null);
+		add("deleteFile", function(p:String, ?b:Bool):Bool return false);
+		add("saveFile", function(p:String, c:String, ?b:Bool):Bool return false);
+		add("directoryFileList", function(f:String):Array<String> return []);
+		add("getRunningScripts", function():Array<String> return []);
+		add("isRunning", function(p:String):Bool return false);
+		add("exitSong", function(?skip:Bool) {});
+		add("anyGamepadJustPressed", (n:String) -> false);
+		add("anyGamepadPressed", (n:String) -> false);
+		add("anyGamepadReleased", (n:String) -> false);
+		add("gamepadJustPressed", (i:Int, n:String) -> false);
+		add("gamepadPressed", (i:Int, n:String) -> false);
+		add("gamepadReleased", (i:Int, n:String) -> false);
+		add("gamepadAnalogX", (i:Int, ?l:Bool) -> 0.0);
+		add("gamepadAnalogY", (i:Int, ?l:Bool) -> 0.0);
+		// ---- extras de Psych 0.6.3 / 0.7.3 ----
+		add("addAnimation", function(tag:String, anim:String, frames:Dynamic, ?fps:Float, ?loop:Bool) {
+			var s:FlxSprite = obj(tag);
+			if (s == null || s.frames == null) return;
+			var idx:Array<Int> = [];
+			if (frames is String) { for (x in (frames : String).split(",")) { var n = Std.parseInt(StringTools.trim(x)); if (n != null) idx.push(n); } }
+			else if (frames is Array) idx = [for (x in (frames : Array<Dynamic>)) Std.int(x)];
+			s.animation.add(anim, idx, fps == null ? 24 : fps, loop != false);
+		});
+		add("addAnimationByIndicesLoop", function(tag:String, anim:String, prefix:String, indices:Dynamic, ?fps:Float) {
+			var s:FlxSprite = obj(tag);
+			if (s == null || s.frames == null) return;
+			var idx:Array<Int> = [];
+			if (indices is String) { for (x in (indices : String).split(",")) { var n = Std.parseInt(StringTools.trim(x)); if (n != null) idx.push(n); } }
+			else if (indices is Array) idx = [for (x in (indices : Array<Dynamic>)) Std.int(x)];
+			s.animation.addByIndices(anim, prefix, idx, "", fps == null ? 24 : fps, true);
+		});
+		add("getScore", () -> getG("songScore"));
+		add("getMisses", () -> getG("misses"));
+		add("getHits", () -> getG("songHits"));
+		add("getPropertyAdvanced", (p:String) -> PsychProps.get(p));
+		add("setPropertyAdvanced", (p:String, v:Dynamic) -> PsychProps.set(p, v));
+		add("updateHitboxFromGroup", function(g:String, i:Int) { var o:Dynamic = PsychProps.group(g)[i]; if (o != null && !(o is PsychProps.VNote)) try o.updateHitbox() catch (e) {} });
+		add("removeFromGroup", function(g:String, i:Int, ?destroy:Bool) {});
+		add("changePresence", function(?a:Dynamic, ?b:Dynamic, ?c:Dynamic, ?d:Dynamic, ?e:Dynamic) {});
+		add("vibration", function(?d:Dynamic, ?e:Dynamic) {});
+		add("loadSong", function(?n:String, ?d:Int) {});
+		add("restartSong", function(?skip:Bool) {});
+		add("startDialogue", function(?a:String, ?b:String):Bool return false);
+		add("openCustomSubstate", function(?n:String, ?p:Bool) {});
+		add("closeCustomSubstate", function():Bool return false);
+		add("insertToCustomSubstate", function(?t:String, ?p:Int):Bool return false);
+		add("getGlobals", function(?s:String):Dynamic return null);
+		add("getGlobalFromScript", function(?s:String, ?v:String):Dynamic return null);
+		add("setGlobalFromScript", function(?s:String, ?v:String, ?x:Dynamic) {});
+		add("getPixelColor", function(?o:String, ?x:Int, ?y:Int):Int {
+			try { var s:FlxSprite = obj(o); if (s != null && s.pixels != null) return s.pixels.getPixel32(x, y); } catch (e) {}
+			return 0;
+		});
+		add("startTween", function(tag:String, o:String, values:Dynamic, dur:Float, ?opts:Dynamic) {
+			var e:String = null;
+			try { if (opts != null && opts.ease != null) e = opts.ease; } catch (er) {}
+			tween(tag, obj(o), values, dur, e);
+		});
 		add("getMidpointX", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getMidpoint(); var r = m.x; m.put(); if (Std.isOfType(o, funkin.game.Character)) { var ch = cast(o, funkin.game.Character); r += ch.globalOffset.x; if (ch.__psy && ch.defaultScale != 1) r += ch.width * (ch.defaultScale - 1) / 2; } return r; });
 		add("getMidpointY", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getMidpoint(); var r = m.y; m.put(); if (Std.isOfType(o, funkin.game.Character)) { var ch = cast(o, funkin.game.Character); r += ch.globalOffset.y; if (ch.__psy && ch.defaultScale != 1) r += ch.height * (ch.defaultScale - 1) / 2; } return r; });
 		add("getGraphicMidpointX", function(tag:String):Float { var o:Dynamic = PsychProps.object(tag); if (o == null) return 0; var m = o.getGraphicMidpoint(); var r = m.x; m.put(); return r; });

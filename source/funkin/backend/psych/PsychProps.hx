@@ -223,6 +223,9 @@ class PsychProps {
 			case "dad": g.strumLines.members[0].characters[0];
 			case "boyfriend": g.strumLines.members[1].characters[0];
 			case "gf": g.strumLines.members[2] != null ? g.strumLines.members[2].characters[0] : null;
+			case "dadGroup": g.strumLines.members[0].characters[0];
+			case "boyfriendGroup": g.strumLines.members[1].characters[0];
+			case "gfGroup": g.strumLines.members[2] != null ? g.strumLines.members[2].characters[0] : null;
 			case "camOther": camOther;
 			case "camGame": FlxG.camera;
 			case "camFollowPos": FlxG.camera.scroll;
@@ -300,6 +303,7 @@ class PsychProps {
 			return ic == null ? null : ic.x - PsychShift.offset();
 		}
 		var o:Dynamic = object(parts[0].split("[")[0]);
+		if (o == null && parts.length == 2 && (parts[1] == "x" || parts[1] == "y")) return 0.0;
 		if (parts[0].indexOf("[") >= 0) o = o == null ? null : o[Std.parseInt(parts[0].split("[")[1])];
 		for (i in 1...parts.length) o = step(o, parts[i]);
 		return o;
