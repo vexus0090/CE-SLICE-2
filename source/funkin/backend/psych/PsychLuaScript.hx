@@ -109,7 +109,25 @@ class PsychLuaScript extends Script {
 				probeVM();
 			}
 			Logs.warn("[Psych] 8d loadstring");
-			if (LuaL.loadstring(lua, src) != 0) luaError("compilar");
+			var loadRes = LuaL.loadstring(lua, src);
+			if (loadRes != 0 && Std.string(Lua.tostring(lua, -1)).indexOf("nesting of [[") >= 0) {
+				// Lua 5.1 no permite "[[" dentro de un comentario largo "--[[ ... ]]" (LuaJIT si): se separa para que compile
+				Lua.pop(lua, 1);
+				var out = new StringBuf();
+				var pos = 0;
+				while (true) {
+					var a = src.indexOf("--[[", pos);
+					if (a < 0) { out.add(src.substr(pos)); break; }
+					var e = src.indexOf("]]", a + 4);
+					if (e < 0) { out.add(src.substr(pos)); break; }
+					out.add(src.substr(pos, a + 4 - pos));
+					out.add(StringTools.replace(src.substr(a + 4, e - a - 4), "[[", "[ ["));
+					pos = e;
+				}
+				src = out.toString();
+				loadRes = LuaL.loadstring(lua, src);
+			}
+			if (loadRes != 0) luaError("compilar");
 			else {
 				Logs.warn("[Psych] 8e pcall");
 				if (Lua.pcall(lua, 0, 0, 0) != 0) luaError("ejecutar");

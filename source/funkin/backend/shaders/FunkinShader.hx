@@ -279,6 +279,32 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 		return null;
 	}
 
+	static function __dropBias(src:String):String {
+		var out = new StringBuf();
+		var pos = 0;
+		var re = ~/\b(texture|texture2D|flixel_texture2D)\s*\(/;
+		while (re.matchSub(src, pos)) {
+			var mp = re.matchedPos();
+			var start = mp.pos + mp.len; // justo despues del "("
+			var depth = 1, j = start, commas = [];
+			while (j < src.length && depth > 0) {
+				var c = src.charCodeAt(j);
+				if (c == 40) depth++;
+				else if (c == 41) depth--;
+				else if (c == 44 && depth == 1) commas.push(j);
+				j++;
+			}
+			out.add(src.substr(pos, mp.pos + mp.len - pos));
+			if (depth == 0 && commas.length == 2) {
+				out.add(src.substr(start, commas[1] - start));
+				out.add(")");
+				pos = j;
+			} else pos = start;
+		}
+		out.add(src.substr(pos));
+		return out.toString();
+	}
+
 	override function __appendPrefix(source:String, versionNumber:Int, versionProfile:String, extensions:Map<String, String>, isVertex:Bool,
 			precisionHint:Null<ShaderPrecision>):String
 	{
@@ -286,8 +312,8 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 		source = ~/(uniform\s+(?:lowp\s+|mediump\s+|highp\s+)?\w+\s+\w+(?:\[[^\]]*\])?)\s*=\s*[^;]+;/g.replace(source, "$1;");
 		// GLSL ES: sin extensiones de escritorio ni enteros donde va decimal ("const float G = 1;" no compila en Android)
 		source = ~/^[ \t]*#extension\s+GL_EXT_gpu_shader4[^\r\n]*/gm.replace(source, "");
-		// texture(s, uv, bias) con 3 argumentos no existe con flixel_texture2D: se quita el bias
-		source = ~/\btexture\(\s*(\w+)\s*,\s*([^,()]+?)\s*,\s*-?[\d.]+\s*\)/g.replace(source, "texture($1, $2)");
+		// texture(s, uv, bias) con 3 argumentos no existe con flixel_texture2D: se quita el bias (lee los parentesis uno por uno)
+		source = __dropBias(source);
 		source = ~/(\bfloat\s+\w+\s*=\s*)(-?\d+)(\s*[;,])/g.replace(source, "$1$2.0$3");
 		if (!isVertex) {
 			// registro de costo del shader (para saber cuales pesan en Android)

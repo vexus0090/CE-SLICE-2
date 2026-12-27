@@ -230,6 +230,7 @@ class PsychProps {
 			case "camGame": FlxG.camera;
 			case "camFollowPos": FlxG.camera.scroll;
 			case "timeBar": null;
+			case "botplayTxt": { var t = objects.get("botplayTxt"); if (t == null) { t = new flixel.text.FlxText(0, 0, 0, ""); t.visible = false; objects.set("botplayTxt", t); } t; }
 			default: Reflect.getProperty(g, name);
 		}
 	}
@@ -250,6 +251,7 @@ class PsychProps {
 			var arr:Dynamic = step(o, part.substr(0, i));
 			return arr == null ? null : arr[Std.parseInt(part.substr(i + 1))];
 		}
+		if (o is flixel.FlxCamera && part == "alpha") { try return (o : flixel.FlxCamera).flashSprite.alpha catch (e) { return 1.0; } }
 		if (o is Note) return noteProp(o, part);
 		if (o is VNote) return (o : VNote).get(part);
 		if (o is funkin.game.Character) {
@@ -276,6 +278,7 @@ class PsychProps {
 			case "cameraSpeed": if (parts.length == 1) return vars.exists("cameraSpeed") ? vars.get("cameraSpeed") : 1;
 			case "isCameraOnForcedPos": if (parts.length == 1) return vars.get(parts[0]);
 			case "playbackRate": if (parts.length == 1) return 1;
+			case "songLength": if (parts.length == 1) return FlxG.sound.music != null ? FlxG.sound.music.length : 0;
 
 			case "healthGain" | "healthLoss": if (parts.length == 1) return vars.exists(parts[0]) ? vars.get(parts[0]) : 1;
 			case "grpNoteSplashes": if (parts.length == 2 && parts[1] == "length") return 0;
@@ -390,6 +393,7 @@ class PsychProps {
 	public static function setField(o:Dynamic, field:String, value:Dynamic) {
 		if (o == null) return;
 		if (o is VNote) { (o : VNote).set(field, value); return; }
+		if (o is flixel.FlxCamera && field == "alpha") { try (o : flixel.FlxCamera).flashSprite.alpha = value catch (e) {} return; }
 		if (game != null && o == game.camFollow) camTaken = true;
 		if (field == "color" && (value is String)) value = flixel.util.FlxColor.fromString(value);
 		if (o is Note) {
