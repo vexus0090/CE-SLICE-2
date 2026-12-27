@@ -45,6 +45,7 @@ class PsychConverters {
 
 		var anims:Array<Dynamic> = (d.animations is Array) ? d.animations : [];
 		for (a in anims) {
+			if (a.anim == null || Std.string(a.anim) == "") continue; // animaciones sin nombre (cumball.json) rompen la carga del personaje
 			// cne-flixel escala los offsets con el sprite; Psych no
 			var n = el("anim", [
 				["name", a.anim], ["anim", a.name], ["fps", num(a.fps, 24)], ["loop", a.loop == true],

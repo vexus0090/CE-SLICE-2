@@ -46,6 +46,32 @@ class PsychScripts {
 			var s = new PsychLuaScript(full);
 			game.scripts.add(s);
 		}
+		// scripts de HScript (.hx) de Psych: se cargan con el sistema de scripts de Codename y se traducen los nombres de las funciones
+		var hxNames:Map<String, String> = [
+			"onCreate" => "create", "onCreatePost" => "postCreate", "onUpdate" => "update", "onUpdatePost" => "postUpdate",
+			"onBeatHit" => "beatHit", "onStepHit" => "stepHit", "onSectionHit" => "measureHit", "onDestroy" => "destroy"
+		];
+		for (folder in ["scripts", 'data/$song'])
+			for (f in Paths.getFolderContent(folder, true)) {
+				if (!f.toLowerCase().endsWith(".hx")) continue;
+				var low = f.toLowerCase();
+				if (low.indexOf("fpscounter") >= 0) { Logs.warn("[Psych] omitido: " + f); continue; }
+				try {
+					var full = f.startsWith("assets/") ? f : Paths.file(f);
+					if (!openfl.utils.Assets.exists(full)) continue;
+					var code = openfl.utils.Assets.getText(full);
+					if (code == null) continue;
+					code = code.split("curSection").join("curMeasure");
+					var hs = funkin.backend.scripting.Script.fromString(code, full);
+					game.scripts.add(hs);
+					hs.load();
+					for (pn in hxNames.keys()) {
+						var fn:Dynamic = hs.get(pn);
+						if (fn != null) hs.set(hxNames.get(pn), fn);
+					}
+					Logs.warn("[Psych] cargando hx: " + full);
+				} catch (e) { Logs.warn("[Psych] error en hx " + f + ": " + e); }
+			}
 		Logs.warn("[Psych] attach: " + paths.length + " rutas");
 		game.scripts.add(new PsychBuiltinEvents());
 		PsychProps.warmShaders();

@@ -331,10 +331,18 @@ class FunkinShaderSourceAssembler extends FlxRuntimeShader.FlxShaderSourceAssemb
 			&& ((source.indexOf("randomRange") >= 0 && source.indexOf("insideRange") >= 0) || source.indexOf("blurWidth") >= 0
 				|| source.indexOf("intensityChromatic") >= 0 || source.indexOf("NUM_SAMPLES") >= 0
 				|| source.indexOf("GLITCH_RECT_ITR") >= 0 || source.indexOf("nsamples") >= 0)) {
-			source = StringTools.replace(source, "#define texture flixel_texture2D", "#define texture __ct");
-			source = ~/\bflixel_texture2D\s*\(/g.replace(source, "__ct(");
-			source = ~/\btexture2D\s*\(/g.replace(source, "__ct(");
-			source = StringTools.replace(source, "#pragma header", "#pragma header\nvec4 __ct(sampler2D s, vec2 c) { return texture2D(s, clamp(c, 0.0, 1.0)); }");
+			// el encabezado de Flixel ya esta dentro del texto: solo se tocan las lineas del shader, despues de la macro textureCam
+			var hm = source.indexOf("#define textureCam(");
+			var he = hm < 0 ? -1 : source.indexOf("\n", hm);
+			if (he >= 0) {
+				var head = source.substr(0, he + 1);
+				var body = source.substr(he + 1);
+				body = StringTools.replace(body, "#define texture flixel_texture2D", "#define texture __ct");
+				body = StringTools.replace(body, "#define textureRESERVED flixel_texture2D", "#define textureRESERVED __ct");
+				body = ~/\bflixel_texture2D\s*\(/g.replace(body, "__ct(");
+				body = ~/\btexture2D\s*\(/g.replace(body, "__ct(");
+				source = head + "vec4 __ct(sampler2D s, vec2 c) { return texture(s, clamp(c, 0.0, 1.0)); }\n" + body;
+			}
 		}
 		source = funkinParent.shaderPrefix + '\n' + (isVertex ? funkinParent.vertexPrefix : funkinParent.fragmentPrefix) + '\n' + source;
 		var out = super.__appendPrefix(source, versionNumber, versionProfile, extensions, isVertex, precisionHint);

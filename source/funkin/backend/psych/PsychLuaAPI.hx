@@ -105,7 +105,7 @@ class PsychLuaAPI {
 			});
 			h.set("setVar", (k:String, v:Dynamic) -> PsychProps.vars.set(k, v));
 			h.set("ShaderFilter", openfl.filters.ShaderFilter);
-			try { h.set("iconP1", PsychProps.game.iconP1); h.set("iconP2", PsychProps.game.iconP2); } catch (e) {}
+			try { h.set("iconP1", new PsychProps.PsychIconProxy(PsychProps.game.iconP1)); h.set("iconP2", new PsychProps.PsychIconProxy(PsychProps.game.iconP2)); h.set("camGame", FlxG.camera); h.set("camHUD", PsychProps.game.camHUD); h.set("camOther", PsychProps.camOther); } catch (e) {}
 			h.set("cameraSpeed", 1.0);
 			h.set("playbackRate", 1.0);
 			h.set("createGlobalCallback", function(n:String, f:Dynamic) {});

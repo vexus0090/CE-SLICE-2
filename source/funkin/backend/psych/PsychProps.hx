@@ -240,6 +240,7 @@ class PsychProps {
 			case "noteData": n.strumID;
 			case "ignoreNote": n.avoid;
 			case "noteType": n.noteType == null ? "" : n.noteType;
+			case "animSuffix": n.extra.exists("animSuffix") ? n.extra.get("animSuffix") : "";
 			default: n.extra.exists(field) ? n.extra.get(field) : Reflect.getProperty(n, field);
 		}
 	}
@@ -588,3 +589,18 @@ class PsychGame implements IHScriptCustomBehaviour {
 	}
 }
 #end
+
+
+/** Envuelve un HealthIcon para scripts de Haxe de Psych: changeIcon(nombre) -> setIcon(nombre) de Codename. */
+class PsychIconProxy implements IHScriptCustomBehaviour {
+	var ic:Dynamic;
+	public function new(i:Dynamic) ic = i;
+	public function hget(name:String):Dynamic {
+		if (name == "changeIcon") return function(n:String) { try ic.setIcon(n) catch (e) {} };
+		return Reflect.getProperty(ic, name);
+	}
+	public function hset(name:String, val:Dynamic):Dynamic {
+		Reflect.setProperty(ic, name, val);
+		return val;
+	}
+}
