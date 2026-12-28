@@ -40,7 +40,7 @@ class PsychScripts {
 			var full = p.startsWith("assets/") ? p : Paths.file(p);
 			if (!openfl.utils.Assets.exists(full)) continue;
 			// reescribe a mano la matriz/zoom de las camaras (internos de Psych): aqui rompe el zoom del HUD
-			if (full.toLowerCase().indexOf("zcamerafix") >= 0 || full.indexOf("Application Icon") >= 0 || full.toLowerCase().indexOf("childs-play/shadow.lua") >= 0) { Logs.warn("[Psych] omitido: " + full); continue; }
+			if (full.toLowerCase().indexOf("zcamerafix") >= 0 || full.indexOf("Application Icon") >= 0 || full.toLowerCase().indexOf("childs-play/shadow.lua") >= 0 || full.indexOf("opponentGlitchNote.lua") >= 0) { Logs.warn("[Psych] omitido: " + full); continue; }
 			Logs.warn("[Psych] cargando lua: " + full);
 			PsychProps.active = true;
 			var s = new PsychLuaScript(full);
@@ -62,8 +62,10 @@ class PsychScripts {
 					var code = openfl.utils.Assets.getText(full);
 					if (code == null) continue;
 					code = code.split("curSection").join("curMeasure");
+					code = ~/^\s*import\s+(backend|psychlua|states|objects|shaders|options)\.[^;]*;/gm.replace(code, "");
 					var hs = funkin.backend.scripting.Script.fromString(code, full);
 					game.scripts.add(hs);
+					hs.set("game", game);
 					hs.load();
 					for (pn in hxNames.keys()) {
 						var fn:Dynamic = hs.get(pn);

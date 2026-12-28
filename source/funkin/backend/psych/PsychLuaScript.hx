@@ -140,6 +140,7 @@ class PsychLuaScript extends Script {
 	function refresh() {
 		setVar("curBeat", Conductor.curBeat);
 		setVar("curStep", Conductor.curStep);
+		setVar("noteOffset", 0);
 		try setVar("curSection", Conductor.curMeasure) catch (e) {}
 		setVar("crochet", Conductor.crochet);
 		setVar("stepCrochet", Conductor.stepCrochet);

@@ -123,7 +123,13 @@ class PsychLuaAPI {
 		var game = () -> PsychProps.game;
 
 		// variables compartidas entre scripts (game.variables de Psych)
-		add("setVar", (k:String, v:Dynamic) -> { PsychProps.vars.set(k, v); return v; });
+		add("setVar", (k:String, v:Dynamic) -> {
+			// Lua recibe los objetos de Haxe como texto: setVar('x', getVar('x')) no debe cambiar la camara/objeto por un String
+			var old:Dynamic = PsychProps.vars.get(k);
+			if (old != null && (v is String) && !(old is String) && !(old is Float) && !(old is Bool)) return old;
+			PsychProps.vars.set(k, v);
+			return v;
+		});
 		add("getVar", (k:String) -> PsychProps.vars.get(k));
 
 		// propiedades
@@ -528,6 +534,8 @@ class PsychLuaAPI {
 			else if (indices is Array) idx = [for (x in (indices : Array<Dynamic>)) Std.int(x)];
 			s.animation.addByIndices(anim, prefix, idx, "", fps == null ? 24 : fps, true);
 		});
+		add("addHxvlcLibrary", function() {});
+		add("changeDiscordClientID", function(?id:String) {});
 		add("getScore", () -> getG("songScore"));
 		add("getMisses", () -> getG("misses"));
 		add("getHits", () -> getG("songHits"));
