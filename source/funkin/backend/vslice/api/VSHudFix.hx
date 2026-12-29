@@ -12,6 +12,37 @@ import funkin.game.PlayState;
 class VSHudFix {
 	static var done:PlayState = null;
 
+	/** lo que los scripts ponen en camHUD por debajo de los iconos (zIndex < 850 en V-Slice) */
+	static var under:Array<flixel.FlxBasic> = [];
+	static var underOwner:PlayState = null;
+
+	public static function addUnder(o:flixel.FlxBasic):Void {
+		if (underOwner != PlayState.instance) {
+			underOwner = PlayState.instance;
+			under = [];
+		}
+		under.push(o);
+	}
+
+	/** V-Slice ordena por zIndex: los iconos deben quedar encima de las barras de vida propias del mod. */
+	public static function raiseIcons():Void {
+		var ps = PlayState.instance;
+		if (ps == null || underOwner != ps) return;
+		for (icon in [ps.iconP1, ps.iconP2]) {
+			if (icon == null) continue;
+			var at = ps.members.indexOf(icon);
+			if (at < 0) continue;
+			var highest = -1;
+			for (o in under) {
+				var i = ps.members.indexOf(o);
+				if (i > highest) highest = i;
+			}
+			if (highest <= at) continue;
+			ps.remove(icon, true);
+			ps.insert(highest, icon); // `highest` bajo una posicion al quitar el icono
+		}
+	}
+
 	public static function apply():Void {
 		var ps:PlayState = PlayState.instance;
 		if (ps == null || done == ps) return;

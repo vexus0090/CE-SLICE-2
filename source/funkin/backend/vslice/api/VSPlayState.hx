@@ -74,7 +74,7 @@ class VSPlayState {
 	function get_isGamePaused():Bool return PlayState.instance.paused;
 	/** En Codename no hay forma simple de bloquear el teclado: se guarda el valor para que los scripts no fallen. */
 	public var disableKeys:Bool = false;
-	public function refresh():Void {}
+	public function refresh():Void VSHudFix.raiseIcons();
 	public function startCountdown():Void PlayState.instance.startCountdown();
 
 	public var health(get, set):Float;
@@ -109,6 +109,10 @@ class VSPlayState {
 	public var isMinimalMode:Bool = false;
 	public var isInCutscene:Bool = false;
 
+	/** V-Slice suaviza la vida para la barra; aqui se usa el valor directo. */
+	public var healthLerp(get, never):Float;
+	function get_healthLerp():Float return PlayState.instance.health;
+
 	public var currentCameraZoom(get, set):Float;
 	function get_currentCameraZoom():Float return PlayState.instance.defaultCamZoom;
 	function set_currentCameraZoom(v:Float):Float return PlayState.instance.defaultCamZoom = v;
@@ -120,7 +124,7 @@ class VSPlayState {
 		if (ps == null) return;
 		var target:Float = zoom == null ? 1 : zoom;
 		if (direct != true && ps.stage != null && ps.stage.stageXML != null) {
-			var base = Std.parseFloat(ps.stage.stageXML.get("zoom"));
+			var base = Std.parseFloat(ps.stage.stageXML.x.get("zoom"));
 			if (!Math.isNaN(base)) target *= base;
 		}
 		if (zoomTween != null) zoomTween.cancel();
@@ -179,6 +183,7 @@ class VSPlayState {
 		var z:Float = 0;
 		try { var zz:Dynamic = Reflect.getProperty(o, "zIndex"); if (zz != null) z = Std.parseFloat(Std.string(zz)); } catch (e) {}
 		var onGame = cams == null || cams.length == 0 || cams.indexOf(ps.camGame) != -1;
+		if (!onGame && cams.indexOf(ps.camHUD) != -1 && !Math.isNaN(z) && z < 850) VSHudFix.addUnder(o);
 		if (onGame && !Math.isNaN(z) && z < 100) {
 			var first:Int = -1;
 			for (c in [ps.gf, ps.dad, ps.boyfriend]) {

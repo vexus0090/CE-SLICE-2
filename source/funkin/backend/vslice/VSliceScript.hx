@@ -273,6 +273,7 @@ class VSliceScript extends Script {
 				if (arg == 632 || arg == 639) Logs.trace('[V-Slice] stepHit $arg -> ${modules.length} modulo(s)', VERBOSE);
 				broadcast("onStepHit", ev);
 			case "beatHit":
+				VSHudFix.raiseIcons();
 				var ev = new ScriptEvent("SONG_BEAT_HIT");
 				ev.beat = arg;
 				ev.step = funkin.backend.system.Conductor.curStep;
@@ -280,6 +281,7 @@ class VSliceScript extends Script {
 			case "onSongStart":
 				Logs.trace('[V-Slice] onSongStart: ${modules.length} modulo(s), cancion "${PlayState.instance.curSongID}"', VERBOSE);
 				broadcast("onSongStart", new ScriptEvent("SONG_START"));
+				VSHudFix.raiseIcons();
 			case "onSongEnd":
 				var ev = new ScriptEvent("SONG_END");
 				broadcast("onSongEnd", ev);
@@ -338,6 +340,11 @@ class VSliceScript extends Script {
 						ev.eventData = data;
 						ev.event = data;
 						broadcast("onSongEvent", ev);
+						if (kind == "BlackBarsEvent") try {
+							var steps:Float = Std.parseFloat(Std.string(value.v2));
+							VSBars.tween(Std.parseFloat(Std.string(value.v1)), steps * funkin.backend.system.Conductor.stepCrochet / 1000,
+								Reflect.field(flixel.tweens.FlxEase, Std.string(value.v3) + Std.string(value.v4)));
+						} catch (e:Dynamic) VSliceReport.error("BlackBarsEvent", Std.string(e));
 						if (!VSliceEvents.handle(kind, data)) invoke(handler, "handleEvent", [data]);
 					}
 				}

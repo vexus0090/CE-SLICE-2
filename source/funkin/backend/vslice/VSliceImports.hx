@@ -4,6 +4,7 @@ import funkin.backend.vslice.api.*;
 import funkin.backend.vslice.api.VSMisc;
 import funkin.backend.vslice.api.VSVideo;
 import funkin.backend.vslice.api.VSCutscenes;
+import funkin.backend.vslice.api.VSBars;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.backend.vslice.api.VSPlayState.VSStage;
 import hscript.Interp;
@@ -126,6 +127,7 @@ class VSliceImports {
 		"funkin.util.HapticUtil" => VSStub,
 		"funkin.util.Sequence" => Sequence,
 		"funkin.play.Countdown" => VSCountdown,
+		"air.CinematicBars" => VSCinematicBars,
 		"funkin.play.cutscene.CutsceneQueue" => CutsceneQueue,
 		"funkin.play.cutscene.type.CutsceneType" => CutsceneType,
 		"flixel.group.FlxTypedSpriteGroup" => flixel.group.FlxSpriteGroup,
