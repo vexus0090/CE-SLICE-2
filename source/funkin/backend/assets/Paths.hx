@@ -470,15 +470,34 @@ class Paths
 
 		if (Assets.exists('$noExt.xml')) {
 			loadTrace('sparrow "$noExt.xml"');
-			try return FlxAtlasFrames.fromSparrow(graph, '$noExt.xml')
-			catch (e:Dynamic) {
-				// un atlas roto no debe tumbar la cancion: se muestra la imagen entera y se anota cual fue
-				var head = "";
-				try head = Assets.getText('$noExt.xml').substr(0, 120) catch (x:Dynamic) head = "(no se pudo leer)";
-				var msg = 'atlas roto "$noExt.xml" (imagen ${graph.width}x${graph.height}, bitmap ${graph.bitmap != null}): $e | inicio: $head';
+			// algunos mods traen el .xml en UTF-16, que getText no lee
+			var bytes:haxe.io.Bytes = null;
+			var xml:String = null;
+			try {
+				bytes = Assets.getBytes('$noExt.xml');
+				xml = decodeXml(bytes);
+			} catch (e:Dynamic) {}
+
+			// si la libreria de assets lo entrega vacio, se lee el archivo directo del disco
+			#if sys
+			if (xml == null || xml.indexOf("<") < 0) try {
+				bytes = sys.io.File.getBytes(Assets.getPath('$noExt.xml'));
+				xml = decodeXml(bytes);
+				if (xml != null) Logs.warn('"$noExt.xml" se leyo directo del disco');
+			} catch (e:Dynamic) {}
+			#end
+
+			try {
+				if (xml == null || xml.indexOf("<") < 0) throw "xml vacio o ilegible";
+				return FlxAtlasFrames.fromSparrow(graph, xml);
+			} catch (e:Dynamic) {
+				// se omite esta hoja en vez de tumbar la cancion
+				var size = bytes == null ? -1 : bytes.length;
+				var head = bytes == null ? "" : bytes.sub(0, size < 16 ? size : 16).toHex();
+				var msg = 'atlas roto "$noExt.xml" ($size bytes, inicio hex $head): $e';
 				Logs.error(msg);
 				funkin.backend.vslice.VSliceReport.error("atlas", msg);
-				return graph.imageFrame;
+				return null;
 			}
 		}
 		else if (Assets.exists('$noExt.txt'))
@@ -487,6 +506,24 @@ class Paths
 			return FlxAtlasFrames.fromAseprite(graph, '$noExt.json');
 
 		return graph.imageFrame;
+	}
+
+	/** Texto de un .xml en UTF-8 (con o sin BOM) o UTF-16. */
+	static function decodeXml(bytes:haxe.io.Bytes):String {
+		if (bytes == null || bytes.length < 2) return null;
+		var a = bytes.get(0), b = bytes.get(1);
+		if ((a == 0xFF && b == 0xFE) || (a == 0xFE && b == 0xFF)) {
+			var out = new StringBuf();
+			var i = 2;
+			while (i + 1 < bytes.length) {
+				var code = a == 0xFF ? bytes.get(i) | (bytes.get(i + 1) << 8) : (bytes.get(i) << 8) | bytes.get(i + 1);
+				out.addChar(code);
+				i += 2;
+			}
+			return out.toString();
+		}
+		var start = bytes.length >= 3 && a == 0xEF && b == 0xBB && bytes.get(2) == 0xBF ? 3 : 0;
+		return bytes.getString(start, bytes.length - start);
 	}
 
 	public static function getFolderDirectories(key:String, addPath:Bool = false, source:AssetSource = BOTH):Array<String> {
