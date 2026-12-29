@@ -30,6 +30,7 @@ class VSliceScript extends Script {
 	 * Adds the V-Slice runtime to a PlayState if any mod has `.hxc` scripts.
 	 */
 	public static function attach(state:PlayState):Void {
+		VSliceReport.reset();
 		try VSNoteSkinScript.attach(state) catch (e:Dynamic) {}
 		var paths:Array<String> = [];
 		collect("scripts", paths);
@@ -60,6 +61,7 @@ class VSliceScript extends Script {
 				if (kind == null) continue;
 				var inst:Dynamic = null;
 				try inst = handler.hnew([]) catch (e) {
+					VSliceReport.error(p, 'no se pudo crear $name: ' + Std.string(e));
 					Logs.error('[V-Slice] Could not create "$name" (${p}): ${Std.string(e)}');
 					continue;
 				}
@@ -115,6 +117,7 @@ class VSliceScript extends Script {
 		} catch (e) {
 			var __m = Std.string(e);
 			if (__m.indexOf("does not exist in custom class") >= 0) return; // el script no define ese evento: normal
+			VSliceReport.error(Std.string(fieldOf(o, "moduleId")) + "." + name, __m);
 			Logs.error('[V-Slice] Error in $name: $__m');
 		}
 	}
@@ -433,6 +436,7 @@ class VSliceScript extends Script {
 		VSStage.active = null;
 		VSliceEvents.clear();
 		for (f in files) f.destroy();
+		VSliceReport.save();
 		super.destroy();
 	}
 }

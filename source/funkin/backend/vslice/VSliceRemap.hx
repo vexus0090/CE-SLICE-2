@@ -67,6 +67,15 @@ class VSliceRemap {
 		var real:Map<String, Bool> = [];
 		for (f in files) real.set(f.toLowerCase(), true);
 
+		// distribucion nueva (gameplay/, ui/): se agregan las rutas clasicas como alias
+		var source = VSliceNewLayout.aliases(files);
+		if (source.iterator().hasNext()) {
+			var originalRead = read;
+			read = (p) -> originalRead(source.exists(p) ? source.get(p) : p);
+			files = files.copy();
+			for (v in source.keys()) if (!real.exists(v.toLowerCase())) files.push(v);
+		}
+
 		// song id -> variation -> path
 		var metas:Map<String, Map<String, String>> = [];
 		var charts:Map<String, Map<String, String>> = [];
@@ -121,6 +130,12 @@ class VSliceRemap {
 				// a real file already living at the destination wins.
 				if (!real.exists(key) && !r.renames.exists(key)) r.renames.set(key, f);
 			}
+		}
+
+		// los alias deben apuntar al archivo que existe de verdad
+		for (v => path in source) {
+			var key = mapPath(v).toLowerCase();
+			if (!real.exists(key) && (!r.renames.exists(key) || r.renames.get(key) == v)) r.renames.set(key, path);
 		}
 
 		// Levels become weeks. They need the difficulties of their songs, so they are built once the songs are known.

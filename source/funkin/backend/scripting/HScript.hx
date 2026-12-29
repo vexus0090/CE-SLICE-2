@@ -83,13 +83,15 @@ class HScript extends Script {
 
 	//region custom class import
 	private function importFailedCallback(cl:Array<String>, ?asName:String, ?isWildcard:Bool):Bool {
-		if (funkin.backend.vslice.VSliceImports.tryImport(cl, asName, isWildcard, interp)) return true;
+		if (funkin.backend.vslice.VSliceImports.tryImport(cl, asName, isWildcard, interp, fileName)) return true;
 		if(_importFailedCallback(cl, "source/", isWildcard) || _importFailedCallback(cl, "", isWildcard)) {
 			return true;
 		}
 		// los .hxc de V-Slice no deben fallar completos por una clase sin soporte: se sustituye por un stub
-		if (fileName != null && fileName.toLowerCase().endsWith(".hxc") && funkin.backend.vslice.VSliceImports.stubImport(cl, asName, isWildcard, interp))
+		if (fileName != null && fileName.toLowerCase().endsWith(".hxc") && funkin.backend.vslice.VSliceImports.stubImport(cl, asName, isWildcard, interp, fileName))
 			return true;
+		if (fileName != null && fileName.toLowerCase().endsWith(".hxc"))
+			funkin.backend.vslice.VSliceReport.missingImport(cl.join("."), fileName);
 		return false;
 	}
 
@@ -187,6 +189,9 @@ class HScript extends Script {
 			if (err.startsWith(oldfn)) err = err.substr(oldfn.length);
 			if (err.startsWith(fn)) err = err.substr(fn.length);
 		}
+
+		if (fileName != null && fileName.toLowerCase().endsWith(".hxc"))
+			funkin.backend.vslice.VSliceReport.error('$fileName:${error.line}', err);
 
 		if (!funkin.backend.system.modules.AntiCrash.onScriptError(this, err))
 			return;

@@ -79,6 +79,8 @@ class VSliceImports {
 		"funkin.play.notes.StrumlineNote" => StrumlineNote,
 		"funkin.play.notes.NoteSprite" => NoteSprite,
 		"funkin.Paths" => funkin.backend.assets.Paths,
+		"funkin.assets.Paths" => funkin.backend.assets.Paths,
+		"funkin.assets.Assets" => openfl.utils.Assets,
 		"funkin.graphics.shaders.AdjustColorShader" => AdjustColorShader,
 		"funkin.graphics.shaders.DropShadowShader" => DropShadowShader,
 		"funkin.graphics.shaders.RuntimeRainShader" => RuntimeRainShader,
@@ -229,11 +231,12 @@ class VSliceImports {
 		return code;
 	}
 
-	public static function stubImport(cl:Array<String>, ?asName:String, ?isWildcard:Bool, interp:Interp):Bool {
+	public static function stubImport(cl:Array<String>, ?asName:String, ?isWildcard:Bool, interp:Interp, ?script:String):Bool {
 		if (isWildcard == true || cl == null || cl.length == 0) return false;
 		var name = asName != null ? asName : cl[cl.length - 1];
 		if (name == null || name.length == 0) return false;
 		var full = cl.join(".");
+		VSliceReport.missingImport(full, script);
 		if (!stubbed.exists(full)) {
 			stubbed.set(full, true);
 			Logs.warn('[V-Slice] clase sin soporte "$full": se usa un stub (las llamadas a ella no haran nada)');
@@ -266,7 +269,7 @@ class VSliceImports {
 		}
 	}
 
-	public static function tryImport(cl:Array<String>, ?asName:String, ?isWildcard:Bool, interp:Interp):Bool {
+	public static function tryImport(cl:Array<String>, ?asName:String, ?isWildcard:Bool, interp:Interp, ?script:String):Bool {
 		if (isWildcard == true) {
 			var pack = cl.filter(s -> s != "*").join(".") + ".";
 			var found = false;
@@ -280,6 +283,7 @@ class VSliceImports {
 		var full = cl.join(".");
 		var cls = aliases.get(full);
 		if (cls == null) return false;
+		if (cls == VSStub) VSliceReport.missingImport(full, script);
 		interp.variables.set(asName != null ? asName : cl[cl.length - 1], cls);
 		return true;
 	}
