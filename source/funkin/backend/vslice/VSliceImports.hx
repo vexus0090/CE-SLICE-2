@@ -3,6 +3,7 @@ package funkin.backend.vslice;
 import funkin.backend.vslice.api.*;
 import funkin.backend.vslice.api.VSMisc;
 import funkin.backend.vslice.api.VSVideo;
+import funkin.backend.vslice.api.VSCutscenes;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.backend.vslice.api.VSPlayState.VSStage;
 import hscript.Interp;
@@ -117,13 +118,17 @@ class VSliceImports {
 		"funkin.modding.events.SongRetryEvent" => ScriptEvent,
 		"funkin.modding.events.PauseScriptEvent" => ScriptEvent,
 		"funkin.modding.events.FocusScriptEvent" => ScriptEvent,
-		"funkin.Highscore" => VSStub,
+		"funkin.Highscore" => VSHighscore,
+		"funkin.Constants" => Constants,
 		"funkin.play.components.PopUpStuff" => VSStub,
 		"funkin.play.notes.NoteSplash" => VSStub,
 		"funkin.play.notes.NoteHoldCover" => VSStub,
 		"funkin.util.HapticUtil" => VSStub,
 		"funkin.util.Sequence" => Sequence,
-		"funkin.play.Countdown" => VSStub,
+		"funkin.play.Countdown" => VSCountdown,
+		"funkin.play.cutscene.CutsceneQueue" => CutsceneQueue,
+		"funkin.play.cutscene.type.CutsceneType" => CutsceneType,
+		"flixel.group.FlxTypedSpriteGroup" => flixel.group.FlxSpriteGroup,
 		"funkin.play.components.ComboMilestone" => VSStub,
 		"funkin.play.components.ComboPopUp" => VSStub,
 		"funkin.play.components.JudgementPopUp" => VSStub,

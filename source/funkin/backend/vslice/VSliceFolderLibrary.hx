@@ -99,6 +99,8 @@ class VSliceFolderLibrary extends ModsFolderLibrary {
 		__generatedHit = null;
 		if (!super.__parseAsset(asset)) return false;
 
+		while (_parsedAsset.indexOf("//") >= 0) _parsedAsset = StringTools.replace(_parsedAsset, "//", "/");
+
 		// los personajes piden "images/characters/../gameplay/..."
 		if (_parsedAsset.indexOf("/../") >= 0) _parsedAsset = haxe.io.Path.normalize(_parsedAsset);
 

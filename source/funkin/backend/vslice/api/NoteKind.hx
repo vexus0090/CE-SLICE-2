@@ -5,6 +5,7 @@ package funkin.backend.vslice.api;
  */
 class NoteKind {
 	public var noteKind:String;
+	public var suffix:String = "";
 	public var description:String;
 	public var noteStyleId:String;
 	public var params:Array<Dynamic>;

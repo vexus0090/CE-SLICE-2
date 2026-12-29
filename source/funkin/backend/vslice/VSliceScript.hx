@@ -4,6 +4,7 @@ import funkin.backend.scripting.HScript;
 import funkin.backend.scripting.Script;
 import funkin.backend.scripting.events.CancellableEvent;
 import funkin.backend.vslice.api.*;
+import funkin.backend.vslice.api.VSPlayState;
 import funkin.backend.vslice.api.VSMisc;
 import funkin.backend.vslice.api.VSPlayState.VSStage;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
@@ -52,7 +53,18 @@ class VSliceScript extends Script {
 	}
 
 	function loadScripts(paths:Array<String>) {
+		var variant = PlayState.variation == null ? "" : PlayState.variation.toLowerCase();
+		var lower = [for (p in paths) p.toLowerCase()];
 		for (p in paths) {
+			var low = p.toLowerCase();
+			if (low.indexOf("/songs/") >= 0) {
+				var stem = low.substr(0, low.length - 4);
+				var slash = stem.lastIndexOf("/");
+				var dash = stem.lastIndexOf("-");
+				// "cancion-pico.hxc" junto a "cancion.hxc" es el script de la variacion "pico"
+				if (dash > slash && lower.indexOf(stem.substr(0, dash) + ".hxc") >= 0 && stem.substr(dash + 1) != variant) continue;
+				if (variant != "" && lower.indexOf('$stem-$variant.hxc') >= 0) continue;
+			}
 			var script = new HScript(p);
 			files.push(script);
 			script.load();
@@ -224,6 +236,7 @@ class VSliceScript extends Script {
 		switch (func) {
 			case "create":
 				__seen = [];
+				VSHighscore.reset();
 				VSStage.active = null;
 				for (st in stages) if (stageActive(st)) { VSStage.active = cast st; break; }
 				broadcast("onCreate", new ScriptEvent("CREATE"));
@@ -248,6 +261,7 @@ class VSliceScript extends Script {
 			case "destroy":
 				broadcast("onDestroy", new ScriptEvent("DESTROY"));
 			case "postUpdate":
+				checkStuck(arg);
 				// V-Slice lanza UPDATE al final de PlayState.update: los HUDs personalizados reposicionan los iconos aqui
 				var ev = new ScriptEvent("UPDATE");
 				ev.elapsed = arg;
@@ -288,8 +302,10 @@ class VSliceScript extends Script {
 			case "onGameOver":
 				broadcast("onGameOver", new ScriptEvent("GAME_OVER"));
 			case "onPlayerHit" | "onDadHit":
+				if (func == "onPlayerHit" && arg != null && arg.note != null && !arg.note.isSustainNote) VSHighscore.hit(arg.rating);
 				dispatchNote("onNoteHit", "NOTE_HIT", arg);
 			case "onPlayerMiss":
+				if (arg != null && (arg.note == null || !arg.note.isSustainNote)) VSHighscore.miss();
 				dispatchNote("onNoteMiss", "NOTE_MISS", arg);
 			case "onPostNoteCreation":
 				// despues de que Codename puso el skin: asi los NoteKind pueden cambiar frames/animaciones sin que se las pisen
@@ -327,6 +343,24 @@ class VSliceScript extends Script {
 				}
 		}
 		return null;
+	}
+
+	var stuckTime:Float = 0;
+
+	/** Si un script cancelo la cuenta regresiva y nadie la retoma, se arranca igual. */
+	@:access(funkin.game.PlayState)
+	function checkStuck(elapsed:Float) {
+		var ps = PlayState.instance;
+		if (ps == null || ps.startedCountdown || !ps._startCountdownCalled || ps.inCutscene || ps.subState != null
+			|| (VSPlayState.instance != null && VSPlayState.instance.isInCutscene)) {
+			stuckTime = 0;
+			return;
+		}
+		stuckTime += elapsed;
+		if (stuckTime < 5) return;
+		stuckTime = 0;
+		VSliceReport.error("cuenta regresiva", "un script la cancelo y no la retomo; se forzo el inicio");
+		ps.startCountdown();
 	}
 
 	var preloaded:Map<String, funkin.game.Character> = [];

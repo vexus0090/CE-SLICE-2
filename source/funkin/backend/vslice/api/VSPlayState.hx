@@ -109,6 +109,34 @@ class VSPlayState {
 	public var isMinimalMode:Bool = false;
 	public var isInCutscene:Bool = false;
 
+	public var currentCameraZoom(get, set):Float;
+	function get_currentCameraZoom():Float return PlayState.instance.defaultCamZoom;
+	function set_currentCameraZoom(v:Float):Float return PlayState.instance.defaultCamZoom = v;
+
+	var zoomTween:flixel.tweens.FlxTween;
+
+	public function tweenCameraZoom(?zoom:Float, ?duration:Float, ?direct:Bool, ?ease:Float->Float):Void {
+		var ps = PlayState.instance;
+		if (ps == null) return;
+		var target:Float = zoom == null ? 1 : zoom;
+		if (direct != true && ps.stage != null && ps.stage.stageXML != null) {
+			var base = Std.parseFloat(ps.stage.stageXML.get("zoom"));
+			if (!Math.isNaN(base)) target *= base;
+		}
+		if (zoomTween != null) zoomTween.cancel();
+		if (duration == null || duration <= 0) ps.defaultCamZoom = target;
+		else zoomTween = flixel.tweens.FlxTween.num(ps.defaultCamZoom, target, duration, {ease: ease}, function(v:Float) ps.defaultCamZoom = v);
+	}
+	public var isInCountdown:Bool = false;
+	public var isChartingMode:Bool = false;
+	public var cutscenePlayer:funkin.backend.vslice.api.VSCutscenes.VSCutscenePlayer = new funkin.backend.vslice.api.VSCutscenes.VSCutscenePlayer();
+
+	public var startingSong(get, set):Bool;
+	function get_startingSong():Bool return PlayState.instance.startingSong;
+	function set_startingSong(v:Bool):Bool return PlayState.instance.startingSong = v;
+
+	public function endSong(?skipTransition:Bool):Void PlayState.instance.endSong();
+
 	/** Variacion de la cancion ("default", "pico", ...). */
 	public var currentVariation:String = "default";
 
@@ -222,6 +250,11 @@ class VSStage {
 
 	public function new(?stageId:String) {
 		this.stageId = stageId;
+	}
+
+	public function forEachAlive(f:flixel.FlxBasic->Void):Void {
+		var members = PlayState.instance.members.copy();
+		for (m in members) if (m != null && m.exists && m.alive) f(m);
 	}
 
 	static var __loggedDad:Bool = false;

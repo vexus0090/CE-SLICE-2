@@ -27,6 +27,7 @@ class VSliceNewLayout {
 				case "hxc":
 					add(out, 'scripts/$f', f);
 				case "json":
+					add(out, 'data/$f', f); // Paths.json("gameplay/...")
 					var owner = parts[parts.length - 2];
 					if (inSong && parts.length == 4)
 						add(out, 'data/songs/${parts[2]}/$name', f);

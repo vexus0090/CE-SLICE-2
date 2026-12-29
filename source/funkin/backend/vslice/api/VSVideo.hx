@@ -128,7 +128,10 @@ class VSVideoCutscene {
 		}));
 		ps.persistentDraw = false;
 	}
-	public static function isPlaying():Bool return PlayState.instance != null && PlayState.instance.inCutscene;
+	public static function isPlaying():Bool
+		return PlayState.instance != null && (PlayState.instance.inCutscene || VSCutscenes.VSCutscenePlayer.overlayActive());
+	public static function pauseVideo():Void VSCutscenes.VSCutscenePlayer.setPaused(true);
+	public static function resumeVideo():Void VSCutscenes.VSCutscenePlayer.setPaused(false);
 }
 
 /** `AtlasText` de V-Slice (solo se usa para mensajes de error): un FlxText normal. */
