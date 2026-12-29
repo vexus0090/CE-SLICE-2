@@ -35,12 +35,17 @@ class VSPlayState {
 		return v;
 	}
 
-	public var currentStage(get, never):VSStage;
+	public var currentStage(get, never):Dynamic;
 	var __stage:VSStage;
-	function get_currentStage():VSStage {
-		if (VSStage.active != null) return VSStage.active;
-		if (__stage == null) __stage = new VSStage(PlayState.SONG.stage);
-		return __stage;
+	var __stageRef:VSStageRef;
+	function get_currentStage():Dynamic {
+		var stage:Dynamic = VSStage.active;
+		if (stage == null) {
+			if (__stage == null) __stage = new VSStage(PlayState.SONG.stage);
+			stage = __stage;
+		}
+		if (__stageRef == null || __stageRef.target != stage) __stageRef = new VSStageRef(stage);
+		return __stageRef;
 	}
 
 	public var camGame(get, never):FlxCamera;

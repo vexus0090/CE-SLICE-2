@@ -262,6 +262,7 @@ class VSliceScript extends Script {
 				broadcast("onDestroy", new ScriptEvent("DESTROY"));
 			case "postUpdate":
 				checkStuck(arg);
+				dropDeadCameras();
 				// V-Slice lanza UPDATE al final de PlayState.update: los HUDs personalizados reposicionan los iconos aqui
 				var ev = new ScriptEvent("UPDATE");
 				ev.elapsed = arg;
@@ -350,6 +351,13 @@ class VSliceScript extends Script {
 				}
 		}
 		return null;
+	}
+
+	/** Una camara destruida por un script pero aun en la lista cierra el juego al volver a la app. */
+	static function dropDeadCameras() {
+		var list = flixel.FlxG.cameras.list;
+		var i = list.length;
+		while (i-- > 0) if (list[i] == null || list[i].flashSprite == null) list.splice(i, 1);
 	}
 
 	var stuckTime:Float = 0;
@@ -476,6 +484,7 @@ class VSliceScript extends Script {
 	override function destroy() {
 		VSStage.active = null;
 		VSliceEvents.clear();
+		dropDeadCameras();
 		for (f in files) f.destroy();
 		VSliceReport.save();
 		super.destroy();

@@ -2098,7 +2098,10 @@ class PlayState extends MusicBeatState
 			case "Play Animation":
 				if (strumLines.members[event.params[0]] != null && strumLines.members[event.params[0]].characters != null)
 					for (char in strumLines.members[event.params[0]].characters)
-						if (char != null && char.hasAnim(event.params[1])) char.playAnim(event.params[1], event.params[2], event.params[3] == "NONE" ? null : event.params[3]);
+						if (char != null && char.hasAnim(event.params[1])) {
+							if (event.params[3] == "VSLICE") playVSliceAnim(char, event.params[1], event.params[2]);
+							else char.playAnim(event.params[1], event.params[2], event.params[3] == "NONE" ? null : event.params[3]);
+						}
 			case "Unknown": // nothing
 		}
 
@@ -2107,6 +2110,14 @@ class PlayState extends MusicBeatState
 
 	@:dox(hide)
 	public var __updateNote_event:NoteUpdateEvent = null;
+
+	/** `PlayAnimation` de V-Slice: las animaciones especiales no las cortan las notas ni el baile. */
+	function playVSliceAnim(char:Character, anim:String, force:Bool) {
+		char.extra.remove("vsLock");
+		var special = anim != "idle" && anim != "danceLeft" && anim != "danceRight" && !StringTools.startsWith(anim, "sing");
+		char.playAnim(anim, force, special ? funkin.backend.scripting.events.sprite.PlayAnimContext.LOCK : funkin.backend.scripting.events.sprite.PlayAnimContext.NONE);
+		if (special && char.animation.curAnim != null && !char.animation.curAnim.looped) char.extra.set("vsLock", anim);
+	}
 
 	/**
 	 * Forces a game over.

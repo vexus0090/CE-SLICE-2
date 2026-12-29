@@ -27,7 +27,11 @@ class VSHudFix {
 	/** V-Slice ordena por zIndex: los iconos deben quedar encima de las barras de vida propias del mod. */
 	public static function raiseIcons():Void {
 		var ps = PlayState.instance;
-		if (ps == null || underOwner != ps) return;
+		if (ps == null) return;
+		// si el mod oculto la barra nativa, tambien sobra el texto de puntuacion nativo
+		if (ps.healthBar != null && !ps.healthBar.visible)
+			for (text in [ps.scoreTxt, ps.missesTxt, ps.accuracyTxt]) if (text != null) text.visible = false;
+		if (underOwner != ps) return;
 		for (icon in [ps.iconP1, ps.iconP2]) {
 			if (icon == null) continue;
 			var at = ps.members.indexOf(icon);

@@ -5,6 +5,7 @@ import funkin.backend.vslice.api.VSMisc;
 import funkin.backend.vslice.api.VSVideo;
 import funkin.backend.vslice.api.VSCutscenes;
 import funkin.backend.vslice.api.VSBars;
+import funkin.backend.vslice.api.VSTimeline;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.backend.vslice.api.VSPlayState.VSStage;
 import hscript.Interp;
@@ -128,6 +129,8 @@ class VSliceImports {
 		"funkin.util.Sequence" => Sequence,
 		"funkin.play.Countdown" => VSCountdown,
 		"air.CinematicBars" => VSCinematicBars,
+		"funkin.util.SongSequence" => VSSongSequence,
+		"funkin.tweens.FunkinTween" => VSFunkinTween,
 		"funkin.play.cutscene.CutsceneQueue" => CutsceneQueue,
 		"funkin.play.cutscene.type.CutsceneType" => CutsceneType,
 		"flixel.group.FlxTypedSpriteGroup" => flixel.group.FlxSpriteGroup,
@@ -211,12 +214,32 @@ class VSliceImports {
 		code = ~/[A-Za-z_][\w\.]*\.globalOffsets\[[01]\]/g.replace(code, "0");
 		// V-Slice: Paths.videos("x") ; hxvlc no tiene volumeAdjust (0..1) sino volume (0..100)
 		code = code.replace("Paths.videos(", "Paths.video(");
+		// precache() solo abre el archivo; load() lo deja listo para que resume() lo reproduzca
+		code = code.replace(".precache(Paths.video(", ".load(Paths.video(");
+		// con los controles "Codename" los mods usan la distribucion de PC (flechas arriba)
+		if (funkin.options.Options.controlStyle != "V-Slice") code = code.replace("#if mobile", "#if vslice_mobile_layout");
+		code = addStageSetters(code);
 		code = ~/\.bitmap\.volumeAdjust\s*=\s*([^;]+);/g.replace(code, ".bitmap.volume = ($1) * 100;");
 		code = stripTypedefs(code);
 		// zIndex: los sprites nativos no lo tienen -> VSZ
 		code = ~/([A-Za-z_][\w\.]*)\.zIndex\s*=(?!=)\s*([^;]+);/g.replace(code, "VSZ.set($1, $2);");
 		code = ~/([A-Za-z_][\w\.]*)\.zIndex\b(?!\s*=(?!=))/g.replace(code, "VSZ.get($1)");
 		return code;
+	}
+
+	/** Un setter por cada `public var` de un stage, para que otros scripts puedan escribirla (ver VSStageRef). */
+	static function addStageSetters(code:String):String {
+		if (!~/extends\s+Stage\b/.match(code)) return code;
+		var setters = "";
+		var re = ~/public\s+var\s+(\w+)/;
+		var rest = code;
+		while (re.match(rest)) {
+			var name = re.matched(1);
+			setters += '\n\tpublic function __vsset_' + name + '(v) { ' + name + ' = v; return v; }';
+			rest = re.matchedRight();
+		}
+		var end = code.lastIndexOf("}");
+		return setters == "" || end < 0 ? code : code.substr(0, end) + setters + "\n" + code.substr(end);
 	}
 
 	/** hscript no parsea los `typedef X = { ... }` de V-Slice (solo son tipos): se quitan. */

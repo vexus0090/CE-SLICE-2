@@ -470,7 +470,16 @@ class Paths
 
 		if (Assets.exists('$noExt.xml')) {
 			loadTrace('sparrow "$noExt.xml"');
-			return FlxAtlasFrames.fromSparrow(graph, '$noExt.xml');
+			try return FlxAtlasFrames.fromSparrow(graph, '$noExt.xml')
+			catch (e:Dynamic) {
+				// un atlas roto no debe tumbar la cancion: se muestra la imagen entera y se anota cual fue
+				var head = "";
+				try head = Assets.getText('$noExt.xml').substr(0, 120) catch (x:Dynamic) head = "(no se pudo leer)";
+				var msg = 'atlas roto "$noExt.xml" (imagen ${graph.width}x${graph.height}, bitmap ${graph.bitmap != null}): $e | inicio: $head';
+				Logs.error(msg);
+				funkin.backend.vslice.VSliceReport.error("atlas", msg);
+				return graph.imageFrame;
+			}
 		}
 		else if (Assets.exists('$noExt.txt'))
 			return FlxAtlasFrames.fromSpriteSheetPacker(graph, '$noExt.txt');

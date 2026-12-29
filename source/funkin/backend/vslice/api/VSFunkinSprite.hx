@@ -32,7 +32,13 @@ class VSFunkinSprite extends FunkinSprite {
 	}
 
 	public function makeSolidColor(width:Int, height:Int, color:FlxColor = FlxColor.WHITE):VSFunkinSprite {
-		makeGraphic(width, height, color);
+		if (width > 2048 || height > 2048) {
+			// una textura enorme no se dibuja en muchos telefonos: se hace chica y se escala
+			makeGraphic(Math.ceil(width / 8), Math.ceil(height / 8), color);
+			scale.set(width / frameWidth, height / frameHeight);
+			updateHitbox();
+		} else
+			makeGraphic(width, height, color);
 		return this;
 	}
 

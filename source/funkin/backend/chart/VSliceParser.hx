@@ -152,7 +152,7 @@ class VSliceParser {
 							case 'boyfriend' | 'bf' | 'player': 1;
 							case 'dad' | 'opponent': 0;
 							default /*case 'girlfriend' | 'gf'*/: 2;  // usually the default should be the stage prop but we dont have that sooo  - Nex
-						}, values.anim, values.force == null ? false : values.force]
+						}, values.anim, values.force == null ? false : values.force, "VSLICE"]
 					});
 				case "ScrollSpeed":
 					var cneEase = easeOf(values);

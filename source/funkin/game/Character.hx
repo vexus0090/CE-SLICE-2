@@ -349,6 +349,11 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 	public override function playAnim(AnimName:String, ?Force:Bool, Context:PlayAnimContext = NONE, Reversed:Bool = false, Frame:Int = 0) {
 		if (__destroyedChar || animation == null) return;
+		var lock:Dynamic = extra.get("vsLock");
+		if (lock != null) {
+			if (getAnimName() != lock || isAnimFinished()) extra.remove("vsLock");
+			else if (Context != LOCK) return;
+		}
 		var event = EventManager.get(PlayAnimEvent).recycle(AnimName, Force, Reversed, Frame, Context);
 		scripts.event("onPlayAnim", event);
 		if (event.cancelled) return;

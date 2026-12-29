@@ -77,7 +77,11 @@ class VSliceEvents {
 		var loop = d.getBool("loop");
 		// se aplica al final del frame: en V-Slice los steps/modulos (p. ej. el que repite el sing de un hold) corren antes que los eventos
 		FlxG.signals.postUpdate.addOnce(function() {
+			c.extra.remove("vsLock");
 			c.playAnim(anim, true, PlayAnimContext.LOCK);
+			// animaciones especiales: ni las notas ni el baile las cortan hasta que terminen
+			if (anim != "idle" && anim != "danceLeft" && anim != "danceRight" && !StringTools.startsWith(anim, "sing"))
+				if (loop != true && c.animation.curAnim != null && !c.animation.curAnim.looped) c.extra.set("vsLock", anim);
 			c.extra.set("vsWatch", anim);
 			try {
 				if (loop != null && c.animation.curAnim != null) c.animation.curAnim.looped = loop;

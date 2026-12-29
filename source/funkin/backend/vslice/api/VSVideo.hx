@@ -85,6 +85,11 @@ class VSVideoSprite extends hxvlc.flixel.FlxVideoSprite {
 		return super.play();
 	}
 
+	/** En V-Slice `resume()` tambien arranca un video que se cargo y nunca se reprodujo. */
+	public override function resume():Void {
+		if (!__watch) play(); else super.resume();
+	}
+
 	public override function update(elapsed:Float):Void {
 		super.update(elapsed);
 		// Si el video nunca arranca, avisamos como error para que el script quite las barras negras.
