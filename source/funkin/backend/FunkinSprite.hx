@@ -248,7 +248,17 @@ class FunkinSprite extends FlxAnimate implements IBeatReceiver implements IOffse
 	        this.__drawOverrided = true;
 			return;
 	    }
-	    super.draw();
+		// un sprite roto (grafico o camara destruidos) se oculta y se anota en vez de cerrar la cancion
+		try super.draw() catch (e:Dynamic) {
+			visible = false;
+			var info = "?";
+			try info = Type.getClassName(Type.getClass(this)) + " x=" + x + " y=" + y
+				+ " grafico=" + (graphic == null ? "null" : graphic.key + (graphic.bitmap == null ? " (destruido)" : ""))
+				+ " frame=" + (frame != null) + " camaras=" + (cameras == null ? -1 : cameras.length)
+			catch (x:Dynamic) {}
+			Logs.error('sprite roto, se oculto: $info | $e');
+			funkin.backend.vslice.VSliceReport.error("sprite roto", info);
+		}
 	}
 
 	// ANIMATE ATLAS DRAWING

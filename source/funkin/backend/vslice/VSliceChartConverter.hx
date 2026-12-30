@@ -35,13 +35,17 @@ class VSliceChartConverter {
 		var opponentVocals:Array<String> = chars.opponentVocals;
 		if (chars.opponent != null && meta.icon == null) meta.icon = chars.opponent;
 
+		// en una variacion los archivos son "Voices-<personaje>-<variacion>.ogg"; y el Voices.ogg normal no debe sonar
+		var variantSuffix = variation == "" ? "" : '-$variation';
+		if (variation != "") meta.vocalsSuffix = variantSuffix;
+
 		var folder = 'songs/$songId';
 		var variantFolder = variation == "" ? "charts" : 'charts/$variation';
 
 		for (c in charts) {
 			for (sl in c.chart.strumLines) {
-				if (sl.type == PLAYER && playerVocals != null && playerVocals.length > 0) sl.vocalsSuffix = '-${playerVocals[0]}';
-				else if (sl.type == OPPONENT && opponentVocals != null && opponentVocals.length > 0) sl.vocalsSuffix = '-${opponentVocals[0]}';
+				if (sl.type == PLAYER && playerVocals != null && playerVocals.length > 0) sl.vocalsSuffix = '-${playerVocals[0]}$variantSuffix';
+				else if (sl.type == OPPONENT && opponentVocals != null && opponentVocals.length > 0) sl.vocalsSuffix = '-${opponentVocals[0]}$variantSuffix';
 			}
 			var filtered = Chart.filterChartForSaving(c.chart, false, true, false);
 			out.set('$folder/$variantFolder/${c.diffName}.json', Json.stringify(filtered));

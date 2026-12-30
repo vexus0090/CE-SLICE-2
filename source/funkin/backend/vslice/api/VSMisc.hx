@@ -39,10 +39,10 @@ class ModuleHandler {
 }
 
 class CharacterType {
-	public static inline var BF:String = "bf";
-	public static inline var DAD:String = "dad";
-	public static inline var GF:String = "gf";
-	public static inline var OTHER:String = "other";
+	public static var BF:String = "bf";
+	public static var DAD:String = "dad";
+	public static var GF:String = "gf";
+	public static var OTHER:String = "other";
 }
 
 class CharacterDataParser {

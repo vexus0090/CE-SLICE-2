@@ -349,6 +349,8 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 	public override function playAnim(AnimName:String, ?Force:Bool, Context:PlayAnimContext = NONE, Reversed:Bool = false, Frame:Int = 0) {
 		if (__destroyedChar || animation == null) return;
+		var suffix:Dynamic = extra.get("vsSuffix");
+		if (suffix != null && suffix != "" && hasAnim(AnimName + suffix)) AnimName += suffix;
 		var lock:Dynamic = extra.get("vsLock");
 		if (lock != null) {
 			if (getAnimName() != lock || isAnimFinished()) extra.remove("vsLock");
@@ -408,6 +410,18 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 		if (midpoint != null) midpoint.put();
 		return out.set(event.x, event.y);
+	}
+
+	/** V-Slice: punto al que mira la camara al enfocar este personaje. */
+	public var cameraFocusPoint(get, never):FlxPoint;
+	function get_cameraFocusPoint():FlxPoint return getCameraPosition();
+
+	/** V-Slice: "BF", "DAD" o "GF" segun quien es en la cancion actual. */
+	public var characterType(get, never):String;
+	function get_characterType():String {
+		var ps = PlayState.instance;
+		if (ps == null) return "other";
+		return this == ps.boyfriend ? "bf" : (this == ps.dad ? "dad" : (this == ps.gf ? "gf" : "other"));
 	}
 
 	public inline function getCameraPosition() {
@@ -683,6 +697,16 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	// ---- end of Backwards compat ----
 
 
+	/** Para un personaje V-Slice sin imagenes: "pico-whitty" -> "pico", si el engine tiene ese personaje. */
+	static function vsliceBaseFor(id:String, xml:Access):String {
+		if (xml.x.get("vslice") != "true") return null;
+		var sprite = xml.x.exists("sprite") ? xml.x.get("sprite") : id;
+		if (Paths.framesExists(Path.normalize('characters/$sprite'), true)) return null;
+		for (name in [id.split("-")[0], xml.x.get("icon")])
+			if (name != null && name != id && Assets.exists(Paths.xml('characters/$name'))) return name;
+		return null;
+	}
+
 	public static function getXMLFromCharName(character:OneOfTwo<String, Character>):Access {
 		var char:Character = null;
 		if (character is Character) {
@@ -709,6 +733,18 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 				Logs.trace('Error while loading character ${character}: ${e}', ERROR);
 
 				character = FALLBACK_CHARACTER;
+				if (char != null)
+					char.curCharacter = character;
+				continue;
+			}
+
+			// mod V-Slice que usa imagenes del juego base que no trae: se usa el personaje equivalente del engine
+			var base = vsliceBaseFor(character, xml);
+			if (base != null) {
+				var msg = 'personaje "$character": faltan sus imagenes, se usa "$base" del engine';
+				Logs.warn(msg);
+				funkin.backend.vslice.VSliceReport.error("personaje", msg);
+				character = base;
 				if (char != null)
 					char.curCharacter = character;
 				continue;

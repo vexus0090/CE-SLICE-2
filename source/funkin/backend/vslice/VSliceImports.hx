@@ -6,6 +6,8 @@ import funkin.backend.vslice.api.VSVideo;
 import funkin.backend.vslice.api.VSCutscenes;
 import funkin.backend.vslice.api.VSBars;
 import funkin.backend.vslice.api.VSTimeline;
+import funkin.backend.vslice.api.VSStaticSprite;
+import funkin.backend.vslice.api.VSDevice;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.backend.vslice.api.VSPlayState.VSStage;
 import hscript.Interp;
@@ -125,10 +127,13 @@ class VSliceImports {
 		"funkin.play.components.PopUpStuff" => VSStub,
 		"funkin.play.notes.NoteSplash" => VSStub,
 		"funkin.play.notes.NoteHoldCover" => VSStub,
-		"funkin.util.HapticUtil" => VSStub,
+		"funkin.util.HapticUtil" => VSHapticUtil,
+		"funkin.util.HapticsMode" => VSHapticsMode,
+		"funkin.data.character.CharacterRegistry" => VSCharacterRegistry,
 		"funkin.util.Sequence" => Sequence,
 		"funkin.play.Countdown" => VSCountdown,
 		"air.CinematicBars" => VSCinematicBars,
+		"air.StaticSprite" => VSStaticSprite,
 		"funkin.util.SongSequence" => VSSongSequence,
 		"funkin.tweens.FunkinTween" => VSFunkinTween,
 		"funkin.play.cutscene.CutsceneQueue" => CutsceneQueue,
@@ -147,7 +152,7 @@ class VSliceImports {
 		"funkin.util.WindowUtil" => VSStub,
 		"funkin.util.FileUtil" => VSStub,
 		"funkin.util.SerializerUtil" => VSStub,
-		"funkin.util.PlatformUtil" => VSStub,
+		"funkin.util.PlatformUtil" => VSPlatformUtil,
 		"funkin.play.cutscene.dialogue.Conversation" => VSStub,
 		"funkin.play.cutscene.dialogue.ScriptedConversation" => VSStub,
 		"funkin.graphics.adobeanimate.FlxAtlasSprite" => VSStub,
@@ -219,6 +224,13 @@ class VSliceImports {
 		// con los controles "Codename" los mods usan la distribucion de PC (flechas arriba)
 		if (funkin.options.Options.controlStyle != "V-Slice") code = code.replace("#if mobile", "#if vslice_mobile_layout");
 		code = addStageSetters(code);
+		// opciones propias del mod A.I.R.: la clase vive en otro script y aqui no se comparte
+		if (code.indexOf("class ReignitedOptions") < 0) {
+			code = code.replace("ReignitedOptions.shadersEnabled()", "true");
+			code = code.replace("ReignitedOptions.mechanicsEnabled()", "false");
+		}
+		// "fase" del personaje: sufijo para sus animaciones
+		code = ~/([A-Za-z_][\w\.]*(\(\))?)\.currentPhase\s*=\s*([^;=]+);/g.replace(code, '$1.extra.set("vsSuffix", $3);');
 		code = ~/\.bitmap\.volumeAdjust\s*=\s*([^;]+);/g.replace(code, ".bitmap.volume = ($1) * 100;");
 		code = stripTypedefs(code);
 		// zIndex: los sprites nativos no lo tienen -> VSZ

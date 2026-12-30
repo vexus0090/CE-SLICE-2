@@ -95,6 +95,12 @@ class VSNoteSkinScript extends Script {
 				try {
 					var note:funkin.game.Note = Reflect.field(e, "note");
 					var st = styleOf(note.strumLine);
+					// un tipo de nota puede traer su propia skin
+					var kindStyle = funkin.backend.vslice.api.NoteKind.styles.get(Std.string(Reflect.field(e, "noteType")));
+					if (kindStyle != null) {
+						var own = VSNoteStyle.fetch(kindStyle);
+						if (own != null) st = own;
+					}
 					if (st == null) return null;
 					var strumID:Int = Reflect.field(e, "strumID");
 					var scale:Float = Reflect.field(e, "noteScale");

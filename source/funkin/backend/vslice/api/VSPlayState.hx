@@ -268,7 +268,12 @@ class VSStage {
 	}
 
 	static var __loggedDad:Bool = false;
-	public function getBoyfriend():Character return PlayState.instance.boyfriend;
+	public function getBoyfriend(?pop:Bool):Character {
+		var c = PlayState.instance.boyfriend;
+		// getBoyfriend(true) de V-Slice saca al personaje del escenario
+		if (pop == true && c != null) PlayState.instance.remove(c, true);
+		return c;
+	}
 	public function getDad():Character {
 		var d = PlayState.instance.dad;
 		if (!__loggedDad) { __loggedDad = true; Logs.trace('[V-Slice] getDad() -> ${d == null ? "null" : d.curCharacter + " x=" + d.x}', VERBOSE); }
@@ -334,7 +339,24 @@ class VSStage {
 	public function fetchAssetPaths():Array<String> return [];
 
 	/** Se llama con cada personaje que entra al escenario (type: "bf" | "dad" | "gf"). */
-	public function addCharacter(character:Dynamic, charType:Dynamic):Void {}
+	public function addCharacter(character:Dynamic, charType:Dynamic):Void {
+		var ps = PlayState.instance;
+		if (ps == null || ps.stage == null || !(character is Character)) return;
+		var next:Character = character;
+		var type = Std.string(charType).toUpperCase();
+		var line = type == "DAD" ? 0 : (type == "GF" ? 2 : 1);
+		var strum = ps.strumLines.members[line];
+		if (strum == null || strum.characters == null) return;
+		var old = strum.characters[0];
+		if (old == next) {
+			if (ps.members.indexOf(old) < 0) ps.stage.applyCharStuff(old, line == 0 ? "dad" : (line == 2 ? "girlfriend" : "boyfriend"), 0);
+			return;
+		}
+		if (old != null) ps.remove(old, true);
+		next.visible = true;
+		ps.stage.applyCharStuff(next, line == 0 ? "dad" : (line == 2 ? "girlfriend" : "boyfriend"), 0);
+		strum.characters[0] = next;
+	}
 
 	/** Anade un objeto al juego, por detras de los personajes salvo que el script pida un zIndex alto. */
 	public function add(o:flixel.FlxBasic):flixel.FlxBasic {

@@ -1352,6 +1352,7 @@ class PlayState extends MusicBeatState
 		FlxG.sound.setMusic(inst = FlxG.sound.load(Paths.inst(SONG.meta.name, difficulty, SONG.meta.instSuffix)));
 
 		var vocalsPath = Paths.voices(SONG.meta.name, difficulty, SONG.meta.vocalsSuffix);
+		Logs.trace('[Audio] ${SONG.meta.name} variacion=$variation dificultad=$difficulty inst="${Paths.inst(SONG.meta.name, difficulty, SONG.meta.instSuffix)}" sufijo="${SONG.meta.instSuffix}"');
 		if (SONG.meta.needsVoices && Assets.exists(vocalsPath))
 			vocals = FlxG.sound.load(Options.streamedVocals ? vocalsPath : FlxSoundData.fromAssetKey(vocalsPath, false));
 		else
@@ -2116,7 +2117,7 @@ class PlayState extends MusicBeatState
 		char.extra.remove("vsLock");
 		var special = anim != "idle" && anim != "danceLeft" && anim != "danceRight" && !StringTools.startsWith(anim, "sing");
 		char.playAnim(anim, force, special ? funkin.backend.scripting.events.sprite.PlayAnimContext.LOCK : funkin.backend.scripting.events.sprite.PlayAnimContext.NONE);
-		if (special && char.animation.curAnim != null && !char.animation.curAnim.looped) char.extra.set("vsLock", anim);
+		if (special && char.animation.curAnim != null && !char.animation.curAnim.looped) char.extra.set("vsLock", char.getAnimName());
 	}
 
 	/**

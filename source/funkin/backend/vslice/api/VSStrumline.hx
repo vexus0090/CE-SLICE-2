@@ -19,6 +19,7 @@ class VSStrumline implements IHScriptCustomBehaviour {
 		switch (name) {
 			case "alpha": return __alpha;
 			case "raw", "codename": return raw;
+			case "getByIndex": return function(i:Int) return raw.members[i];
 			case "strumlineNotes": return {members: raw.members.copy(), length: raw.members.length};
 			case "notes": return raw.notes;
 			case "noteStyle": return {id: "funkin"};
@@ -34,6 +35,9 @@ class VSStrumline implements IHScriptCustomBehaviour {
 
 	public function hset(name:String, val:Dynamic):Dynamic {
 		switch (name) {
+			case "scrollSpeed":
+				for (m in raw.members) m.scrollSpeed = val;
+				return val;
 			case "alpha":
 				__alpha = Std.parseFloat(Std.string(val));
 				for (m in raw.members) m.alpha = __alpha;
