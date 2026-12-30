@@ -140,6 +140,17 @@ class PsychBuiltinEvents extends Script {
 			}
 			return null;
 		}
+		if (func == "postUpdate") {
+			// si el mod dibuja su propia barra de vida (healthBarScript) y oculta la del engine, los iconos siguen a esa barra
+			try {
+				var hb:Dynamic = PsychProps.objects.get("healthBarScript");
+				if (hb != null && PsychProps.game != null && PsychProps.game.healthBar != null && !PsychProps.game.healthBar.visible) {
+					var g = PsychProps.game;
+					g.iconP1.y = hb.y - 50;
+					g.iconP2.y = hb.y - 50;
+				}
+			} catch (e) {}
+		}
 		if (func == "postUpdate" && !ovLate) {
 			ovLate = true;
 			applyNoteOverrides("postUpdate");
