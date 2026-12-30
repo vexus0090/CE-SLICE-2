@@ -349,13 +349,6 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 	public override function playAnim(AnimName:String, ?Force:Bool, Context:PlayAnimContext = NONE, Reversed:Bool = false, Frame:Int = 0) {
 		if (__destroyedChar || animation == null) return;
-		var suffix:Dynamic = extra.get("vsSuffix");
-		if (suffix != null && suffix != "" && hasAnim(AnimName + suffix)) AnimName += suffix;
-		var lock:Dynamic = extra.get("vsLock");
-		if (lock != null) {
-			if (getAnimName() != lock || isAnimFinished()) extra.remove("vsLock");
-			else if (Context != LOCK) return;
-		}
 		var event = EventManager.get(PlayAnimEvent).recycle(AnimName, Force, Reversed, Frame, Context);
 		scripts.event("onPlayAnim", event);
 		if (event.cancelled) return;
@@ -410,18 +403,6 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 
 		if (midpoint != null) midpoint.put();
 		return out.set(event.x, event.y);
-	}
-
-	/** V-Slice: punto al que mira la camara al enfocar este personaje. */
-	public var cameraFocusPoint(get, never):FlxPoint;
-	function get_cameraFocusPoint():FlxPoint return getCameraPosition();
-
-	/** V-Slice: "BF", "DAD" o "GF" segun quien es en la cancion actual. */
-	public var characterType(get, never):String;
-	function get_characterType():String {
-		var ps = PlayState.instance;
-		if (ps == null) return "other";
-		return this == ps.boyfriend ? "bf" : (this == ps.dad ? "dad" : (this == ps.gf ? "gf" : "other"));
 	}
 
 	public inline function getCameraPosition() {
@@ -697,25 +678,6 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 	// ---- end of Backwards compat ----
 
 
-	/** Para un personaje V-Slice sin imagenes: "pico-whitty" -> "pico", si el engine tiene ese personaje. */
-	static function vsliceBaseFor(id:String, xml:Access):String {
-		if (xml.x.get("vslice") != "true") return null;
-		var sprite = xml.x.exists("sprite") ? xml.x.get("sprite") : id;
-		// se miran los archivos uno por uno: framesExists daba por bueno a "pico-whitty" sin imagenes
-		var path = Path.normalize('assets/images/characters/$sprite');
-		for (end in [".xml", ".txt", ".png", ".astc", "/Animation.json", "/1.png", "/1.astc", "/1.xml"])
-			if (Assets.exists(path + end)) {
-				Logs.trace('[V-Slice] personaje "$id": imagenes en $path$end');
-				return null;
-			}
-		Logs.warn('[V-Slice] personaje "$id": no hay imagenes en $path');
-		// si el engine no tiene el equivalente, "bf" es mejor que un personaje invisible
-		for (name in [id.split("-")[0], xml.x.get("icon"), "bf"])
-			if (name != null && name != id && Assets.exists(Paths.xml('characters/$name'))) return name;
-		Logs.warn('personaje "$id": faltan sus imagenes ($sprite) y no hay equivalente en el engine');
-		return null;
-	}
-
 	public static function getXMLFromCharName(character:OneOfTwo<String, Character>):Access {
 		var char:Character = null;
 		if (character is Character) {
@@ -742,18 +704,6 @@ class Character extends FunkinSprite implements IBeatReceiver implements IOffset
 				Logs.trace('Error while loading character ${character}: ${e}', ERROR);
 
 				character = FALLBACK_CHARACTER;
-				if (char != null)
-					char.curCharacter = character;
-				continue;
-			}
-
-			// mod V-Slice que usa imagenes del juego base que no trae: se usa el personaje equivalente del engine
-			var base = vsliceBaseFor(character, xml);
-			if (base != null) {
-				var msg = 'personaje "$character": faltan sus imagenes, se usa "$base" del engine';
-				Logs.warn(msg);
-				funkin.backend.vslice.VSliceReport.error("personaje", msg);
-				character = base;
 				if (char != null)
 					char.curCharacter = character;
 				continue;
