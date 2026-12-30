@@ -28,6 +28,8 @@ class VSCountdown {
 		new FlxTimer().start(0.01, function(_) {
 			if (PlayState.instance != ps || ps.startedCountdown) return;
 			if (skip) ps.introLength = 0;
+			// V-Slice vuelve a avisar `onCountdownStart` tras una cinematica (no asi al saltar la cuenta)
+			else @:privateAccess ps._startCountdownCalled = false;
 			ps.startCountdown();
 		});
 	}

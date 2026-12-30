@@ -240,22 +240,7 @@ class FunkinSprite extends FlxAnimate implements IBeatReceiver implements IOffse
 	{
 	}
 
-	/** Ancho de referencia 1280: en modo Full, los sprites de HUD creados por scripts de mods se centran al dibujarse. */
 	public override function draw() {
-		var d = funkin.backend.psych.PsychShift.offset();
-		if (d > 0 && Type.getClass(this) == FunkinSprite && visible && funkin.backend.psych.PsychShift.hudCam(this)) {
-			var ox = x, sx = scale.x;
-			var w = Math.abs(frameWidth * scale.x);
-			if (w >= funkin.backend.psych.PsychShift.BASE_W * 0.95 && ox <= 2 && ox + w >= funkin.backend.psych.PsychShift.BASE_W - 2)
-				scale.x = sx * flixel.FlxG.width / funkin.backend.psych.PsychShift.BASE_W;
-			x = ox + d;
-			__drawInner();
-			x = ox;
-			scale.x = sx;
-		} else __drawInner();
-	}
-
-	function __drawInner() {
 		// re-implementing the `onDraw` functionality from `FlxSprite` since `FlxAnimate` didn't have this, so we have to add it back in ourselves
 	    if (this.isAnimate && this.__drawOverrided) {
 	        this.__drawOverrided = false;
@@ -263,7 +248,17 @@ class FunkinSprite extends FlxAnimate implements IBeatReceiver implements IOffse
 	        this.__drawOverrided = true;
 			return;
 	    }
-	    super.draw();
+		// un sprite roto (grafico o camara destruidos) se oculta y se anota en vez de cerrar la cancion
+		try super.draw() catch (e:Dynamic) {
+			visible = false;
+			var info = "?";
+			try info = Type.getClassName(Type.getClass(this)) + " x=" + x + " y=" + y
+				+ " grafico=" + (graphic == null ? "null" : graphic.key + (graphic.bitmap == null ? " (destruido)" : ""))
+				+ " frame=" + (frame != null) + " camaras=" + (cameras == null ? -1 : cameras.length)
+			catch (x:Dynamic) {}
+			Logs.error('sprite roto, se oculto: $info | $e');
+			funkin.backend.vslice.VSliceReport.error("sprite roto", info);
+		}
 	}
 
 	// ANIMATE ATLAS DRAWING

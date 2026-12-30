@@ -113,6 +113,18 @@ class VSPlayState {
 
 	public var isMinimalMode:Bool = false;
 	public var isInCutscene:Bool = false;
+	public var mayPauseGame:Bool = true;
+	public function togglePauseButton(?visible:Bool):Void {}
+	/** La cancion arranca sola al terminar la cuenta. */
+	public function startSong():Void {}
+
+	public function tweenCameraToPosition(?x:Float, ?y:Float, ?duration:Float, ?ease:Float->Float):Void {
+		var ps = PlayState.instance;
+		if (ps == null || ps.camFollow == null) return;
+		flixel.tweens.FlxTween.cancelTweensOf(ps.camFollow);
+		if (duration == null || duration <= 0.01) ps.camFollow.setPosition(x == null ? 0 : x, y == null ? 0 : y);
+		else flixel.tweens.FlxTween.tween(ps.camFollow, {x: x == null ? 0 : x, y: y == null ? 0 : y}, duration, {ease: ease});
+	}
 
 	/** V-Slice suaviza la vida para la barra; aqui se usa el valor directo. */
 	public var healthLerp(get, never):Float;
@@ -262,6 +274,10 @@ class VSStage {
 		this.stageId = stageId;
 	}
 
+	/** V-Slice: `insert` dentro de un stage. */
+	public function insert(position:Int, o:flixel.FlxBasic):flixel.FlxBasic
+		return PlayState.instance == null ? o : PlayState.instance.insert(position, o);
+
 	public function forEachAlive(f:flixel.FlxBasic->Void):Void {
 		var members = PlayState.instance.members.copy();
 		for (m in members) if (m != null && m.exists && m.alive) f(m);
@@ -270,8 +286,8 @@ class VSStage {
 	static var __loggedDad:Bool = false;
 	public function getBoyfriend(?pop:Bool):Character {
 		var c = PlayState.instance.boyfriend;
-		// getBoyfriend(true) de V-Slice saca al personaje del escenario
-		if (pop == true && c != null) PlayState.instance.remove(c, true);
+		// getBoyfriend(true) de V-Slice lo saca del escenario; aqui lo quita addCharacter al poner el nuevo,
+		// asi nunca queda el hueco si el nuevo no llega a crearse
 		return c;
 	}
 	public function getDad():Character {

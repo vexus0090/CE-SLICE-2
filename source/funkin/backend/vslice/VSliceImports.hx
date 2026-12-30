@@ -8,6 +8,7 @@ import funkin.backend.vslice.api.VSBars;
 import funkin.backend.vslice.api.VSTimeline;
 import funkin.backend.vslice.api.VSStaticSprite;
 import funkin.backend.vslice.api.VSDevice;
+import funkin.backend.vslice.api.VSGlitchShader;
 import funkin.backend.vslice.api.SongEvent.SongEventData;
 import funkin.backend.vslice.api.VSPlayState.VSStage;
 import hscript.Interp;
@@ -134,6 +135,7 @@ class VSliceImports {
 		"funkin.play.Countdown" => VSCountdown,
 		"air.CinematicBars" => VSCinematicBars,
 		"air.StaticSprite" => VSStaticSprite,
+		"air.shaders.GlitchShader" => VSGlitchShader,
 		"funkin.util.SongSequence" => VSSongSequence,
 		"funkin.tweens.FunkinTween" => VSFunkinTween,
 		"funkin.play.cutscene.CutsceneQueue" => CutsceneQueue,

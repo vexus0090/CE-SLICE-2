@@ -2112,6 +2112,17 @@ class PlayState extends MusicBeatState
 	@:dox(hide)
 	public var __updateNote_event:NoteUpdateEvent = null;
 
+	/** Sufijo de canto segun el tipo de nota de un mod: "Alt Animation" -> "-alt", "gunfight" -> "-gunfight". */
+	function vsliceSuffix(char:Character, direction:Int, kind:String, fallback:String):String {
+		if (kind == null || char == null) return fallback;
+		var dir = ["LEFT", "DOWN", "UP", "RIGHT"][direction % 4];
+		var suffixes = ['-$kind'];
+		if (kind.toLowerCase().indexOf("alt") >= 0) suffixes.push("-alt");
+		for (suffix in suffixes)
+			if (char.hasAnim('sing$dir$suffix')) return suffix;
+		return fallback;
+	}
+
 	/** `PlayAnimation` de V-Slice: las animaciones especiales no las cortan las notas ni el baile. */
 	function playVSliceAnim(char:Character, anim:String, force:Bool) {
 		char.extra.remove("vsLock");
@@ -2438,7 +2449,7 @@ class PlayState extends MusicBeatState
 			if (!event.animCancelled)
 				for(char in event.characters)
 					if (char != null)
-						char.playSingAnim(event.direction, event.animSuffix, SING, event.forceAnim);
+						if (event.noteType != "noanim") char.playSingAnim(event.direction, vsliceSuffix(char, event.direction, event.noteType, event.animSuffix), SING, event.forceAnim);
 
 			if (event.note.__strum != null) {
 				if (!event.strumGlowCancelled) event.note.__strum.press(event.note.strumTime);

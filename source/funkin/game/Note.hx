@@ -209,10 +209,16 @@ class Note extends FlxSprite
 			{
 				prevNote.nextSustain = this;
 				prevNote.animation.play('hold');
+				if (event.cancelled) prevNote.updateHitbox();
 			}
 		} else {
 			animation.play("scroll");
+			// skin de notestyle: el tamano se habia medido con otro cuadro del atlas
+			if (event.cancelled) updateHitbox();
 		}
+		// puntas de hold recortadas de forma desigual: se centra el dibujo, no el cuadro
+		if (event.cancelled && isSustainNote && frame != null)
+			offset.x += (frame.offset.x + frame.frame.width / 2 - frameWidth / 2) * scale.x;
 
 		if (PlayState.instance != null) {
 			PlayState.instance.splashHandler.getSplashGroup(splash);
