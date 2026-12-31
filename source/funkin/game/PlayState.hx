@@ -1656,6 +1656,45 @@ class PlayState extends MusicBeatState
 	var lagLastStamp:Float = 0;
 	override public function update(elapsed:Float)
 	{
+		// en Full, durante el update los scripts de mods ven el ancho clasico (1280); el dibujado compensa moviendo el HUD
+		var fw = FlxG.width;
+		var classic = funkin.backend.psych.PsychShift.offset() > 0;
+		if (classic) @:privateAccess FlxG.width = 1280;
+		try __updateInner(elapsed) catch (e:Dynamic) { if (classic) @:privateAccess FlxG.width = fw; throw e; }
+		if (classic) @:privateAccess FlxG.width = fw;
+	}
+
+	var __videoHud:Bool = false;
+	/** El boton de pausa siempre encima de todo; en videos de mods, la HUD se oculta y pausa = saltar el video. */
+	function __mobileExtras() {
+		#if mobile
+		try {
+			if (mobileCamera != null && FlxG.cameras.list.length > 0 && FlxG.cameras.list[FlxG.cameras.list.length - 1] != mobileCamera && FlxG.cameras.list.contains(mobileCamera)) {
+				FlxG.cameras.remove(mobileCamera, false);
+				FlxG.cameras.add(mobileCamera, false);
+			}
+			var video:Dynamic = null;
+			for (sc in scripts.scripts) {
+				var playing:Dynamic = sc.get("isVideoPlaying");
+				if (playing == true) { video = sc.get("curVideo"); break; }
+			}
+			if (video != null && !startedCountdown) {
+				if (!__videoHud) { __videoHud = true; camHUD.visible = false; }
+				if (controls.PAUSE || (mobilePauseButton != null && mobilePauseButton.justPressed)) {
+					Logs.trace("[Video] saltado con el boton de pausa");
+					video.bitmap.onEndReached.dispatch();
+				}
+			} else if (__videoHud) {
+				__videoHud = false;
+				camHUD.visible = true;
+			}
+		} catch (e:Dynamic) {}
+		#end
+	}
+
+	function __updateInner(elapsed:Float)
+	{
+		__mobileExtras();
 		var lagNow = haxe.Timer.stamp();
 		if (lagLastStamp > 0 && lagNow - lagLastStamp > 0.12)
 			Logs.warn('[LAG] frame de ' + Std.int((lagNow - lagLastStamp) * 1000) + ' ms en paso ' + curStep + ' (pos ' + Std.int(Conductor.songPosition) + ' ms), ultimo evento: ' + lagLastEvent);
