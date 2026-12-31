@@ -4,6 +4,7 @@ import funkin.backend.shaders.CustomShader;
 
 /** La clase `air.shaders.GlitchShader`: usa el `shaders/glitch.frag` del mod. */
 @:keep
+@:noCustomClass // FunkinShader ya declara hget/hset
 class VSGlitchShader extends CustomShader {
 	public var prob(get, set):Float;
 	public var chroma(get, set):Float;

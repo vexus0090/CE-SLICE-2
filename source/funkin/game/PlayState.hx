@@ -1352,6 +1352,7 @@ class PlayState extends MusicBeatState
 		FlxG.sound.setMusic(inst = FlxG.sound.load(Paths.inst(SONG.meta.name, difficulty, SONG.meta.instSuffix)));
 
 		var vocalsPath = Paths.voices(SONG.meta.name, difficulty, SONG.meta.vocalsSuffix);
+		Logs.trace('[Audio] ${SONG.meta.name} variacion=$variation dificultad=$difficulty inst="${Paths.inst(SONG.meta.name, difficulty, SONG.meta.instSuffix)}" sufijo="${SONG.meta.instSuffix}"');
 		if (SONG.meta.needsVoices && Assets.exists(vocalsPath))
 			vocals = FlxG.sound.load(Options.streamedVocals ? vocalsPath : FlxSoundData.fromAssetKey(vocalsPath, false));
 		else
@@ -1740,41 +1741,9 @@ class PlayState extends MusicBeatState
 
 	override function draw() {
 		var e = scripts.event("draw", EventManager.get(DrawEvent).recycle());
-		if (!e.cancelled) {
-			var d = funkin.backend.psych.PsychShift.offset();
-			if (d > 0) {
-				var shifted:Array<Dynamic> = [];
-				__shiftHud(this, d, shifted, 0);
-				super.draw();
-				for (o in shifted) {
-					o.obj.x = o.x;
-					if (o.sx != null) o.obj.scale.x = o.sx;
-				}
-			} else
-				super.draw();
-		}
+		if (!e.cancelled)
+			super.draw();
 		scripts.event("postDraw", e);
-	}
-
-	/** Centra en modo Full los objetos de HUD que los scripts de mods colocaron pensando en 1280 de ancho. Solo al dibujar. */
-	function __shiftHud(grp:flixel.group.FlxGroup, d:Float, out:Array<Dynamic>, depth:Int) {
-		for (m in grp.members) {
-			if (m == null || !m.exists || !m.visible) continue;
-			var c = Type.getClass(m);
-			if (c == flixel.group.FlxGroup && depth < 2) { __shiftHud(cast m, d, out, depth + 1); continue; }
-			if (c != flixel.FlxSprite && c != flixel.text.FlxText && c != funkin.backend.FunkinText && c != flixel.ui.FlxBar && (c != funkin.backend.FunkinSprite || funkin.backend.psych.PsychProps.game != null)) continue;
-			var s:flixel.FlxSprite = cast m;
-			var onHud = s.scrollFactor.x == 0 && s.scrollFactor.y == 0;
-			if (!onHud && s.cameras != null) for (cm in s.cameras) if (cm != null && cm != camGame && cm != FlxG.camera) onHud = true;
-			if (!onHud) continue;
-			var w = s.width;
-			if (w >= FlxG.width * 0.9 && !(w >= 1275 && w <= 1285)) continue; // ya ocupa todo el ancho ancho
-			if (Math.abs(s.x + w / 2 - FlxG.width / 2) < 2) continue; // ya centrado
-			var rec:Dynamic = {obj: s, x: s.x, sx: null};
-			if (w >= 1275 && s.x <= 2 && s.x + w >= 1278) { rec.sx = s.scale.x; s.scale.x = s.scale.x * FlxG.width / 1280; }
-			s.x += d;
-			out.push(rec);
-		}
 	}
 
 	@:dox(hide)
@@ -2130,7 +2099,10 @@ class PlayState extends MusicBeatState
 			case "Play Animation":
 				if (strumLines.members[event.params[0]] != null && strumLines.members[event.params[0]].characters != null)
 					for (char in strumLines.members[event.params[0]].characters)
-						if (char != null && char.hasAnim(event.params[1])) char.playAnim(event.params[1], event.params[2], event.params[3] == "NONE" ? null : event.params[3]);
+						if (char != null && char.hasAnim(event.params[1])) {
+							if (event.params[3] == "VSLICE") playVSliceAnim(char, event.params[1], event.params[2]);
+							else char.playAnim(event.params[1], event.params[2], event.params[3] == "NONE" ? null : event.params[3]);
+						}
 			case "Unknown": // nothing
 		}
 
@@ -2139,6 +2111,25 @@ class PlayState extends MusicBeatState
 
 	@:dox(hide)
 	public var __updateNote_event:NoteUpdateEvent = null;
+
+	/** Sufijo de canto segun el tipo de nota de un mod: "Alt Animation" -> "-alt", "gunfight" -> "-gunfight". */
+	function vsliceSuffix(char:Character, direction:Int, kind:String, fallback:String):String {
+		if (kind == null || char == null) return fallback;
+		var dir = ["LEFT", "DOWN", "UP", "RIGHT"][direction % 4];
+		var suffixes = ['-$kind'];
+		if (kind.toLowerCase().indexOf("alt") >= 0) suffixes.push("-alt");
+		for (suffix in suffixes)
+			if (char.hasAnim('sing$dir$suffix')) return suffix;
+		return fallback;
+	}
+
+	/** `PlayAnimation` de V-Slice: las animaciones especiales no las cortan las notas ni el baile. */
+	function playVSliceAnim(char:Character, anim:String, force:Bool) {
+		char.extra.remove("vsLock");
+		var special = anim != "idle" && anim != "danceLeft" && anim != "danceRight" && !StringTools.startsWith(anim, "sing");
+		char.playAnim(anim, force, special ? funkin.backend.scripting.events.sprite.PlayAnimContext.LOCK : funkin.backend.scripting.events.sprite.PlayAnimContext.NONE);
+		if (special && char.animation.curAnim != null && !char.animation.curAnim.looped) char.extra.set("vsLock", char.getAnimName());
+	}
 
 	/**
 	 * Forces a game over.
@@ -2458,7 +2449,7 @@ class PlayState extends MusicBeatState
 			if (!event.animCancelled)
 				for(char in event.characters)
 					if (char != null)
-						char.playSingAnim(event.direction, event.animSuffix, SING, event.forceAnim);
+						if (event.noteType != "noanim") char.playSingAnim(event.direction, vsliceSuffix(char, event.direction, event.noteType, event.animSuffix), SING, event.forceAnim);
 
 			if (event.note.__strum != null) {
 				if (!event.strumGlowCancelled) event.note.__strum.press(event.note.strumTime);
