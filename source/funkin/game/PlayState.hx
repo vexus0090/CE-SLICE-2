@@ -1281,6 +1281,10 @@ class PlayState extends MusicBeatState
 	}
 
 	public override function destroy() {
+		if (funkin.backend.system.FunkinRatioScaleMode.forceVSlice) {
+			funkin.backend.system.FunkinRatioScaleMode.forceVSlice = false;
+			funkin.backend.system.FunkinRatioScaleMode.refreshQuiet();
+		}
 		var notNull = stage != null;
 		if (notNull) PlayState.instance.gameAndCharsCall("onStageDestroy", [stage]);
 		scripts.call("destroy");
@@ -1741,9 +1745,42 @@ class PlayState extends MusicBeatState
 
 	override function draw() {
 		var e = scripts.event("draw", EventManager.get(DrawEvent).recycle());
-		if (!e.cancelled)
-			super.draw();
+		if (!e.cancelled) {
+			var d = funkin.backend.psych.PsychShift.offset();
+			if (d > 0) {
+				var shifted:Array<Dynamic> = [];
+				try __shiftHud(this, d, shifted, 0) catch (e:Dynamic) {}
+				super.draw();
+				for (o in shifted) {
+					o.obj.x = o.x;
+					if (o.sx != null) o.obj.scale.x = o.sx;
+				}
+			} else
+				super.draw();
+		}
 		scripts.event("postDraw", e);
+	}
+
+	/** Centra en modo Full los objetos de HUD que los scripts de mods colocaron pensando en 1280 de ancho. Solo al dibujar. */
+	function __shiftHud(grp:flixel.group.FlxGroup, d:Float, out:Array<Dynamic>, depth:Int) {
+		for (m in grp.members) {
+			if (m == null || !m.exists || !m.visible) continue;
+			var c = Type.getClass(m);
+			if (c == flixel.group.FlxGroup && depth < 2) { __shiftHud(cast m, d, out, depth + 1); continue; }
+			var isIcon = c == HealthIcon && updateIconPositions == null;
+			if (!isIcon && c != flixel.FlxSprite && c != flixel.text.FlxText && c != funkin.backend.FunkinText && c != flixel.ui.FlxBar && c != funkin.backend.FunkinSprite) continue;
+			var s:flixel.FlxSprite = cast m;
+			var onHud = s.scrollFactor.x == 0 && s.scrollFactor.y == 0;
+			if (!onHud && s.cameras != null) for (cm in s.cameras) if (cm != null && cm != camGame && cm != FlxG.camera) onHud = true;
+			if (!onHud) continue;
+			var w = s.width;
+			if (w >= FlxG.width * 0.9 && !(w >= 1275 && w <= 1285)) continue;
+			if (Math.abs(s.x + w / 2 - FlxG.width / 2) < 2) continue;
+			var rec:Dynamic = {obj: s, x: s.x, sx: null};
+			if (w >= 1275 && s.x <= 2 && s.x + w >= 1278) { rec.sx = s.scale.x; s.scale.x = s.scale.x * FlxG.width / 1280; }
+			s.x += d;
+			out.push(rec);
+		}
 	}
 
 	@:dox(hide)
