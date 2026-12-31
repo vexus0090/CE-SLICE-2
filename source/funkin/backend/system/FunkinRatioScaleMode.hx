@@ -104,6 +104,15 @@ class FunkinRatioScaleMode extends RatioScaleMode {
 			FlxG.game._state = null;
 			try FlxG.game.onResize(null) catch (e:Dynamic) {}
 			FlxG.game._state = st;
+			// al salir de Full (mods V-Slice) las camaras que quedaron anchas se achican, si no se ve contenido fuera de la pantalla 16:9
+			if (!isFullScreenStyle()) {
+				for (c in FlxG.cameras.list) {
+					if (c != null && c.x == 0 && c.y == 0 && (c.width > FlxG.width || c.height > FlxG.height)) {
+						c.width = FlxG.width;
+						c.height = FlxG.height;
+					}
+				}
+			}
 		}
 	}
 

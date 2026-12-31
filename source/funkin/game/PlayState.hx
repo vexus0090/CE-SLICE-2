@@ -1672,7 +1672,7 @@ class PlayState extends MusicBeatState
 	/** Los mods de Psych ya se centran con PsychShift; este centrado es solo para mods de Codename. */
 	function __isPsychMod():Bool {
 		#if MOD_SUPPORT
-		return funkin.backend.psych.PsychFolderLibrary.anyLoaded;
+		return funkin.backend.psych.PsychFolderLibrary.anyLoaded || funkin.backend.vslice.VSliceFolderLibrary.anyLoaded;
 		#else
 		return false;
 		#end
