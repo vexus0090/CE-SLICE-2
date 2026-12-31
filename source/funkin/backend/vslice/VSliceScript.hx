@@ -32,6 +32,11 @@ class VSliceScript extends Script {
 	 */
 	public static function attach(state:PlayState):Void {
 		VSliceReport.reset();
+		var mod = funkin.backend.assets.ModsFolder.currentModFolder;
+		if (mod != null && VSliceMod.isVSliceFolder(funkin.backend.assets.ModsFolder.modsPath + mod)) {
+			funkin.backend.system.FunkinRatioScaleMode.forceVSlice = true;
+			funkin.backend.system.FunkinRatioScaleMode.refreshQuiet();
+		}
 		try VSNoteSkinScript.attach(state) catch (e:Dynamic) {}
 		var paths:Array<String> = [];
 		collect("scripts", paths);

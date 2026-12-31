@@ -84,8 +84,11 @@ class FunkinRatioScaleMode extends RatioScaleMode {
 	/** Lo activa ScreenUtil mientras hay un ModState (menus de mods) para forzar la pantalla Original. */
 	public static var forceOriginal:Bool = false;
 
+	/** Cancion de un mod V-Slice: sus scripts colocan todo para 16:9. */
+	public static var forceVSlice:Bool = false;
+
 	public static inline function isFullScreenStyle():Bool
-		return #if mobile Options.screenStyle == "Full" && !forceOriginal #else false #end;
+		return #if mobile Options.screenStyle == "Full" && !forceOriginal && !forceVSlice #else false #end;
 
 	public static function refresh() {
 		@:privateAccess
