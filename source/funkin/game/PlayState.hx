@@ -1776,6 +1776,9 @@ class PlayState extends MusicBeatState
 			var w = s.width;
 			if (w >= FlxG.width * 0.9 && !(w >= 1275 && w <= 1285)) continue;
 			if (Math.abs(s.x + w / 2 - FlxG.width / 2) < 2) continue;
+			var dup = false;
+			for (o in out) if (o.obj == s) { dup = true; break; }
+			if (dup) continue;
 			var rec:Dynamic = {obj: s, x: s.x, sx: null};
 			if (w >= 1275 && s.x <= 2 && s.x + w >= 1278) { rec.sx = s.scale.x; s.scale.x = s.scale.x * FlxG.width / 1280; }
 			s.x += d;
