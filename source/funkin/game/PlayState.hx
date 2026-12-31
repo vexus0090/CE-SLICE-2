@@ -1750,7 +1750,11 @@ class PlayState extends MusicBeatState
 			if (d > 0) {
 				var shifted:Array<Dynamic> = [];
 				try __shiftHud(this, d, shifted, 0) catch (e:Dynamic) {}
-				super.draw();
+				// durante el dibujado los scripts de mods (onDraw, etc.) ven el ancho clasico: asi sus formulas con FlxG.width quedan bien
+				var fw = FlxG.width;
+				@:privateAccess FlxG.width = 1280;
+				try super.draw() catch (e:Dynamic) { @:privateAccess FlxG.width = fw; throw e; }
+				@:privateAccess FlxG.width = fw;
 				for (o in shifted) {
 					o.obj.x = o.x;
 					if (o.sx != null) o.obj.scale.x = o.sx;
@@ -1762,27 +1766,37 @@ class PlayState extends MusicBeatState
 	}
 
 	/** Centra en modo Full los objetos de HUD que los scripts de mods colocaron pensando en 1280 de ancho. Solo al dibujar. */
+	static var __shiftErrLogged:Bool = false;
 	function __shiftHud(grp:flixel.group.FlxGroup, d:Float, out:Array<Dynamic>, depth:Int) {
 		for (m in grp.members) {
-			if (m == null || !m.exists || !m.visible) continue;
-			var c = Type.getClass(m);
-			if (c == flixel.group.FlxGroup && depth < 2) { __shiftHud(cast m, d, out, depth + 1); continue; }
-			var isIcon = c == HealthIcon && updateIconPositions == null;
-			if (!isIcon && c != flixel.FlxSprite && c != flixel.text.FlxText && c != funkin.backend.FunkinText && c != flixel.ui.FlxBar && c != funkin.backend.FunkinSprite) continue;
-			var s:flixel.FlxSprite = cast m;
-			var onHud = s.scrollFactor.x == 0 && s.scrollFactor.y == 0;
-			if (!onHud && s.cameras != null) for (cm in s.cameras) if (cm != null && cm != camGame && cm != FlxG.camera) onHud = true;
-			if (!onHud) continue;
-			var w = s.width;
-			if (w >= FlxG.width * 0.9 && !(w >= 1275 && w <= 1285)) continue;
-			if (Math.abs(s.x + w / 2 - FlxG.width / 2) < 2) continue;
-			var dup = false;
-			for (o in out) if (o.obj == s) { dup = true; break; }
-			if (dup) continue;
-			var rec:Dynamic = {obj: s, x: s.x, sx: null};
-			if (w >= 1275 && s.x <= 2 && s.x + w >= 1278) { rec.sx = s.scale.x; s.scale.x = s.scale.x * FlxG.width / 1280; }
-			s.x += d;
-			out.push(rec);
+			try {
+				if (m == null || !m.exists || !m.visible) continue;
+				if (Std.isOfType(m, flixel.group.FlxGroup) && !Std.isOfType(m, StrumLine) && !Std.isOfType(m, SplashGroup) && !Std.isOfType(m, SplashHandler)) {
+					if (depth < 2) __shiftHud(cast m, d, out, depth + 1);
+					continue;
+				}
+				// notas, strums, splashes y personajes no se tocan (ya usan FlxG.width)
+				if (Std.isOfType(m, Note) || Std.isOfType(m, Strum) || Std.isOfType(m, Splash) || Std.isOfType(m, Character)) continue;
+				var isIcon = Std.isOfType(m, HealthIcon);
+				if (isIcon && updateIconPositions != null) continue;
+				if (!Std.isOfType(m, flixel.FlxSprite)) continue;
+				var s:flixel.FlxSprite = cast m;
+				var onHud = s.scrollFactor.x == 0 && s.scrollFactor.y == 0;
+				if (!onHud && s.cameras != null) for (cm in s.cameras) if (cm != null && cm != camGame && cm != FlxG.camera) onHud = true;
+				if (!onHud) continue;
+				var w = s.width;
+				if (w >= FlxG.width * 0.9 && !(w >= 1275 && w <= 1285)) continue;
+				if (Math.abs(s.x + w / 2 - FlxG.width / 2) < 2) continue;
+				var dup = false;
+				for (o in out) if (o.obj == s) { dup = true; break; }
+				if (dup) continue;
+				var rec:Dynamic = {obj: s, x: s.x, sx: null};
+				if (w >= 1275 && s.x <= 2 && s.x + w >= 1278) { rec.sx = s.scale.x; s.scale.x = s.scale.x * FlxG.width / 1280; }
+				s.x += d;
+				out.push(rec);
+			} catch (e:Dynamic) {
+				if (!__shiftErrLogged) { __shiftErrLogged = true; Logs.warn('[Full] no se pudo centrar un objeto del HUD: $e'); }
+			}
 		}
 	}
 
