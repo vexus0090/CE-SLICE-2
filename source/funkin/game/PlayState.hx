@@ -714,6 +714,8 @@ class PlayState extends MusicBeatState
 	@:dox(hide) override public function create()
 	{
 		Note.__customNoteTypeExists = [];
+		FlxG.signals.preUpdate.add(__preUpd);
+		FlxG.signals.postUpdate.add(__postUpd);
 
 		// SCRIPTING & DATA INITIALIZATION
 		#if REGION
@@ -1281,6 +1283,9 @@ class PlayState extends MusicBeatState
 	}
 
 	public override function destroy() {
+		__postUpd();
+		FlxG.signals.preUpdate.remove(__preUpd);
+		FlxG.signals.postUpdate.remove(__postUpd);
 		if (funkin.backend.system.FunkinRatioScaleMode.forceVSlice) {
 			funkin.backend.system.FunkinRatioScaleMode.forceVSlice = false;
 			funkin.backend.system.FunkinRatioScaleMode.refreshQuiet();
@@ -1658,10 +1663,36 @@ class PlayState extends MusicBeatState
 	{
 		// en Full, durante el update los scripts de mods ven el ancho clasico (1280); el dibujado compensa moviendo el HUD
 		var fw = FlxG.width;
-		var classic = funkin.backend.psych.PsychShift.offset() > 0;
+		var classic = funkin.backend.psych.PsychShift.offset() > 0 && !__isPsychMod();
 		if (classic) @:privateAccess FlxG.width = 1280;
 		try __updateInner(elapsed) catch (e:Dynamic) { if (classic) @:privateAccess FlxG.width = fw; throw e; }
 		if (classic) @:privateAccess FlxG.width = fw;
+	}
+
+	/** Los mods de Psych ya se centran con PsychShift; este centrado es solo para mods de Codename. */
+	function __isPsychMod():Bool {
+		#if MOD_SUPPORT
+		return funkin.backend.psych.PsychFolderLibrary.anyLoaded;
+		#else
+		return false;
+		#end
+	}
+
+
+	var __fwSaved:Int = 0;
+	var __fwSwapped:Bool = false;
+	function __preUpd() {
+		if (!__fwSwapped && funkin.backend.psych.PsychShift.offset() > 0 && !__isPsychMod()) {
+			__fwSaved = FlxG.width;
+			@:privateAccess FlxG.width = 1280;
+			__fwSwapped = true;
+		}
+	}
+	function __postUpd() {
+		if (__fwSwapped) {
+			@:privateAccess FlxG.width = __fwSaved;
+			__fwSwapped = false;
+		}
 	}
 
 	var __videoHud:Bool = false;
@@ -1669,10 +1700,17 @@ class PlayState extends MusicBeatState
 	function __mobileExtras() {
 		#if mobile
 		try {
-			if (mobileCamera != null && FlxG.cameras.list.length > 0 && FlxG.cameras.list[FlxG.cameras.list.length - 1] != mobileCamera && FlxG.cameras.list.contains(mobileCamera)) {
-				FlxG.cameras.remove(mobileCamera, false);
-				FlxG.cameras.add(mobileCamera, false);
+			if (mobileCamera != null) {
+				var cl = FlxG.cameras.list;
+				var at = cl.indexOf(mobileCamera);
+				if (at < 0 || at != cl.length - 1) {
+					if (at >= 0) FlxG.cameras.remove(mobileCamera, false);
+					FlxG.cameras.add(mobileCamera, false);
+					mobileCamera.visible = true;
+					mobileCamera.alpha = 1;
+				}
 			}
+			if (mobilePauseButton != null) { mobilePauseButton.visible = true; mobilePauseButton.exists = true; }
 			var video:Dynamic = null;
 			for (sc in scripts.scripts) {
 				var playing:Dynamic = sc.get("isVideoPlaying");
@@ -1786,7 +1824,7 @@ class PlayState extends MusicBeatState
 		var e = scripts.event("draw", EventManager.get(DrawEvent).recycle());
 		if (!e.cancelled) {
 			var d = funkin.backend.psych.PsychShift.offset();
-			if (d > 0) {
+			if (d > 0 && !__isPsychMod()) {
 				var shifted:Array<Dynamic> = [];
 				try __shiftHud(this, d, shifted, 0) catch (e:Dynamic) {}
 				// durante el dibujado los scripts de mods (onDraw, etc.) ven el ancho clasico: asi sus formulas con FlxG.width quedan bien
