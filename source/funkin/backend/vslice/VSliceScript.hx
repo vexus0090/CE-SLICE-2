@@ -34,8 +34,7 @@ class VSliceScript extends Script {
 		VSliceReport.reset();
 		var mod = funkin.backend.assets.ModsFolder.currentModFolder;
 		if (mod != null && VSliceMod.isVSliceFolder(funkin.backend.assets.ModsFolder.modsPath + mod)) {
-			funkin.backend.system.FunkinRatioScaleMode.forceVSlice = true;
-			funkin.backend.system.FunkinRatioScaleMode.refreshQuiet();
+			// ya no se fuerza la pantalla clasica: los mods de V-Slice respetan el estilo Full
 		}
 		try VSNoteSkinScript.attach(state) catch (e:Dynamic) {}
 		var paths:Array<String> = [];

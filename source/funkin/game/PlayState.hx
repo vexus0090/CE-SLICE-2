@@ -1670,9 +1670,10 @@ class PlayState extends MusicBeatState
 	}
 
 	/** Los mods de Psych ya se centran con PsychShift; este centrado es solo para mods de Codename. */
+	var __fullLogged:Bool = false;
 	function __isPsychMod():Bool {
 		#if MOD_SUPPORT
-		return funkin.backend.psych.PsychFolderLibrary.anyLoaded || funkin.backend.vslice.VSliceFolderLibrary.anyLoaded;
+		return funkin.backend.psych.PsychFolderLibrary.anyLoaded;
 		#else
 		return false;
 		#end
@@ -1827,6 +1828,7 @@ class PlayState extends MusicBeatState
 			if (d > 0 && !__isPsychMod()) {
 				var shifted:Array<Dynamic> = [];
 				try __shiftHud(this, d, shifted, 0) catch (e:Dynamic) {}
+				if (!__fullLogged) { __fullLogged = true; Logs.trace('[Full] centrado activo d=' + d + ', objetos=' + shifted.length); }
 				// durante el dibujado los scripts de mods (onDraw, etc.) ven el ancho clasico: asi sus formulas con FlxG.width quedan bien
 				var fw = FlxG.width;
 				@:privateAccess FlxG.width = 1280;
