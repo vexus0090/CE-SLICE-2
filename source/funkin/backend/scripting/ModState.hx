@@ -46,6 +46,11 @@ class ModState extends MusicBeatState {
 		#end
 	}
 
+	#if mobile
+	/** Compatibilidad: mods de otros forks moviles llaman addTouchPad(dpad, acciones). Aqui ya hay boton de regreso, asi que no hace nada. */
+	public function addTouchPad(?dpad:String, ?action:String):Void {}
+	#end
+
 	public override function createPost() {
 		super.createPost();
 		#if mobile

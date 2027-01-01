@@ -1441,7 +1441,14 @@ class PlayState extends MusicBeatState
 				startTimer.active = false;
 		}
 
-		super.openSubState(event.substate is FlxSubState ? cast event.substate : SubState);
+		// las subpantallas (pausa, game over...) se crean con el ancho real, asi su fondo cubre toda la pantalla
+		var __wasSwapped = __fwSwapped;
+		if (__wasSwapped) { @:privateAccess FlxG.width = __fwSaved; __fwSwapped = false; }
+		try super.openSubState(event.substate is FlxSubState ? cast event.substate : SubState) catch (e:Dynamic) {
+			if (__wasSwapped) { @:privateAccess FlxG.width = 1280; __fwSwapped = true; }
+			throw e;
+		}
+		if (__wasSwapped) { @:privateAccess FlxG.width = 1280; __fwSwapped = true; }
 	}
 
 	@:dox(hide)
@@ -1671,6 +1678,7 @@ class PlayState extends MusicBeatState
 
 	/** Los mods de Psych ya se centran con PsychShift; este centrado es solo para mods de Codename. */
 	var __fullLogged:Bool = false;
+	var __pauseLogged:Bool = false;
 	function __isPsychMod():Bool {
 		#if MOD_SUPPORT
 		return funkin.backend.psych.PsychFolderLibrary.anyLoaded;
@@ -1712,6 +1720,10 @@ class PlayState extends MusicBeatState
 				}
 			}
 			if (mobilePauseButton != null) { mobilePauseButton.visible = true; mobilePauseButton.exists = true; }
+			if (!__pauseLogged && mobilePauseButton != null) {
+				__pauseLogged = true;
+				Logs.trace('[Pausa] boton x=' + Std.int(mobilePauseButton.x) + ' y=' + Std.int(mobilePauseButton.y) + ' ' + Std.int(mobilePauseButton.width) + 'x' + Std.int(mobilePauseButton.height) + ' alpha=' + mobilePauseButton.alpha + ' invisible(opcion)=' + Options.invisiblePauseButton + ' camaras=' + (mobilePauseButton.cameras == null ? 'null' : '' + mobilePauseButton.cameras.length) + ' camaraMovil=' + (mobileCamera != null ? Std.int(mobileCamera.width) + 'x' + Std.int(mobileCamera.height) + ' idx=' + FlxG.cameras.list.indexOf(mobileCamera) + '/' + FlxG.cameras.list.length : 'null'));
+			}
 			var video:Dynamic = null;
 			for (sc in scripts.scripts) {
 				var playing:Dynamic = sc.get("isVideoPlaying");
@@ -1828,7 +1840,11 @@ class PlayState extends MusicBeatState
 			if (d > 0 && !__isPsychMod()) {
 				var shifted:Array<Dynamic> = [];
 				try __shiftHud(this, d, shifted, 0) catch (e:Dynamic) {}
-				if (!__fullLogged) { __fullLogged = true; Logs.trace('[Full] centrado activo d=' + d + ', objetos=' + shifted.length); }
+				if (!__fullLogged) {
+					__fullLogged = true;
+					var __names = [for (o in shifted) try Type.getClassName(Type.getClass(o)) + '(' + Std.int(o.x) + ',' + Std.int(o.y) + ' ' + Std.int(o.width) + 'x' + Std.int(o.height) + ')' catch (e:Dynamic) '?'];
+					Logs.trace('[Full] centrado activo d=' + d + ', objetos=' + shifted.length + ' ' + __names.join(' | '));
+				}
 				// durante el dibujado los scripts de mods (onDraw, etc.) ven el ancho clasico: asi sus formulas con FlxG.width quedan bien
 				var fw = FlxG.width;
 				@:privateAccess FlxG.width = 1280;
