@@ -1842,7 +1842,7 @@ class PlayState extends MusicBeatState
 				try __shiftHud(this, d, shifted, 0) catch (e:Dynamic) {}
 				if (!__fullLogged) {
 					__fullLogged = true;
-					var __names = [for (o in shifted) try Type.getClassName(Type.getClass(o)) + '(' + Std.int(o.x) + ',' + Std.int(o.y) + ' ' + Std.int(o.width) + 'x' + Std.int(o.height) + ')' catch (e:Dynamic) '?'];
+					var __names = [for (o in shifted) try Type.getClassName(Type.getClass(o.obj)) + '(' + Std.int(o.x) + ',' + Std.int(o.obj.y) + ' ' + Std.int(o.obj.width) + 'x' + Std.int(o.obj.height) + ')' catch (e:Dynamic) '?'];
 					Logs.trace('[Full] centrado activo d=' + d + ', objetos=' + shifted.length + ' ' + __names.join(' | '));
 				}
 				// durante el dibujado los scripts de mods (onDraw, etc.) ven el ancho clasico: asi sus formulas con FlxG.width quedan bien
@@ -1853,6 +1853,7 @@ class PlayState extends MusicBeatState
 				for (o in shifted) {
 					o.obj.x = o.x;
 					if (o.sx != null) o.obj.scale.x = o.sx;
+					if (o.hid == true) o.obj.visible = true;
 				}
 			} else
 				super.draw();
@@ -1876,10 +1877,24 @@ class PlayState extends MusicBeatState
 				if (isIcon && updateIconPositions != null) continue;
 				if (!Std.isOfType(m, flixel.FlxSprite)) continue;
 				var s:flixel.FlxSprite = cast m;
+				// los controles moviles (boton de pausa, hitbox) ya estan puestos para la pantalla real: no se mueven
+				#if mobile
+				if (mobileCamera != null && s.cameras != null && s.cameras.indexOf(mobileCamera) >= 0) continue;
+				#end
 				var onHud = s.scrollFactor.x == 0 && s.scrollFactor.y == 0;
 				if (!onHud && s.cameras != null) for (cm in s.cameras) if (cm != null && cm != camGame && cm != FlxG.camera) onHud = true;
 				if (!onHud) continue;
 				var w = s.width;
+				// barras negras laterales que algunos mods dibujan para pantallas anchas: en Full se ocultan
+				if (s.height >= FlxG.height * 0.95 && w <= FlxG.width * 0.15 && (s.x <= 2 || s.x + w >= FlxG.width - 2) && s.alpha > 0) {
+					var black = false;
+					try black = s.pixels != null && s.pixels.getPixel32(0, 0) == 0xFF000000 catch (e:Dynamic) {}
+					if (black) {
+						s.visible = false;
+						out.push({obj: s, x: s.x, sx: null, hid: true});
+						continue;
+					}
+				}
 				if (w >= FlxG.width * 0.9 && !(w >= 1275 && w <= 1285)) continue;
 				if (Math.abs(s.x + w / 2 - FlxG.width / 2) < 2) continue;
 				var dup = false;
